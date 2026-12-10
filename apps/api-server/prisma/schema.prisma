@@ -1,5 +1,5 @@
 // RT-Billing Prisma Schema
-// Dev: SQLite (zero-install). Prod: switch provider to "postgresql" + Docker.
+// Current migrations and transaction locking target SQLite.
 
 generator client {
   provider = "prisma-client-js"
@@ -39,7 +39,7 @@ model Household {
 model BillType {
   id          String   @id @default(cuid())
   name        String   @unique
-  chargeType  String   // "Flat" | "Variable"
+  chargeType  String // "Flat" | "Variable"
   ratePerUnit Decimal
   unit        String?
   description String?
@@ -51,18 +51,20 @@ model BillType {
 }
 
 model BillRecord {
-  id            String   @id @default(cuid())
-  householdId   String
-  billTypeId    String
-  periodMonth   String   // "YYYY-MM"
-  totalAmount   Decimal  @default(0)
-  initialMeter  Int?
-  finalMeter    Int?
-  paymentStat   String   @default("Pending") // "Paid" | "Pending" | "Overdue"
-  paidAt        DateTime?
-  notes         String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id                  String    @id @default(cuid())
+  householdId         String
+  billTypeId          String
+  periodMonth         String // "YYYY-MM"
+  totalAmount         Decimal   @default(0)
+  ratePerUnitSnapshot Decimal
+  chargeTypeSnapshot  String // "Flat" | "Variable"
+  initialMeter        Int?
+  finalMeter          Int?
+  paymentStat         String    @default("Pending") // "Paid" | "Pending" | "Overdue"
+  paidAt              DateTime?
+  notes               String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   household Household @relation(fields: [householdId], references: [id], onDelete: Restrict)
   billType  BillType  @relation(fields: [billTypeId], references: [id], onDelete: Restrict)

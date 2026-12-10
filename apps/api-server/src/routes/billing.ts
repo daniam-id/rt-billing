@@ -7,14 +7,10 @@ import { ok } from '../types';
 const router = Router();
 
 const periodSchema = z.object({
-  period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'period must be YYYY-MM'),
+  period: service.periodSchema,
 });
 
-const meterSchema = z.object({
-  initialMeter: z.number().int().nonnegative(),
-  finalMeter: z.number().int().nonnegative(),
-  notes: z.string().optional().nullable(),
-});
+const meterSchema = service.meterSchema;
 
 const idParam = z.object({ id: z.string().min(1) });
 
@@ -78,6 +74,7 @@ router.put(
 // List records (optional ?period=YYYY-MM)
 router.get(
   '/records',
+  validate(z.object({ period: service.periodSchema.optional() }), 'query'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const period = typeof req.query.period === 'string' ? req.query.period : undefined;

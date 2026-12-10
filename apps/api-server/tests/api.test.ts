@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { z } from 'zod';
+import { testDatabase } from './database';
+
+const dispose = testDatabase();
+let prisma: typeof import('../src/lib/prisma').prisma;
+let server: Server;
+let base: string;
+let token: string;
+const envelope = z.object({ ok: z.boolean() });
+const entity = z.object({
+  id: z.string(), ratePerUnit: z.string().optional(), isActive: z.boolean().optional(),
+  paymentStat: z.string().optional(), totalAmount: z.string().optional(), paidAt: z.string().nullable().optional(),
+}).passthrough();
+const entityResponse = z.object({ ok: z.literal(true), data: entity });
+const rowsResponse = z.object({ ok: z.literal(true), data: z.array(entity) });
+async function json<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
+  return schema.parse(await response.json());
+}
+
+before(async () => {
+  ({ prisma } = await import('../src/lib/prisma'));
+  const { createApp } = await import('../src/app');
+  server = createApp().listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => server.once('listening', resolve));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
+  await prisma.user.create({ data: { id: 'test-admin', username: 'synthetic-admin', passwordHash: await bcrypt.hash('synthetic-password', 12) } });
+  await prisma.billType.createMany({ data: [
+    { id: 'flat', name: 'Test Flat', chargeType: 'Flat', ratePerUnit: '100.25' },
+    { id: 'water', name: 'Test Water', chargeType: 'Variable', ratePerUnit: '0.1' },
+  ] });
+});
+after(async () => {
+  if (server) await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  await prisma.$disconnect(); dispose();
+});
+
+async function request(route: string, method = 'GET', body?: unknown, bearer: string | null = token) {
+  return fetch(`${base}${route}`, {
+    method, headers: { 'Content-Type': 'application/json', ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+test('login validates credentials and protected routes reject missing, expired and invalid tokens', async () => {
+  for (const body of [{}, { username: 'synthetic-admin', password: 'wrong' }, { username: 'absent', password: 'wrong' }]) {
+    const response = await request('/auth/login', 'POST', body, null);
+    assert.equal(response.status, 'username' in body ? 401 : 400);
+    assert.equal((await json(response, envelope)).ok, false);
+  }
+  const response = await request('/auth/login', 'POST', { username: 'synthetic-admin', password: 'synthetic-password' }, null);
+  assert.equal(response.status, 200);
+  const result = await json(response, z.object({ ok: z.literal(true), data: z.object({
+    token: z.string(), user: z.object({ username: z.string() }).passthrough(),
+  }) }));
+  token = result.data.token;
+  assert.equal(result.ok, true);
+  assert.equal(result.data.user.username, 'synthetic-admin');
+  assert.equal(result.data.user.passwordHash, undefined);
+  const expired = jwt.sign({ userId: 'test-admin', username: 'synthetic-admin', role: 'admin' }, process.env.JWT_SECRET!, { expiresIn: -1 });
+  const missingClaims = jwt.sign({ role: 'admin' }, process.env.JWT_SECRET!, { expiresIn: '1h' });
+  for (const bearer of [null, 'invalid', expired, missingClaims]) {
+    for (const [route, method, body] of [
+      ['/households', 'GET'], ['/bill-types', 'GET'], ['/bill-types/flat', 'PUT', { ratePerUnit: '1' }],
+      ['/billing/records', 'GET'], ['/billing/initialize', 'POST', { period: '2026-12' }],
+      ['/billing/reset/2026-12', 'DELETE'], ['/billing/pay/missing', 'PUT'],
+      ['/billing/meter/missing', 'PUT', { initialMeter: 0, finalMeter: 1 }], ['/dashboard?period=2026-12', 'GET'],
+    ] as const) {
+      const denied = await request(route, method, body, bearer);
+      assert.equal(denied.status, 401, route);
+      assert.equal((await json(denied, envelope)).ok, false);
+    }
+  }
+});
+
+test('household CRUD preserves Restrict and reports conflicts and missing IDs', async () => {
+  const created = await request('/households', 'POST', { houseNumber: 'SYN-1', headOfFamily: 'Synthetic' });
+  assert.equal(created.status, 201);
+  const { data: household } = await json(created, entityResponse);
+  assert.equal((await request('/households', 'POST', { houseNumber: 'SYN-1', headOfFamily: 'Duplicate' })).status, 409);
+  assert.equal((await request(`/households/${household.id}`, 'PUT', { status: 'Vacant' })).status, 200);
+  assert.equal((await request(`/households/${household.id}`)).status, 200);
+  assert.equal((await request(`/households/${household.id}`, 'DELETE')).status, 204);
+  assert.equal((await request(`/households/${household.id}`)).status, 404);
+  const second = await request('/households', 'POST', { houseNumber: 'SYN-2', headOfFamily: 'Ledger fixture' });
+  const { data: linked } = await json(second, entityResponse);
+  assert.equal((await request('/billing/initialize', 'POST', { period: '2026-12' })).status, 201);
+  const restricted = await request(`/households/${linked.id}`, 'DELETE');
+  assert.equal(restricted.status, 409);
+  assert.equal((await json(restricted, envelope)).ok, false);
+  assert.ok(await prisma.household.findUnique({ where: { id: linked.id } }));
+});
+
+test('period query/body/path inputs reject invalid months, arrays and objects', async () => {
+  for (const suffix of ['2026-00', '2026-13', '2026-1', '', '2026-12x', '2026-12&period=2026-11', '2026-12&period[]=2026-11']) {
+    for (const route of [`/billing/records?period=${suffix}`, `/dashboard?period=${suffix}`]) {
+      assert.equal((await request(route)).status, 400, route);
+    }
+  }
+  assert.equal((await request('/billing/records?period[x]=2026-12')).status, 400);
+  for (const period of ['2026-00', '2026-13', ['2026-12'], { value: '2026-12' }]) {
+    assert.equal((await request('/billing/initialize', 'POST', { period })).status, 400);
+  }
+  assert.equal((await request('/billing/reset/2026-13', 'DELETE')).status, 400);
+});
+
+test('tariff API rereads changes, validates bounds and forbids retroactive metadata writes', async () => {
+  const list = await request('/bill-types');
+  assert.equal(list.status, 200);
+  assert.equal((await json(list, rowsResponse)).data.length, 2);
+  for (const body of [
+    {}, { ratePerUnit: '-1' }, { ratePerUnit: '0.001' }, { ratePerUnit: '1000000000' },
+    { ratePerUnit: 'NaN' }, { ratePerUnit: 'Infinity' }, { ratePerUnit: [] },
+    { isActive: 'true' }, { chargeType: 'Flat', ratePerUnit: '5' }, { name: 'Changed' },
+  ]) {
+    assert.equal((await request('/bill-types/water', 'PUT', body)).status, 400, JSON.stringify(body));
+    assert.equal((await prisma.billType.findUniqueOrThrow({ where: { id: 'water' } })).ratePerUnit.toString(), '0.1');
+  }
+  assert.equal((await request('/bill-types/missing', 'PUT', { isActive: false })).status, 404);
+  const update = await request('/bill-types/water', 'PUT', { ratePerUnit: '1.25', isActive: false });
+  assert.equal(update.status, 200);
+  assert.equal((await json(update, entityResponse)).data.ratePerUnit, '1.25');
+  const saved = (await json(await request('/bill-types'), rowsResponse)).data.find((row) => row.id === 'water');
+  assert.ok(saved);
+  assert.equal(saved.ratePerUnit, '1.25');
+  assert.equal(saved.isActive, false);
+  const rows = await prisma.billRecord.findMany({ where: { billTypeId: 'water' } });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].ratePerUnitSnapshot.toString(), '0.1');
+  assert.equal((await request('/bill-types/water', 'PUT', { isActive: true })).status, 200);
+  assert.equal((await request('/billing/initialize', 'POST', { period: '2027-01' })).status, 201);
+  assert.equal((await prisma.billRecord.findFirstOrThrow({ where: { billTypeId: 'water', periodMonth: '2027-01' } })).ratePerUnitSnapshot.toString(), '1.25');
+});
+
+test('payment response and GET records confirm a lost-response replay without changing ledger', async () => {
+  const row = await prisma.billRecord.findFirstOrThrow({ where: { billTypeId: 'water', periodMonth: '2026-12' } });
+  assert.equal((await request(`/billing/pay/${row.id}`, 'PUT')).status, 400);
+  for (const body of [{}, { initialMeter: 1 }, { initialMeter: -1, finalMeter: 2 }, { initialMeter: 1, finalMeter: 0 }, { initialMeter: 0.5, finalMeter: 1 }]) {
+    assert.equal((await request(`/billing/meter/${row.id}`, 'PUT', body)).status, 400);
+  }
+  assert.equal((await request(`/billing/meter/${row.id}`, 'PUT', { initialMeter: 10, finalMeter: 13 })).status, 200);
+  const paidResponse = await request(`/billing/pay/${row.id}`, 'PUT');
+  assert.equal(paidResponse.status, 200);
+  const { data: paid } = await json(paidResponse, entityResponse);
+  assert.equal(paid.id, row.id);
+  assert.equal(paid.paymentStat, 'Paid');
+  assert.equal(paid.totalAmount, '0.3');
+  assert.ok(paid.paidAt);
+  const replay = await request(`/billing/pay/${row.id}`, 'PUT');
+  assert.deepEqual((await json(replay, entityResponse)).data, paid);
+  const confirmed = (await json(await request('/billing/records?period=2026-12'), rowsResponse)).data.find((r) => r.id === row.id);
+  assert.ok(confirmed);
+  assert.equal(confirmed.totalAmount, paid.totalAmount);
+  assert.equal(confirmed.paidAt, paid.paidAt);
+  assert.equal(confirmed.ratePerUnitSnapshot, '0.1');
+  assert.equal(confirmed.chargeTypeSnapshot, 'Variable');
+  assert.equal((await request(`/billing/meter/${row.id}`, 'PUT', { initialMeter: 0, finalMeter: 1 })).status, 409);
+  assert.equal((await request('/billing/reset/2026-12', 'DELETE')).status, 400);
+  assert.equal((await request('/billing/reset/2027-01', 'DELETE')).status, 200);
+  assert.equal((await request('/billing/pay/missing', 'PUT')).status, 404);
+});

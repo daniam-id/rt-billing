@@ -10,9 +10,11 @@ const rootEnv = path.resolve(__dirname, '../../../.env');
 const localEnv = path.resolve(process.cwd(), '.env');
 const apiLocalEnv = path.resolve(__dirname, '../../.env');
 
-dotenv.config({ path: rootEnv });
-dotenv.config({ path: localEnv });
-dotenv.config({ path: apiLocalEnv });
+if (process.env.NODE_ENV !== 'test') {
+  dotenv.config({ path: rootEnv });
+  dotenv.config({ path: localEnv });
+  dotenv.config({ path: apiLocalEnv });
+}
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),

@@ -11,6 +11,7 @@
 | 2026-06-14 | Planning | PRD finalized, ARCHITECTURE.md written, rt-billing-mvp.md plan created |
 | 2026-06-14 | Init | technical_overview.md, AGENTS.md, PROGRESS.md created |
 | 2026-06-14 | Refactor | Replaced top Navbar with fixed left Sidebar (w-64) + scrollable main area; mobile slide-out sheet |
+| 2026-12-11 | DAN-39 Backend | Atomic SQLite billing transitions, frozen tariff snapshots, validated tariff API, Overdue-only KPI, regression runner and real lint |
 
 ---
 
@@ -172,7 +173,19 @@ After `npm install` and `docker compose up --build`, run:
 
 ## Bug Fixes
 
-_None yet._
+### DAN-39: ledger, tariff and financial contract
+
+- SQLite remains the actual provider (Prisma 5.22.0); PostgreSQL/Coolify remains a deployment direction, not a provider switch in this change.
+- Initialize, reset, meter and pay acquire the SQLite writer lock before reading eligibility and finish in one transaction. Concurrent initialize returns a controlled 409; reset either deletes the entire unpaid period or rejects it. A payment after a winning reset returns 404.
+- Paid records reject meter/amount/notes edits (409), and replay preserves the original amount and timestamp. Variable payment requires two bounded, integral, ordered meter readings and an amount consistent with the frozen tariff. Raw SQLite readings are validated before payment because Prisma Int reads truncate legacy fractional values.
+- New `ratePerUnitSnapshot` (Decimal serialized as a string) and `chargeTypeSnapshot` freeze calculations from initialization, including unpaid records. Migration `20261211024000_ledger_tariff_snapshot` preserves existing ledger fields verbatim and copies the current BillType tariff/type into legacy snapshots. Historical tariff provenance was never stored and cannot be reconstructed; legacy totals are not recalculated. Inconsistent unpaid legacy variable records require explicit valid meter entry before payment.
+- Authenticated `GET /api/v1/bill-types` and `PUT /api/v1/bill-types/:id` expose tariff/activation changes. PUT accepts only `ratePerUnit` (decimal string or number) and `isActive` (boolean); it cannot change charge metadata. New tariffs apply to future initialization. Envelopes remain `{ok:true,data}` / `{ok:false,error,details?}`. Pay includes `id`, `paymentStat`, `paidAt`, `totalAmount`; `GET /billing/records?period=YYYY-MM` confirms a lost-response replay.
+- All period inputs enforce YYYY-MM with months 01-12; array/object query values return 400. Dashboard arrears now sum only Overdue, with separate `paidCount`, `pendingCount`, and `overdueCount`. Composite uniqueness and both Restrict relations are retained and exercised against live synthetic databases.
+- Money arithmetic uses Prisma Decimal, never binary-float multiplication. Rates and per-record amounts are limited to 0..999999999.99 with at most two fractional digits; values outside the range/precision are rejected without rounding or mutation. This keeps at most 11 significant decimal digits within SQLite NUMERIC round-trip precision and follows the pre-existing two-digit KPI presentation. Meters are 0..2147483647 (Prisma Int); multiplication overflow is rejected. KPI sums accumulate in Decimal and retain the numeric response contract, rejecting totals above the safe integer-cent range with 422. These technical bounds were raised on the task for lead/business review; existing data is not reset or silently normalized.
+- Real ESLint replaces the placeholder. `tsconfig.build.json` preserves `node dist/index.js`; strict typecheck also covers seed/tests, fixing the previous rootDir/include conflict. `createApp()` is exported from `src/app.ts` without listening; the start entry remains `src/index.ts`. JWT checks verify HS256 and required identity/expiry claims. Error responses/logs no longer expose raw Prisma query details.
+- Regression runner: `npm -w @rt-billing/api-server test` (Node test runner + existing tsx). Disposable synthetic SQLite databases and loopback ephemeral HTTP ports only; workers use separate processes/Prisma connections. Coverage includes auth/session, household CRUD/Restrict, both pay/reset orders and races, meter/pay races and replay, active cross-product initialization, legacy migration preservation, decimal limits, malformed inputs, tariffs and mixed-status KPI. Run `npm -w @rt-billing/api-server run typecheck`, `run build`, and `run lint` for the companion checks.
+- Minimum new direct lint declarations reuse versions already in the root lock: eslint 8.57.1 and @typescript-eslint/parser/eslint-plugin 8.61.0. Root package-lock is intentionally unchanged for lead integration; `npm ci --workspace @rt-billing/api-server --include-workspace-root=false --ignore-scripts` was verified with the existing lock. No real database, shared .env, production, merge or deployment was used.
+- Verification on Node 24.15.0 / SQLite 3.45.0: 24 tests passed, zero failures; strict typecheck, build, ESLint, Prisma validation and diff whitespace checks passed. Baseline reproductions had six ledger/KPI failures, three process-race failures, HTTP array-period/Restrict/tariff failures and the legacy fractional-meter payment defect. Acceptance is scoped to this SQLite backend; lead integration and independent QA use the delivered commit.
 
 ---
 
