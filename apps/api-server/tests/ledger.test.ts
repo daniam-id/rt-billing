@@ -116,6 +116,17 @@ test('KPI arrears include only Overdue and distinguish all three statuses', asyn
   });
 });
 
+test('numeric KPI responses reject a large legacy total that would lose cents in JSON', async () => {
+  const row = await record();
+  await prisma.billRecord.updateMany({ data: { totalAmount: '0' } });
+  await prisma.billRecord.update({ where: { id: row.id }, data: { totalAmount: '9999999999999.99' } });
+  assert.equal((await dashboard.getDashboard('2026-12')).totalBilled, 9999999999999.99);
+  for (const amount of ['10000000000000', '90071992547409.91']) {
+    await prisma.billRecord.update({ where: { id: row.id }, data: { totalAmount: amount } });
+    await assert.rejects(dashboard.getDashboard('2026-12'), { status: 422 });
+  }
+});
+
 test('pay before reset rejects the entire reset; reset before pay returns 404', async () => {
   const row = await record('flat');
   await billing.markPaid(row.id);

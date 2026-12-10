@@ -60,7 +60,8 @@ export async function getDashboard(period: string): Promise<DashboardKPI> {
 }
 
 function numericTotal(amount: Prisma.Decimal): number {
-  if (amount.mul(100).abs().gt(Number.MAX_SAFE_INTEGER)) {
+  // Fifteen significant digits preserve decimal cents in the existing JSON number contract.
+  if (amount.abs().gt('9999999999999.99')) {
     throw new HttpError(422, 'Dashboard total exceeds the safe numeric response range');
   }
   return amount.toDecimalPlaces(2).toNumber();
