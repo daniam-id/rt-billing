@@ -1,5 +1,5 @@
 // Mock API router for demo mode. Returns shapes identical to the real backend.
-import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
+import { AxiosError, type AxiosAdapter, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 import { demoDb, type DemoRecord } from './demoDb';
 
 interface Route {
@@ -11,7 +11,7 @@ interface Route {
 function buildRecord(r: DemoRecord) {
   const household = demoDb.getHousehold(r.householdId);
   const billType = demoDb.listBillTypes().find((b) => b.id === r.billTypeId);
-  return { ...r, household, billType };
+  return { ...r, totalAmount: String(r.totalAmount), ratePerUnitSnapshot: String(r.ratePerUnitSnapshot), household, billType: billType && { ...billType, ratePerUnit: String(billType.ratePerUnit) } };
 }
 
 const routes: Route[] = [
@@ -72,7 +72,7 @@ const routes: Route[] = [
     handle: (p) => {
       try {
         const data = demoDb.resetPeriod(p[1]!);
-        return { ok: true, data };
+        return { ok: true, data: { deleted: data.deleted, periodMonth: data.period } };
       } catch (e) {
         throw new HttpErr(400, (e as Error).message);
       }
@@ -114,6 +114,20 @@ const routes: Route[] = [
 
   // Dashboard
   {
+    method: 'GET', pattern: /^\/api\/v1\/bill-types$/,
+    handle: () => ({ ok: true, data: demoDb.listBillTypes().map((type) => ({ ...type, ratePerUnit: String(type.ratePerUnit) })) }),
+  },
+  {
+    method: 'PUT', pattern: /^\/api\/v1\/bill-types\/(.+)$/,
+    handle: (params, body) => {
+      const input = body as { ratePerUnit: number; isActive: boolean };
+      try {
+        const type = demoDb.updateBillType(params[1]!, input);
+        return { ok: true, data: { ...type, ratePerUnit: String(type.ratePerUnit) } };
+      } catch (e) { throw new HttpErr(400, (e as Error).message); }
+    },
+  },
+  {
     method: 'GET',
     pattern: /^\/api\/v1\/dashboard$/,
     handle: (_p, _b, query) => ({ ok: true, data: demoDb.computeKpi(query.period!) }),
@@ -147,6 +161,7 @@ export const demoAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
   const method = (config.method ?? 'get').toUpperCase();
   const url = config.url ?? '';
   const { path, query } = paramsFromUrl(url);
+  if (config.params) for (const [key, value] of Object.entries(config.params)) query[key] = String(value);
   let body: unknown = undefined;
   if (config.data) {
     try {
@@ -170,26 +185,28 @@ export const demoAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
         statusText: 'OK',
         headers: {},
         config,
-      } as AxiosResponse;
+      };
     } catch (e) {
       if (e instanceof HttpErr) {
-        return {
+        const response: AxiosResponse = {
           data: { ok: false, error: e.message },
           status: e.status,
           statusText: e.message,
           headers: {},
           config,
-        } as AxiosResponse;
+        };
+        throw new AxiosError(e.message, String(e.status), config, undefined, response);
       }
       throw e;
     }
   }
 
-  return {
+  const response: AxiosResponse = {
     data: { ok: false, error: `Demo route not found: ${method} ${path}` },
     status: 404,
     statusText: 'Not Found',
     headers: {},
     config,
-  } as AxiosResponse;
+  };
+  throw new AxiosError('Demo route not found', '404', config, undefined, response);
 };

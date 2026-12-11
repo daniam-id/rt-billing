@@ -1,13 +1,19 @@
 'use client';
 
-import { useState } from 'react';
-import { Household, HouseholdInput, useCreateHousehold, useDeleteHousehold, useUpdateHousehold } from '@/hooks/useHouseholds';
+import { useId, useState } from 'react';
+import { getErrorMessage, Household, HouseholdInput, useCreateHousehold, useDeleteHousehold, useUpdateHousehold } from '@/hooks/useHouseholds';
 import { Badge, Button, Input, Select, Td, Th } from './ui';
 import { Modal } from './ui/Modal';
+import { z } from 'zod';
+
+const householdSchema = z.object({
+  houseNumber: z.string().trim().min(1, 'Enter a house number.'),
+  headOfFamily: z.string().trim().min(1, 'Enter the head of family.'),
+});
 
 interface Props {
   households: Household[];
-  loading?: boolean;
+  stale?: boolean;
 }
 
 interface FormState {
@@ -42,12 +48,16 @@ function HouseholdForm({
   error: string | null;
 }) {
   const [form, setForm] = useState<FormState>(initial);
+  const id = useId();
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const parsed = householdSchema.safeParse(form);
+    if (!parsed.success) { setValidationError(parsed.error.issues[0]?.message ?? 'Complete the required fields.'); return; }
+    setValidationError(null);
     onSubmit({
-      houseNumber: form.houseNumber.trim(),
-      headOfFamily: form.headOfFamily.trim(),
+      ...parsed.data,
       phone: form.phone.trim() || null,
       address: form.address.trim() || null,
       status: form.status,
@@ -59,34 +69,34 @@ function HouseholdForm({
     <form onSubmit={handleSubmit} className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs font-medium text-text-secondary mb-1">House Number</label>
-          <Input value={form.houseNumber} onChange={(e) => setForm({ ...form, houseNumber: e.target.value })} required />
+          <label htmlFor={`${id}-house`} className="block text-xs font-medium text-text-secondary mb-1">House Number</label>
+          <Input id={`${id}-house`} value={form.houseNumber} onChange={(e) => setForm({ ...form, houseNumber: e.target.value })} required />
         </div>
         <div>
-          <label className="block text-xs font-medium text-text-secondary mb-1">Status</label>
-          <Select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as 'Active' | 'Vacant' })}>
+          <label htmlFor={`${id}-status`} className="block text-xs font-medium text-text-secondary mb-1">Status</label>
+          <Select id={`${id}-status`} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as 'Active' | 'Vacant' })}>
             <option value="Active">Active</option>
             <option value="Vacant">Vacant</option>
           </Select>
         </div>
       </div>
       <div>
-        <label className="block text-xs font-medium text-text-secondary mb-1">Head of Family</label>
-        <Input value={form.headOfFamily} onChange={(e) => setForm({ ...form, headOfFamily: e.target.value })} required />
+        <label htmlFor={`${id}-family`} className="block text-xs font-medium text-text-secondary mb-1">Head of Family</label>
+        <Input id={`${id}-family`} value={form.headOfFamily} onChange={(e) => setForm({ ...form, headOfFamily: e.target.value })} required />
       </div>
       <div>
-        <label className="block text-xs font-medium text-text-secondary mb-1">Phone</label>
-        <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+        <label htmlFor={`${id}-phone`} className="block text-xs font-medium text-text-secondary mb-1">Phone</label>
+        <Input id={`${id}-phone`} type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
       </div>
       <div>
-        <label className="block text-xs font-medium text-text-secondary mb-1">Address</label>
-        <Input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+        <label htmlFor={`${id}-address`} className="block text-xs font-medium text-text-secondary mb-1">Address</label>
+        <Input id={`${id}-address`} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
       </div>
       <div>
-        <label className="block text-xs font-medium text-text-secondary mb-1">Notes</label>
-        <Input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+        <label htmlFor={`${id}-notes`} className="block text-xs font-medium text-text-secondary mb-1">Notes</label>
+        <Input id={`${id}-notes`} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
       </div>
-      {error && <p className="text-xs text-danger">{error}</p>}
+      {(validationError || error) && <p role="alert" className="text-sm text-red-800">{validationError || error}</p>}
       <div className="flex justify-end gap-2 pt-2">
         <Button type="button" variant="secondary" onClick={onCancel} disabled={submitting}>Cancel</Button>
         <Button type="submit" variant="primary" disabled={submitting}>{submitting ? 'Saving…' : 'Save'}</Button>
@@ -95,10 +105,11 @@ function HouseholdForm({
   );
 }
 
-export function HouseholdTable({ households, loading }: Props) {
+export function HouseholdTable({ households, stale }: Props) {
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<Household | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const create = useCreateHousehold();
   const update = useUpdateHousehold();
@@ -108,7 +119,7 @@ export function HouseholdTable({ households, loading }: Props) {
     setFormError(null);
     create.mutate(input, {
       onSuccess: () => setCreateOpen(false),
-      onError: (e: unknown) => setFormError((e as Error).message),
+      onError: (e: unknown) => setFormError(getErrorMessage(e)),
     });
   }
 
@@ -119,26 +130,29 @@ export function HouseholdTable({ households, loading }: Props) {
       { id: editing.id, input },
       {
         onSuccess: () => setEditing(null),
-        onError: (e: unknown) => setFormError((e as Error).message),
+        onError: (e: unknown) => setFormError(getErrorMessage(e)),
       }
     );
   }
 
   function handleDelete(h: Household) {
     if (!confirm(`Delete household ${h.houseNumber} (${h.headOfFamily})? This will fail if any bill records exist.`)) return;
-    remove.mutate(h.id);
+    setDeleteError(null);
+    remove.mutate(h.id, { onError: (e) => setDeleteError(`Could not confirm deletion of household ${h.houseNumber}. ${getErrorMessage(e)} Refresh households before trying again.`) });
   }
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <p className="text-xs text-text-secondary">{households.length} household(s) registered</p>
-        <Button variant="primary" onClick={() => setCreateOpen(true)}>+ Add Household</Button>
+        <Button variant="primary" onClick={() => { setFormError(null); setCreateOpen(true); }} disabled={stale}>+ Add Household</Button>
       </div>
+      {deleteError && <p role="alert" className="text-sm text-red-800">{deleteError}</p>}
 
       <div className="bg-canvas border border-border rounded-md overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" role="region" aria-label="Households" tabIndex={0}>
           <table>
+            <caption className="sr-only">Registered households</caption>
             <thead>
               <tr>
                 <Th>House No.</Th>
@@ -149,11 +163,8 @@ export function HouseholdTable({ households, loading }: Props) {
               </tr>
             </thead>
             <tbody>
-              {loading && (
-                <tr><Td colSpan={5} className="text-center text-text-muted py-8">Loading…</Td></tr>
-              )}
-              {!loading && households.length === 0 && (
-                <tr><Td colSpan={5} className="text-center text-text-muted py-8">No households yet. Click "Add Household" to start.</Td></tr>
+              {households.length === 0 && (
+                <tr><Td colSpan={5} className="text-center text-text-secondary py-8">No households yet. Choose Add Household to start.</Td></tr>
               )}
               {households.map((h) => (
                 <tr key={h.id} className="hover:bg-surface">
@@ -167,8 +178,8 @@ export function HouseholdTable({ households, loading }: Props) {
                   </Td>
                   <Td className="text-right">
                     <div className="inline-flex gap-2">
-                      <Button variant="secondary" onClick={() => setEditing(h)}>Edit</Button>
-                      <Button variant="danger" onClick={() => handleDelete(h)} disabled={remove.isPending}>Delete</Button>
+                      <Button variant="secondary" onClick={() => { setFormError(null); setEditing(h); }} disabled={stale}>Edit</Button>
+                      <Button variant="danger" onClick={() => handleDelete(h)} disabled={stale || remove.isPending}>Delete</Button>
                     </div>
                   </Td>
                 </tr>

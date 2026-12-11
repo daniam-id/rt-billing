@@ -4,13 +4,21 @@
 
 Build a production-ready monorepo admin dashboard for neighborhood (RT) billing: household CRUD, multi-tier billing engine (flat + variable PDAM), payment tracking, and KPI analytics. Strict Clean SaaS aesthetic, JWT-secured API, Coolify-deployable.
 
+### Current implementation decision (2026-12-11)
+
+DAN-40 aligns acceptance with the actual SQLite schema and migrations. npm workspaces and the root package-lock are authoritative. Compose now contains two services, API and nginx static web, with a persistent SQLite volume. PostgreSQL 15 and Coolify remain future directions requiring a separately authorized migration/deployment; the original task breakdown below records the initial proposal. See [OPERATIONS.md](OPERATIONS.md) for current commands and recovery requirements. The scope remains the admin dashboard; resident portal, payment gateway and automated WhatsApp are outside the MVP.
+
+### Integration acceptance (DAN-40)
+
+Backend 28, frontend 28 and backup 2 regressions passed, along with strict typecheck, lint and both builds. Both final Dockerfile targets built through Podman (API cached, web recompiled). Final artifacts passed real browser/API, atomic initialization, restart persistence, fresh-volume restore and a compatible artifact switch. The final acceptance run measured synthetic recovery at 13.568 seconds, preserving all 24 ledger rows; one household intentionally written after backup was omitted. Docker Compose execution, a cache-free API rebuild and business-code downgrade remain unverified. Final independent verdict belongs to DAN-42 on the handed-off immutable revision; these results do not approve deployment.
+
 ## Project Type
 
 **WEB** (Full-stack monorepo)
 
 ## Success Criteria
 
-- [ ] `docker compose up` boots all 3 services (postgres, api-server, admin-web) without errors
+- [ ] `docker compose up` boots API and static web, with schema-ready healthcheck and persistent SQLite volume (Podman artifact acceptance is a separate check, not proof of Docker Compose execution)
 - [ ] Admin can login → see dashboard KPIs → filter transactions → mark payments → enter PDAM meters
 - [ ] Billing engine correctly computes flat amounts and variable (meter delta × rate) amounts
 - [ ] All API routes except `/auth/login` reject unauthenticated requests with 401
@@ -20,7 +28,7 @@ Build a production-ready monorepo admin dashboard for neighborhood (RT) billing:
 
 | Layer | Choice | Rationale |
 |-------|--------|-----------|
-| Monorepo | pnpm workspaces | Native, zero-config, fast installs |
+| Monorepo | npm workspaces | Root package-lock and deterministic npm ci |
 | Frontend | Next.js 14 (SPA export) + TypeScript | React ecosystem, static export for Coolify |
 | Styling | Tailwind CSS 3.4 | Utility-first, design token control |
 | State | Zustand (auth) + TanStack Query v5 (server) | Minimal boilerplate, cache invalidation |
@@ -28,7 +36,7 @@ Build a production-ready monorepo admin dashboard for neighborhood (RT) billing:
 | Backend | Express.js + TypeScript | Lightweight, fast MVP iteration |
 | Validation | Zod | Runtime + type inference |
 | ORM | Prisma 5 | Type-safe, migration-based schema |
-| Database | PostgreSQL 15 | ACID, relational integrity, indexed queries |
+| Database | SQLite | Matches actual schema/migrations; serial writer, persistent local volume |
 | Auth | JWT (jsonwebtoken) | Stateless, Coolify-friendly |
 | Container | Docker Compose | Coolify-native deployment |
 

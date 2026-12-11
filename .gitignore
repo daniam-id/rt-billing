@@ -30,6 +30,7 @@ pnpm-debug.log*
 # Testing
 coverage/
 .nyc_output/
+__pycache__/
 
 # Prisma
 apps/api-server/prisma/migrations/dev.db*

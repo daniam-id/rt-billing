@@ -1,75 +1,52 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BillRecord } from '@/hooks/useBilling';
-import { useUpdateMeter } from '@/hooks/useMutations';
-import { Button } from './ui';
+import { getErrorMessage, useUpdateMeter } from '@/hooks/useMutations';
+import { formatIDR, meterSchema, meterTotal } from '@/lib/billing';
+import { Button, Input } from './ui';
 
-interface Props {
-  record: BillRecord;
-}
-
-export function MeterEditor({ record }: Props) {
-  const [initial, setInitial] = useState<string>(record.initialMeter?.toString() ?? '');
-  const [final, setFinal] = useState<string>(record.finalMeter?.toString() ?? '');
+export function MeterEditor({ record, disabled, onDirtyChange }: { record: BillRecord; disabled?: boolean; onDirtyChange: (dirty: boolean) => void }) {
+  const [initial, setInitial] = useState(record.initialMeter?.toString() ?? '');
+  const [final, setFinal] = useState(record.finalMeter?.toString() ?? '');
   const [error, setError] = useState<string | null>(null);
   const update = useUpdateMeter();
+  const dirty = initial !== (record.initialMeter?.toString() ?? '') || final !== (record.finalMeter?.toString() ?? '');
+  useEffect(() => { onDirtyChange(dirty || update.isPending); }, [dirty, update.isPending, onDirtyChange]);
 
-  if (record.billType.chargeType !== 'Variable') {
-    return <span className="text-xs text-text-muted">—</span>;
-  }
+  if (record.billType.chargeType !== 'Variable') return <span className="text-text-secondary">—</span>;
+  if (record.paymentStat === 'Paid') return <span className="text-sm text-text-secondary">{record.initialMeter ?? '—'} → {record.finalMeter ?? '—'} (read-only)</span>;
+
+  const values = meterSchema.safeParse({ initialMeter: Number(initial), finalMeter: Number(final) });
+  const complete = initial.trim() !== '' && final.trim() !== '';
+  const snapshot = Number(record.ratePerUnitSnapshot);
+  const hasSnapshot = typeof record.ratePerUnitSnapshot === 'string' && /^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(record.ratePerUnitSnapshot) && Number.isFinite(snapshot);
 
   function save() {
     setError(null);
-    const i = Number(initial);
-    const f = Number(final);
-    if (!Number.isInteger(i) || !Number.isInteger(f) || i < 0 || f < 0) {
-      setError('Meters must be non-negative integers');
-      return;
-    }
-    if (f < i) {
-      setError('Final must be ≥ initial');
-      return;
-    }
-    update.mutate(
-      { id: record.id, initialMeter: i, finalMeter: f },
-      { onError: (e: unknown) => setError((e as Error).message) }
-    );
+    if (!complete) { setError('Enter both initial and final meters. Zero is valid.'); return; }
+    if (!values.success) { setError('Use whole, non-negative meters; final must be at least initial (maximum 2147483647).'); return; }
+    update.mutate({ id: record.id, ...values.data }, { onError: (e) => setError(getErrorMessage(e)) });
   }
 
-  const dirty =
-    initial !== (record.initialMeter?.toString() ?? '') || final !== (record.finalMeter?.toString() ?? '');
-
+  const errorId = `meter-error-${record.id}`;
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-1">
-        <input
-          type="number"
-          min={0}
-          value={initial}
-          onChange={(e) => setInitial(e.target.value)}
-          placeholder="Initial"
-          className="w-20 px-2 py-1 text-xs border border-border rounded-md bg-canvas focus:outline-none focus:border-brand font-mono"
-        />
-        <span className="text-text-muted text-xs">→</span>
-        <input
-          type="number"
-          min={0}
-          value={final}
-          onChange={(e) => setFinal(e.target.value)}
-          placeholder="Final"
-          className="w-20 px-2 py-1 text-xs border border-border rounded-md bg-canvas focus:outline-none focus:border-brand font-mono"
-        />
-        <Button
-          variant="primary"
-          className="text-xs px-2 py-1"
-          disabled={!dirty || update.isPending}
-          onClick={save}
-        >
-          {update.isPending ? '…' : 'Save'}
-        </Button>
+    <div className="min-w-[290px] space-y-1">
+      <div className="flex items-end gap-2">
+        <label className="text-xs text-text-secondary">Initial meter
+          <Input type="number" min={0} max={2147483647} step={1} value={initial} onChange={(e) => setInitial(e.target.value)} disabled={disabled || update.isPending}
+            aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined} className="w-24 font-mono" />
+        </label>
+        <label className="text-xs text-text-secondary">Final meter
+          <Input type="number" min={0} max={2147483647} step={1} value={final} onChange={(e) => setFinal(e.target.value)} disabled={disabled || update.isPending}
+            aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined} className="w-24 font-mono" />
+        </label>
+        <Button disabled={!dirty || disabled || update.isPending} onClick={save}>{update.isPending ? 'Saving…' : 'Save meters'}</Button>
       </div>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {dirty && complete && values.success && hasSnapshot && <p className="text-xs text-text-secondary">Preview: {formatIDR(meterTotal(record.ratePerUnitSnapshot, values.data.finalMeter - values.data.initialMeter))} · saved rate {formatIDR(record.ratePerUnitSnapshot)}/{record.billType.unit ?? 'unit'}</p>}
+      {!hasSnapshot && <p className="text-xs text-red-800">Saved rate unavailable. Refresh transactions before calculating a preview.</p>}
+      {dirty && <p className="text-xs text-text-secondary">Save meters before marking payment.</p>}
+      {error && <p id={errorId} role="alert" className="text-sm text-red-800">{error}</p>}
     </div>
   );
 }

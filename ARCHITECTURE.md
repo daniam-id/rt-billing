@@ -19,7 +19,10 @@ This document delineates the architectural topology, data flow mechanics, techno
 - **Database Access Layer:** Prisma ORM or TypeORM to provide type-safe programmatic schema manipulation and connection pooling.
 
 ### 2.3 Database Tier (Persistence)
-- **Engine:** PostgreSQL (v15+), chosen for ACID compliance, relational structural integrity, and robust indexing capabilities over dynamic date-range queries.
+- **Engine:** SQLite, via Prisma 5.22.0. Current schema and migration history use SQLite; PostgreSQL 15 remains a future migration direction.
+- **Decision (DAN-40, 2026-12-11):** retain SQLite for development and acceptance rather than applying PostgreSQL URLs to an incompatible schema. This preserves the existing data model and permits reproducible synthetic recovery. The trade-off is one writer at a time and a local volume, rather than multi-node writes; billing transactions lock before eligibility reads and return controlled contention errors. Revisit before multiple API replicas, network storage or sustained write contention. A PostgreSQL transition requires data conversion, migration history, precision and concurrency validation, backup/recovery and explicit authorization.
+- **Financial preservation:** initialization snapshots tariff and charge type. Paid amounts/meters/timestamps are immutable; payment replay is idempotent. Legacy snapshot migration preserves totals/status/timestamps but can only infer tariff provenance from the current BillType, not recover missing history. Rates/amounts support 0..999999999.99 with at most two decimal digits, meters 0..2147483647, and numeric KPI totals up to 9999999999999.99. Above-bound inputs fail explicitly; no rounding or data reset.
+- **Runtime:** one API container migrates on startup and stores `file:/data/rtbilling.db` on a named volume; no implicit seed. nginx serves static export on port 80. `NEXT_PUBLIC_API_URL` is a build argument, paired with API `CORS_ORIGIN`. Healthcheck queries the database. See [OPERATIONS.md](OPERATIONS.md) for consistent WAL backup and compatible artifact rollback.
 
 ---
 
@@ -49,7 +52,7 @@ This document delineates the architectural topology, data flow mechanics, techno
                                       v
 +-----------------------------------------------------------------------------+
 |                              PERSISTENCE LAYER                              |
-|   PostgreSQL Engine | Relational Tables | Indexed Date / Household Keys     |
+|   SQLite Engine | Relational Tables | Indexed Date / Household Keys         |
 +-----------------------------------------------------------------------------+
 ```
 
@@ -75,7 +78,7 @@ Executes the generation of structural financial invoices across all authenticate
 Governs the entry of variable monthly water consumption numbers.
 
 ```
-Admin Client                Backend API Engine               PostgreSQL DB
+Admin Client                Backend API Engine                  SQLite DB
     |                               |                             |
     |--- 1. PUT Meter Data -------->|                             |
     |    (initial, final values)    |                             |

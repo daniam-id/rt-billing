@@ -4,7 +4,7 @@
 
 ## Project Overview
 
-Monorepo neighborhood billing admin dashboard (pnpm workspaces). Express REST API + Next.js SPA + PostgreSQL.
+Monorepo neighborhood billing admin dashboard (npm workspaces). Express REST API + Next.js SPA + SQLite. PostgreSQL/Coolify is a future deployment direction, not the active provider.
 
 ## Architecture
 
@@ -17,14 +17,14 @@ Monorepo neighborhood billing admin dashboard (pnpm workspaces). Express REST AP
 |-------|------|
 | Frontend | Next.js 14, TypeScript, Tailwind CSS 3.4, Zustand, TanStack Query v5, Axios |
 | Backend | Express.js, TypeScript, Prisma 5, Zod, jsonwebtoken, bcrypt |
-| Database | PostgreSQL 15 |
+| Database | SQLite (Prisma 5); single persistent API volume |
 | Deploy | Docker Compose → Coolify |
 
 ## Quick Commands
 
 ```bash
 # Install all
-npm install
+npm ci
 
 # Dev servers
 npm -w @rt-billing/api-server run dev   # API on :3001
@@ -33,7 +33,7 @@ npm -w @rt-billing/admin-web run dev    # Web on :3000
 # Database
 cd apps/api-server
 npx prisma migrate dev --name <name>  # Run migrations
-npx prisma db seed                    # Seed default data
+DEMO_SEED=true DEMO_SEED_PASSWORD='<synthetic-password-min-12-chars>' npx prisma db seed  # Explicit non-production demo only
 npx prisma studio                     # DB browser
 npx prisma generate                   # Regenerate client
 
@@ -42,8 +42,8 @@ npm -w @rt-billing/api-server run build
 npm -w @rt-billing/admin-web run build
 
 # Docker
-docker compose up --build             # Full stack
-docker compose down -v                # Teardown + volumes
+docker compose up --build             # API + static web; SQLite volume
+docker compose down                   # Keep ledger volume
 
 # Type check
 npm -w @rt-billing/api-server exec tsc --noEmit
@@ -94,7 +94,7 @@ apps/
 Copy `.env.example` to `.env` in project root. Required:
 
 ```
-DATABASE_URL=postgresql://user:pass@localhost:5432/rtbilling
+DATABASE_URL=file:./dev.db
 JWT_SECRET=your-secret-key
 PORT=3001
 NEXT_PUBLIC_API_URL=http://localhost:3001
@@ -113,14 +113,11 @@ NEXT_PUBLIC_API_URL=http://localhost:3001
 ## Testing
 
 ```bash
-# Backend
-pnpm --filter api-server test
-
-# Frontend
-pnpm --filter admin-web test
-
-# E2E (requires running servers)
-python .agents/skills/webapp-testing/scripts/playwright_runner.py http://localhost:3000
+npm test                 # Backend + frontend + consistent-backup tests
+npm run typecheck
+npm run lint
+npm run build
+npm run test:acceptance  # Disposable Podman artifacts + real API/browser/SQLite recovery
 ```
 
 ## API Reference
@@ -134,3 +131,5 @@ python .agents/skills/webapp-testing/scripts/playwright_runner.py http://localho
 | PUT | `/api/v1/billing/meter/:id` | ✅ | Update PDAM meters |
 | PUT | `/api/v1/billing/pay/:id` | ✅ | Mark as paid |
 | GET | `/api/v1/dashboard?period=YYYY-MM` | ✅ | KPI aggregation |
+
+Read [OPERATIONS.md](OPERATIONS.md) for synthetic setup, build-time API origin, readiness, backup/restore and compatible artifact rollback. Never seed implicitly, remove ledger volumes, or change the datasource provider by editing only a URL.

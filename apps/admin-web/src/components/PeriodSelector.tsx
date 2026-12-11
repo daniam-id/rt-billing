@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { usePeriods } from '@/hooks/useBilling';
-import { Select } from './ui';
+import { Button, Input, Select } from './ui';
+import { getErrorMessage } from '@/lib/axios';
 
 interface Props {
   value: string;
@@ -15,39 +16,49 @@ function currentPeriod(): string {
 }
 
 export function PeriodSelector({ value, onChange }: Props) {
-  const { data: periods = [] } = usePeriods();
+  const periodsQuery = usePeriods();
+  const periods = periodsQuery.data ?? [];
   const [manual, setManual] = useState(false);
+  const inputId = useId();
+  const initialized = useRef(false);
 
   useEffect(() => {
-    if (!value) onChange(currentPeriod());
+    if (!initialized.current) {
+      initialized.current = true;
+      if (!value) onChange(currentPeriod());
+    }
   }, [value, onChange]);
 
-  const all = Array.from(new Set([currentPeriod(), ...periods])).sort().reverse();
+  const all = Array.from(new Set([currentPeriod(), ...(value ? [value] : []), ...periods])).sort().reverse();
 
   return (
-    <div className="flex items-center gap-2">
-      <span className="text-xs font-medium text-text-secondary">Period</span>
+    <div className="space-y-1 max-w-full">
+      <div className="flex flex-wrap items-center gap-2">
+      <label htmlFor={inputId} className="text-xs font-medium text-text-secondary">Period</label>
       {!manual ? (
-        <Select value={value} onChange={(e) => onChange(e.target.value)} className="w-40">
+        <Select id={inputId} value={value} onChange={(e) => onChange(e.target.value)} className="w-40">
           {all.map((p) => (
             <option key={p} value={p}>{p}</option>
           ))}
         </Select>
       ) : (
-        <input
+        <Input
+          id={inputId}
           type="month"
           value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="px-3 py-1.5 text-sm border border-border rounded-md bg-canvas focus:outline-none focus:border-brand"
+          onChange={(e) => onChange(/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value) ? e.target.value : '')}
+          className="w-44"
         />
       )}
-      <button
+      <Button variant="ghost"
         type="button"
         onClick={() => setManual((m) => !m)}
-        className="text-xs text-text-secondary hover:text-text-primary"
+        className="text-xs"
       >
         {manual ? 'Pick from list' : 'Custom…'}
-      </button>
+      </Button>
+      </div>
+      {periodsQuery.isError && <div role="alert" className="text-sm text-red-800">Period list unavailable: {getErrorMessage(periodsQuery.error)} <Button variant="ghost" onClick={() => periodsQuery.refetch()} disabled={periodsQuery.isFetching}>Retry periods</Button> You can still choose a custom period.</div>}
     </div>
   );
 }

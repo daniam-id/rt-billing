@@ -1,6 +1,7 @@
 import { prisma } from '../lib/prisma';
 import { assertPeriod } from './billing.service';
 import { HttpError } from '../types';
+import { Prisma } from '@prisma/client';
 
 export interface DashboardKPI {
   period: string;
@@ -10,6 +11,7 @@ export interface DashboardKPI {
   collectionRate: number; // 0..1
   paidCount: number;
   pendingCount: number;
+  overdueCount: number;
   totalCount: number;
 }
 
@@ -21,39 +23,48 @@ export async function getDashboard(period: string): Promise<DashboardKPI> {
     select: { totalAmount: true, paymentStat: true },
   });
 
-  let totalBilled = 0;
-  let totalCollected = 0;
+  let totalBilled = new Prisma.Decimal(0);
+  let totalCollected = new Prisma.Decimal(0);
+  let totalArrears = new Prisma.Decimal(0);
   let paidCount = 0;
   let pendingCount = 0;
+  let overdueCount = 0;
 
   for (const r of records) {
-    const amt = Number(r.totalAmount);
-    totalBilled += amt;
+    const amt = r.totalAmount;
+    totalBilled = totalBilled.plus(amt);
     if (r.paymentStat === 'Paid') {
-      totalCollected += amt;
+      totalCollected = totalCollected.plus(amt);
       paidCount++;
-    } else {
+    } else if (r.paymentStat === 'Overdue') {
+      totalArrears = totalArrears.plus(amt);
+      overdueCount++;
+    } else if (r.paymentStat === 'Pending') {
       pendingCount++;
     }
   }
 
-  const totalArrears = totalBilled - totalCollected;
-  const collectionRate = totalBilled > 0 ? totalCollected / totalBilled : 0;
+  const collectionRate = totalBilled.gt(0) ? totalCollected.div(totalBilled).toDecimalPlaces(4).toNumber() : 0;
 
   return {
     period,
-    totalBilled: round2(totalBilled),
-    totalCollected: round2(totalCollected),
-    totalArrears: round2(totalArrears),
-    collectionRate: Math.round(collectionRate * 10000) / 10000,
+    totalBilled: numericTotal(totalBilled),
+    totalCollected: numericTotal(totalCollected),
+    totalArrears: numericTotal(totalArrears),
+    collectionRate,
     paidCount,
     pendingCount,
+    overdueCount,
     totalCount: records.length,
   };
 }
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
+function numericTotal(amount: Prisma.Decimal): number {
+  // Fifteen significant digits preserve decimal cents in the existing JSON number contract.
+  if (amount.abs().gt('9999999999999.99')) {
+    throw new HttpError(422, 'Dashboard total exceeds the safe numeric response range');
+  }
+  return amount.toDecimalPlaces(2).toNumber();
 }
 
 export async function listAvailablePeriods(): Promise<string[]> {
@@ -66,7 +77,5 @@ export async function listAvailablePeriods(): Promise<string[]> {
 }
 
 export async function ensurePeriod(period: string): Promise<void> {
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) {
-    throw new HttpError(400, 'Invalid period format');
-  }
+  assertPeriod(period);
 }

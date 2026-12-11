@@ -4,21 +4,24 @@ import * as bcrypt from 'bcryptjs';
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('Seeding database...');
+  if (process.env.NODE_ENV === 'production' || process.env.DEMO_SEED !== 'true' || !process.env.DEMO_SEED_PASSWORD || process.env.DEMO_SEED_PASSWORD.length < 12) {
+    throw new Error('Synthetic seed requires non-production NODE_ENV, DEMO_SEED=true and DEMO_SEED_PASSWORD (at least 12 characters)');
+  }
+  console.log('Seeding synthetic demo data without updating existing records...');
 
   // 1. Default admin user
-  const adminPassword = await bcrypt.hash('admin123', 12);
+  const adminPassword = await bcrypt.hash(process.env.DEMO_SEED_PASSWORD, 12);
   const admin = await prisma.user.upsert({
-    where: { username: 'admin' },
+    where: { username: 'demo-admin' },
     update: {},
     create: {
-      username: 'admin',
+      username: 'demo-admin',
       passwordHash: adminPassword,
-      fullName: 'RT Administrator',
+      fullName: 'Synthetic Demo Administrator',
       role: 'admin',
     },
   });
-  console.log(`  - Admin user: ${admin.username} (password: admin123)`);
+  console.log(`  - Demo user: ${admin.username}`);
 
   // 2. Bill types
   const billTypes = [
@@ -51,13 +54,7 @@ async function main() {
   for (const bt of billTypes) {
     await prisma.billType.upsert({
       where: { name: bt.name },
-      update: {
-        chargeType: bt.chargeType,
-        ratePerUnit: bt.ratePerUnit,
-        unit: bt.unit,
-        description: bt.description,
-        isActive: bt.isActive,
-      },
+      update: {},
       create: bt,
     });
   }
@@ -65,17 +62,17 @@ async function main() {
 
   // 3. Sample households
   const households = [
-    { houseNumber: 'A-01', headOfFamily: 'Budi Santoso', phone: '081234567001', status: 'Active' },
-    { houseNumber: 'A-02', headOfFamily: 'Siti Aminah', phone: '081234567002', status: 'Active' },
-    { houseNumber: 'A-03', headOfFamily: 'Joko Widodo', phone: '081234567003', status: 'Active' },
-    { houseNumber: 'B-01', headOfFamily: 'Dewi Lestari', phone: '081234567004', status: 'Active' },
-    { houseNumber: 'B-02', headOfFamily: 'Ahmad Fauzi', phone: '081234567005', status: 'Vacant' },
+    { houseNumber: 'SYN-01', headOfFamily: 'Synthetic Household 1', status: 'Active' },
+    { houseNumber: 'SYN-02', headOfFamily: 'Synthetic Household 2', status: 'Active' },
+    { houseNumber: 'SYN-03', headOfFamily: 'Synthetic Household 3', status: 'Active' },
+    { houseNumber: 'SYN-04', headOfFamily: 'Synthetic Household 4', status: 'Active' },
+    { houseNumber: 'SYN-05', headOfFamily: 'Synthetic Household 5', status: 'Vacant' },
   ];
 
   for (const h of households) {
     await prisma.household.upsert({
       where: { houseNumber: h.houseNumber },
-      update: { headOfFamily: h.headOfFamily, phone: h.phone, status: h.status },
+      update: {},
       create: h,
     });
   }
@@ -87,7 +84,7 @@ async function main() {
 main()
   .catch((e) => {
     console.error(e);
-    process.exit(1);
+    process.exitCode = 1;
   })
   .finally(async () => {
     await prisma.$disconnect();

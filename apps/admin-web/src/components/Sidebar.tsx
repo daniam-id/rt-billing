@@ -5,6 +5,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { useAuthStore } from '@/context/useAuthStore';
 import { Button } from './ui';
+import { Modal } from './ui/Modal';
+import { queryClient } from '@/lib/queryClient';
 
 const TABS = [
   { href: '/dashboard', label: 'Dashboard' },
@@ -29,21 +31,20 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
   }, [pathname, onClose]);
 
   useEffect(() => {
-    if (!mobileOpen) return;
-    const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onEsc);
-    return () => document.removeEventListener('keydown', onEsc);
-  }, [mobileOpen, onClose]);
+    const desktop = window.matchMedia('(min-width: 768px)');
+    const closeOnDesktop = () => { if (desktop.matches) onClose(); };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, [onClose]);
 
   function logout() {
     clear();
+    queryClient.clear();
     router.replace('/login');
   }
 
   const sidebarContent = (
-    <aside className="h-screen w-64 flex flex-col bg-canvas border-r border-border">
+    <aside className="h-full min-h-[60dvh] w-64 max-w-full flex flex-col bg-canvas border-r border-border">
       <div className="h-14 flex items-center gap-2 px-4 border-b border-border">
         <div className="w-6 h-6 bg-brand rounded-sm" aria-hidden />
         <span className="text-sm font-semibold text-text-primary">RT-Billing</span>
@@ -59,18 +60,12 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
                   href={t.href}
                   aria-current={active ? 'page' : undefined}
                   className={
-                    'relative flex items-center px-3 py-2 text-sm font-medium rounded-md transition-colors ' +
+                    'relative flex min-h-11 items-center px-3 py-2 text-sm font-medium rounded-md transition-colors ' +
                     (active
                       ? 'bg-blue-50 text-text-primary font-semibold'
                       : 'text-text-secondary hover:text-text-primary hover:bg-surface')
                   }
                 >
-                  {active && (
-                    <span
-                      className="absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-brand rounded-r-sm"
-                      aria-hidden
-                    />
-                  )}
                   {t.label}
                 </Link>
               </li>
@@ -84,7 +79,7 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
           <p className="text-xs font-medium text-text-primary truncate">
             {user?.fullName ?? user?.username ?? 'User'}
           </p>
-          <p className="text-[11px] text-text-muted truncate">{user?.role ?? ''}</p>
+          <p className="text-xs text-text-secondary truncate">{user?.role ?? ''}</p>
         </div>
         <Button variant="secondary" onClick={logout} className="text-xs px-2 py-1">
           Logout
@@ -97,17 +92,7 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
     <>
       <div className="hidden md:flex shrink-0">{sidebarContent}</div>
 
-      {mobileOpen && (
-        <div className="md:hidden fixed inset-0 z-40 flex">
-          <button
-            type="button"
-            className="flex-1 bg-black/30 cursor-default"
-            aria-label="Close menu"
-            onClick={onClose}
-          />
-          <div className="relative">{sidebarContent}</div>
-        </div>
-      )}
+      <Modal open={mobileOpen} onClose={onClose} title="Navigation" panelClassName="md:hidden h-dvh max-h-dvh ml-auto mr-0 my-0 w-72 rounded-none">{sidebarContent}</Modal>
     </>
   );
 }

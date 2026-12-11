@@ -31,6 +31,7 @@ export interface DemoRecord {
   billTypeId: string;
   periodMonth: string;
   totalAmount: number;
+  ratePerUnitSnapshot: number;
   initialMeter: number | null;
   finalMeter: number | null;
   paymentStat: 'Paid' | 'Pending' | 'Overdue';
@@ -47,7 +48,7 @@ export interface DemoDbShape {
 }
 
 const KEY = 'rt-billing-demo-db';
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 function rid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -89,6 +90,7 @@ function seed(): DemoDbShape {
         billTypeId: bt.id,
         periodMonth: period,
         totalAmount: bt.chargeType === 'Flat' ? bt.ratePerUnit : 0,
+        ratePerUnitSnapshot: bt.ratePerUnit,
         initialMeter: isMeter ? 100 + idx * 10 : null,
         finalMeter: isMeter && idx === 1 ? 145 : null, // 1 PDAM already filled
         paymentStat: isPaid ? 'Paid' : 'Pending',
@@ -180,6 +182,14 @@ export const demoDb = {
   listBillTypes(): DemoBillType[] {
     return db().billTypes;
   },
+  updateBillType(id: string, input: { ratePerUnit: number; isActive: boolean }): DemoBillType {
+    const type = db().billTypes.find((item) => item.id === id);
+    if (!type) throw new Error('Bill type not found');
+    if (!Number.isFinite(input.ratePerUnit) || input.ratePerUnit < 0 || typeof input.isActive !== 'boolean') throw new Error('Invalid rate or activation');
+    Object.assign(type, input, { updatedAt: now() });
+    commit();
+    return type;
+  },
 
   // Records
   listRecords(period?: string): DemoRecord[] {
@@ -206,6 +216,7 @@ export const demoDb = {
           billTypeId: bt.id,
           periodMonth: period,
           totalAmount: bt.chargeType === 'Flat' ? bt.ratePerUnit : 0,
+          ratePerUnitSnapshot: bt.ratePerUnit,
           initialMeter: null,
           finalMeter: null,
           paymentStat: 'Pending',
@@ -234,6 +245,8 @@ export const demoDb = {
   updateMeter(id: string, initial: number, final: number, notes?: string | null): DemoRecord {
     const r = db().records.find((x) => x.id === id);
     if (!r) throw new Error('Record not found');
+    if (r.paymentStat === 'Paid') throw new Error('Paid meters are read-only');
+    if (!Number.isInteger(initial) || !Number.isInteger(final) || initial < 0 || final < 0) throw new Error('Invalid meters');
     if (final < initial) throw new Error('Final meter must be ≥ initial');
     const bt = db().billTypes.find((b) => b.id === r.billTypeId);
     if (!bt) throw new Error('Bill type not found');
@@ -242,7 +255,7 @@ export const demoDb = {
     Object.assign(r, {
       initialMeter: initial,
       finalMeter: final,
-      totalAmount: bt.ratePerUnit * delta,
+      totalAmount: r.ratePerUnitSnapshot * delta,
       notes: notes ?? null,
       updatedAt: now(),
     });
@@ -252,6 +265,9 @@ export const demoDb = {
   markPaid(id: string): DemoRecord {
     const r = db().records.find((x) => x.id === id);
     if (!r) throw new Error('Record not found');
+    if (r.paymentStat === 'Paid') return r;
+    const type = db().billTypes.find((item) => item.id === r.billTypeId);
+    if (type?.chargeType === 'Variable' && (r.initialMeter === null || r.finalMeter === null || r.finalMeter < r.initialMeter)) throw new Error('Save both meters before payment');
     r.paymentStat = 'Paid';
     r.paidAt = now();
     r.updatedAt = now();
@@ -269,20 +285,25 @@ export const demoDb = {
     collectionRate: number;
     paidCount: number;
     pendingCount: number;
+    overdueCount: number;
     totalCount: number;
   } {
     const recs = db().records.filter((r) => r.periodMonth === period);
     let totalBilled = 0;
     let totalCollected = 0;
     let paidCount = 0;
+    let pendingCount = 0;
+    let overdueCount = 0;
+    let totalArrears = 0;
     for (const r of recs) {
       totalBilled += r.totalAmount;
       if (r.paymentStat === 'Paid') {
         totalCollected += r.totalAmount;
         paidCount++;
       }
+      if (r.paymentStat === 'Pending') pendingCount++;
+      if (r.paymentStat === 'Overdue') { overdueCount++; totalArrears += r.totalAmount; }
     }
-    const totalArrears = totalBilled - totalCollected;
     const collectionRate = totalBilled > 0 ? totalCollected / totalBilled : 0;
     return {
       period,
@@ -291,7 +312,8 @@ export const demoDb = {
       totalArrears: round2(totalArrears),
       collectionRate: Math.round(collectionRate * 10000) / 10000,
       paidCount,
-      pendingCount: recs.length - paidCount,
+      pendingCount,
+      overdueCount,
       totalCount: recs.length,
     };
   },

@@ -1,0 +1,499 @@
+import { expect, test, type Page, type Route } from '@playwright/test';
+
+const period = '2026-06';
+const user = { id: 'synthetic-admin', username: 'fixture-admin', fullName: 'Synthetic Admin', role: 'admin' };
+const flatType = { id: 'flat', name: 'Fixture flat', chargeType: 'Flat', ratePerUnit: '1250.50', unit: null, isActive: true };
+const waterType = { id: 'water', name: 'Fixture water', chargeType: 'Variable', ratePerUnit: '9000', unit: 'm3', isActive: true };
+const household = { id: 'synthetic-house', houseNumber: 'TEST-01', headOfFamily: 'Synthetic Family', status: 'Active' };
+const initialRecords = [
+  { id: 'flat-1', householdId: household.id, billTypeId: 'flat', periodMonth: period, totalAmount: '1250.50', ratePerUnitSnapshot: '1250.50', initialMeter: null, finalMeter: null, paymentStat: 'Pending', paidAt: null, household, billType: flatType },
+  { id: 'water-1', householdId: household.id, billTypeId: 'water', periodMonth: period, totalAmount: '0', ratePerUnitSnapshot: '3500.25', initialMeter: null, finalMeter: null, paymentStat: 'Pending', paidAt: null, household, billType: waterType },
+  { id: 'flat-2', householdId: household.id, billTypeId: 'flat', periodMonth: period, totalAmount: '400.25', ratePerUnitSnapshot: '400.25', initialMeter: null, finalMeter: null, paymentStat: 'Overdue', paidAt: null, household: { ...household, houseNumber: 'TEST-02' }, billType: flatType },
+  { id: 'water-paid', householdId: household.id, billTypeId: 'water', periodMonth: period, totalAmount: '3500.25', ratePerUnitSnapshot: '3500.25', initialMeter: 1, finalMeter: 2, paymentStat: 'Paid', paidAt: '2026-06-15T10:00:00Z', household: { ...household, houseNumber: 'TEST-PAID' }, billType: waterType },
+];
+
+async function fixture(page: Page, authenticated = true) {
+  const state = {
+    records: structuredClone(initialRecords),
+    types: structuredClone([flatType, waterType]),
+    recordsError: 0,
+    kpiError: 0,
+    ratesError: 0,
+    rateSaveError: 0,
+    householdsError: 0,
+    householdDeleteError: 0,
+    households: [{ ...household, phone: null as string | null, address: null as string | null, notes: null as string | null, createdAt: '2026-06-01T00:00:00Z', updatedAt: '2026-06-01T00:00:00Z' }],
+    householdWrites: [] as unknown[],
+    payMode: 'success' as 'success' | 'lost-saved' | 'timeout' | '404' | '500' | 'hold',
+    payCalls: [] as string[],
+    recordPeriods: [] as (string | null)[],
+    rateWrites: [] as unknown[],
+    meterWrites: [] as unknown[],
+  };
+  if (authenticated) {
+    await page.addInitScript(({ user }) => {
+      localStorage.setItem('rt-billing-auth', JSON.stringify({ token: 'synthetic-token', user }));
+    }, { user });
+  }
+  const fulfill = (route: Route, data: unknown) => route.fulfill({ json: { ok: true, data } });
+  const fail = (route: Route, status: number) => route.fulfill({ status, json: { ok: false, error: `Fixture ${status}` } });
+  await page.route('**/api/v1/**', async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    const method = route.request().method();
+    if (path.endsWith('/auth/login')) return fulfill(route, { token: 'synthetic-token', user });
+    if (path.endsWith('/dashboard/periods')) return fulfill(route, [period]);
+    if (path.endsWith('/billing/records')) {
+      state.recordPeriods.push(url.searchParams.get('period'));
+      if (state.recordsError) return fail(route, state.recordsError);
+      return fulfill(route, state.records);
+    }
+    if (path.endsWith('/dashboard')) {
+      if (state.kpiError) return fail(route, state.kpiError);
+      return fulfill(route, { period: url.searchParams.get('period'), totalBilled: 5151, totalCollected: 3500.25, totalArrears: 400.25, collectionRate: 0.6795, paidCount: 1, pendingCount: 2, overdueCount: 1, totalCount: 4 });
+    }
+    if (path.includes('/billing/pay/')) {
+      const id = path.split('/').pop()!;
+      state.payCalls.push(id);
+      if (state.payMode === '404' || state.payMode === '500') return fail(route, Number(state.payMode));
+      if (state.payMode === 'timeout') return;
+      if (state.payMode === 'hold') {
+        await new Promise<void>((resolve) => setTimeout(resolve, 1200));
+      }
+      const record = state.records.find((r) => r.id === id)!;
+      record.paymentStat = 'Paid';
+      record.paidAt = '2026-06-16T10:00:00Z';
+      if (state.payMode === 'lost-saved') return route.abort('connectionreset');
+      return fulfill(route, record);
+    }
+    if (path.includes('/billing/meter/')) {
+      const body = route.request().postDataJSON() as { initialMeter: number; finalMeter: number };
+      state.meterWrites.push(body);
+      const record = state.records.find((r) => r.id === path.split('/').pop())!;
+      Object.assign(record, body, { totalAmount: ((body.finalMeter - body.initialMeter) * 3500.25).toString() });
+      return fulfill(route, record);
+    }
+    if (path.endsWith('/bill-types')) {
+      if (state.ratesError) return fail(route, state.ratesError);
+      return fulfill(route, state.types);
+    }
+    if (path.includes('/bill-types/') && method === 'PUT') {
+      if (state.rateSaveError) return fail(route, state.rateSaveError);
+      const body = route.request().postDataJSON() as { ratePerUnit: number; isActive: boolean };
+      state.rateWrites.push(body);
+      const type = state.types.find((t) => t.id === path.split('/').pop())!;
+      Object.assign(type, body, { ratePerUnit: String(body.ratePerUnit) });
+      return fulfill(route, type);
+    }
+    if (path.endsWith('/households')) {
+      if (state.householdsError) return fail(route, state.householdsError);
+      if (method === 'POST') {
+        const body = route.request().postDataJSON() as { houseNumber: string; headOfFamily: string; status: string };
+        state.householdWrites.push(body);
+        const created = { ...state.households[0]!, ...body, id: 'synthetic-new' };
+        state.households.push(created);
+        return fulfill(route, created);
+      }
+      return fulfill(route, state.households);
+    }
+    if (path.includes('/households/') && method === 'PUT') {
+      const body = route.request().postDataJSON() as { houseNumber: string; headOfFamily: string; status: string };
+      state.householdWrites.push(body);
+      const item = state.households.find((h) => h.id === path.split('/').pop())!;
+      Object.assign(item, body);
+      return fulfill(route, item);
+    }
+    if (path.includes('/households/') && method === 'DELETE') return fail(route, state.householdDeleteError || 400);
+    return fail(route, 404);
+  });
+  return state;
+}
+
+async function dashboard(page: Page) {
+  await page.goto('/dashboard/');
+  // Select the same historical period at every wall-clock date.
+  await page.getByRole('combobox').first().selectOption(period);
+  await expect(page.getByRole('row').filter({ hasText: 'TEST-01' }).first()).toBeVisible();
+}
+
+const flatRow = (page: Page) => page.getByRole('row').filter({ hasText: 'TEST-01' }).filter({ hasText: 'Fixture flat' });
+const waterRow = (page: Page) => page.getByRole('row').filter({ hasText: 'TEST-01' }).filter({ hasText: 'Fixture water' });
+
+async function capture(page: Page, name: string) {
+  if (process.env.RT_BILLING_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.RT_BILLING_EVIDENCE_DIR}/${name}.png`, fullPage: true });
+}
+
+test('capture representative dashboard', async ({ page }) => {
+  await fixture(page);
+  await dashboard(page);
+  if (process.env.RT_BILLING_EVIDENCE_DIR) {
+    await page.screenshot({ path: `${process.env.RT_BILLING_EVIDENCE_DIR}/dashboard-desktop.png`, fullPage: true });
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.screenshot({ path: `${process.env.RT_BILLING_EVIDENCE_DIR}/dashboard-mobile.png`, fullPage: true });
+  }
+});
+
+test('no filter matches has a reset that preserves the selected period', async ({ page }) => {
+  const state = await fixture(page);
+  await dashboard(page);
+  await page.getByPlaceholder('Search house or family…').fill('no-synthetic-match');
+  await expect(page.getByText('No matching transactions')).toBeVisible();
+  await capture(page, 'transactions-no-match');
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(flatRow(page)).toBeVisible();
+  await expect(page.getByLabel('Period', { exact: true })).toHaveValue(period);
+  expect(state.recordPeriods).not.toContain(null);
+});
+
+test('blank meters cannot be saved or paid, zero consumption is payable and uses snapshot', async ({ page }) => {
+  const state = await fixture(page);
+  await dashboard(page);
+  const row = waterRow(page);
+  await expect(row.getByRole('button', { name: 'Mark Paid' })).toBeDisabled();
+  const initial = row.getByLabel('Initial meter');
+  const final = row.getByLabel('Final meter');
+  await final.fill('11');
+  await row.getByRole('button', { name: 'Save meters' }).click();
+  await expect(row.getByRole('alert')).toContainText('both');
+  expect(state.meterWrites).toHaveLength(0);
+  await initial.fill('10');
+  await expect(row.getByText(/Preview/)).toContainText('3.500,25');
+  await final.fill('10');
+  await row.getByRole('button', { name: 'Save meters' }).click();
+  await expect(row.getByRole('button', { name: 'Mark Paid' })).toBeEnabled();
+  await row.getByRole('button', { name: 'Mark Paid' }).click();
+  await expect(row.getByText('Paid', { exact: true })).toBeVisible();
+  expect(state.meterWrites).toEqual([{ initialMeter: 10, finalMeter: 10 }]);
+});
+
+test('paid meters are read-only and fractional amounts and overdue count stay visible', async ({ page }) => {
+  await fixture(page);
+  await dashboard(page);
+  await expect(flatRow(page)).toContainText('1.250,50');
+  const paid = page.getByRole('row').filter({ hasText: 'TEST-PAID' });
+  await expect(paid.getByRole('spinbutton')).toHaveCount(0);
+  await expect(page.getByText('1 overdue', { exact: false })).toBeVisible();
+});
+
+test('fractional snapshot preview does not introduce floating point digits', async ({ page }) => {
+  const state = await fixture(page);
+  state.records.find((r) => r.id === 'water-1')!.ratePerUnitSnapshot = '0.10';
+  await dashboard(page);
+  await waterRow(page).getByLabel('Initial meter').fill('0');
+  await waterRow(page).getByLabel('Final meter').fill('3');
+  await expect(waterRow(page).getByText(/Preview/)).toContainText('0,30 · saved rate');
+});
+
+for (const source of ['records', 'kpi'] as const) {
+  test(`${source} initial failure is not empty, retry recovers independently`, async ({ page }) => {
+    const state = await fixture(page);
+    if (source === 'records') state.recordsError = 500;
+    else state.kpiError = 500;
+    await page.goto('/dashboard/');
+    await expect(page.getByRole('button', { name: source === 'records' ? 'Retry transactions' : 'Retry KPI' })).toBeVisible();
+    await expect(page.getByText('No transactions for this period')).toHaveCount(0);
+    if (source === 'records') {
+      await expect(page.getByRole('button', { name: 'Initialize Period' })).toBeDisabled();
+      state.recordsError = 0;
+    } else state.kpiError = 0;
+    await page.getByRole('button', { name: source === 'records' ? 'Retry transactions' : 'Retry KPI' }).click();
+    await expect(page.getByText('Fixture 500')).toHaveCount(0);
+    await expect(flatRow(page)).toBeVisible();
+  });
+}
+
+test('successful payment stays paid when both refreshes fail, stale data is marked', async ({ page }) => {
+  const state = await fixture(page);
+  await dashboard(page);
+  state.recordsError = 500;
+  state.kpiError = 500;
+  await flatRow(page).getByRole('button', { name: 'Mark Paid' }).click();
+  await expect(flatRow(page).getByText('Paid', { exact: true })).toBeVisible();
+  await expect(page.getByText('Showing last loaded transactions')).toBeVisible();
+  await expect(page.getByText('Showing last loaded KPI')).toBeVisible();
+  await capture(page, 'payment-saved-refresh-failed');
+  await expect(flatRow(page).getByRole('button', { name: 'Mark Paid' })).toHaveCount(0);
+  state.recordsError = 0;
+  state.kpiError = 0;
+  await page.getByRole('button', { name: 'Retry transactions' }).click();
+  await page.getByRole('button', { name: 'Retry KPI' }).click();
+  await expect(page.getByText(/Showing last loaded/)).toHaveCount(0);
+  expect(state.payCalls).toEqual(['flat-1']);
+});
+
+test('response lost after save requires status confirmation and never sends a second payment', async ({ page }) => {
+  const state = await fixture(page);
+  await dashboard(page);
+  state.payMode = 'lost-saved';
+  await flatRow(page).getByRole('button', { name: 'Mark Paid' }).click();
+  await expect(flatRow(page).getByRole('alert')).toContainText('not confirmed');
+  await capture(page, 'payment-unconfirmed');
+  state.recordsError = 500;
+  await flatRow(page).getByRole('button', { name: 'Check payment status' }).click();
+  await expect(flatRow(page).getByRole('alert')).toContainText('not confirmed');
+  await expect(flatRow(page).getByRole('button', { name: 'Mark Paid' })).toBeDisabled();
+  state.recordsError = 0;
+  await flatRow(page).getByRole('button', { name: 'Check payment status' }).click();
+  await expect(flatRow(page).getByText('Paid', { exact: true })).toBeVisible();
+  expect(state.payCalls).toEqual(['flat-1']);
+});
+
+test('unconfirmed payment survives filtering its row out and back in', async ({ page }) => {
+  const state = await fixture(page);
+  await dashboard(page);
+  state.payMode = '500';
+  await flatRow(page).getByRole('button', { name: 'Mark Paid' }).click();
+  await expect(flatRow(page).getByRole('alert')).toContainText('not confirmed');
+  await page.getByLabel('Search house or family').fill('TEST-02');
+  await expect(flatRow(page)).toHaveCount(0);
+  await page.getByLabel('Search house or family').fill('');
+  await expect(flatRow(page).getByRole('button', { name: 'Mark Paid' })).toBeDisabled();
+  await flatRow(page).getByRole('button', { name: 'Check payment status' }).click();
+  await expect(flatRow(page).getByRole('button', { name: 'Mark Paid' })).toBeEnabled();
+  expect(state.payCalls).toEqual(['flat-1']);
+});
+
+for (const mode of ['404', '500', 'timeout'] as const) {
+  test(`payment ${mode} is row-specific and requires reread before retry`, async ({ page }) => {
+    test.setTimeout(45000);
+    const state = await fixture(page);
+    await dashboard(page);
+    state.payMode = mode;
+    await flatRow(page).getByRole('button', { name: 'Mark Paid' }).click();
+    await expect(flatRow(page).getByRole('button', { name: 'Check payment status' })).toBeVisible({ timeout: 20000 });
+    await expect(flatRow(page)).toContainText('flat-1');
+    await expect(page.getByRole('row').filter({ hasText: 'TEST-02' }).getByRole('button', { name: 'Mark Paid' })).toBeEnabled();
+    await flatRow(page).getByRole('button', { name: 'Check payment status' }).click();
+    await expect(flatRow(page).getByRole('button', { name: 'Mark Paid' })).toBeEnabled();
+    expect(state.payCalls).toEqual(['flat-1']);
+  });
+}
+
+test('payment pending disables only its own row', async ({ page }) => {
+  const state = await fixture(page);
+  await dashboard(page);
+  state.payMode = 'hold';
+  await flatRow(page).getByRole('button', { name: 'Mark Paid' }).click();
+  await expect(flatRow(page).getByRole('button', { name: 'Saving payment…' })).toBeDisabled();
+  await expect(page.getByRole('row').filter({ hasText: 'TEST-02' }).getByRole('button', { name: 'Mark Paid' })).toBeEnabled();
+});
+
+test('rates validate, save active state and reread without changing historical records', async ({ page }) => {
+  const state = await fixture(page);
+  await page.goto('/invoices/');
+  const form = page.getByRole('form', { name: 'Fixture flat' });
+  await expect(form).toBeVisible();
+  await form.getByLabel('Rate per unit').fill('-1');
+  await form.getByRole('button', { name: 'Save rate' }).click();
+  await expect(form.getByRole('alert')).toBeVisible();
+  expect(state.rateWrites).toHaveLength(0);
+  await form.getByLabel('Rate per unit').fill('1500.75');
+  await form.getByLabel('Active').uncheck();
+  await form.getByRole('button', { name: 'Save rate' }).click();
+  await expect(form.getByRole('status')).toContainText('Saved');
+  await capture(page, 'rates-saved');
+  expect(state.rateWrites).toEqual([{ ratePerUnit: 1500.75, isActive: false }]);
+  await page.reload();
+  await expect(form.getByLabel('Rate per unit')).toHaveValue('1500.75');
+  await expect(form.getByLabel('Active')).not.toBeChecked();
+  await expect(page.getByText(/next period initialization/)).toBeVisible();
+  await dashboard(page);
+  await expect(flatRow(page)).toContainText('1.250,50');
+});
+
+test('rates GET error has recovery and successful save is not undone by failed refresh', async ({ page }) => {
+  const state = await fixture(page);
+  state.ratesError = 500;
+  await page.goto('/invoices/');
+  await expect(page.getByRole('button', { name: 'Retry rates' })).toBeVisible();
+  state.ratesError = 0;
+  await page.getByRole('button', { name: 'Retry rates' }).click();
+  const form = page.getByRole('form', { name: 'Fixture flat' });
+  await form.getByLabel('Rate per unit').fill('1500');
+  state.ratesError = 500;
+  await form.getByRole('button', { name: 'Save rate' }).click();
+  await expect(form.getByRole('status')).toContainText('Saved');
+  await expect(page.getByText('Showing last loaded rates')).toBeVisible();
+});
+
+test('ledger distinguishes loading error, source empty and filter empty', async ({ page }) => {
+  const state = await fixture(page);
+  state.recordsError = 500;
+  await page.goto('/ledger/');
+  await expect(page.getByRole('button', { name: 'Retry transactions' })).toBeVisible();
+  await capture(page, 'ledger-error');
+  await expect(page.getByText('No transactions for this period')).toHaveCount(0);
+  state.recordsError = 0;
+  await page.getByRole('button', { name: 'Retry transactions' }).click();
+  await page.getByLabel('Search house or family').fill('none');
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(flatRow(page)).toBeVisible();
+});
+
+test('360px admin controls fit, table scrolls locally, drawer and dialog support keyboard', async ({ page }) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await dashboard(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  const scroller = page.getByRole('region', { name: 'Transactions', exact: true });
+  expect(await scroller.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await scroller.focus();
+  await expect(scroller).toBeFocused();
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Open menu' })).toBeFocused();
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  await page.getByRole('link', { name: 'Households', exact: true }).click();
+  await page.getByRole('button', { name: '+ Add Household' }).click();
+  await expect(page.getByRole('dialog', { name: 'Add Household', exact: true })).toBeVisible();
+  await page.getByLabel('House Number').fill('TEST-NEW');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: '+ Add Household' })).toBeFocused();
+});
+
+test('source empty and loading are distinct, clearing the custom period disables reads', async ({ page }) => {
+  const state = await fixture(page);
+  state.records = [];
+  await page.route('**/api/v1/billing/records?**', async (route) => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 1000));
+    await route.fallback();
+  });
+  await page.goto('/dashboard/');
+  await expect(page.getByText('Loading transactions…')).toBeVisible();
+  await expect(page.getByText('No transactions for this period')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Initialize Period' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Custom…' }).click();
+  await page.getByLabel('Period', { exact: true }).fill('');
+  await expect(page.getByText('Select a period to load transactions.')).toBeVisible();
+  await expect(page.getByText('Select a period to load KPI.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Initialize Period' })).toBeDisabled();
+  expect(state.recordPeriods).not.toContain(null);
+});
+
+test('rate save failure preserves input and does not claim saved', async ({ page }) => {
+  const state = await fixture(page);
+  await page.goto('/invoices/');
+  const form = page.getByRole('form', { name: 'Fixture flat' });
+  await form.getByLabel('Rate per unit').fill('2000.50');
+  state.rateSaveError = 500;
+  await form.getByRole('button', { name: 'Save rate' }).click();
+  await expect(form.getByRole('alert')).toContainText('Fixture 500');
+  await expect(form.getByLabel('Rate per unit')).toHaveValue('2000.50');
+  await expect(form.getByRole('status')).toHaveCount(0);
+});
+
+test('household GET and delete errors are actionable and keep existing data', async ({ page }) => {
+  const state = await fixture(page);
+  state.householdsError = 500;
+  await page.goto('/households/');
+  await expect(page.getByRole('button', { name: 'Retry households' })).toBeVisible();
+  await expect(page.getByText('No households yet.', { exact: false })).toHaveCount(0);
+  state.householdsError = 0;
+  await page.getByRole('button', { name: 'Retry households' }).click();
+  state.householdDeleteError = 400;
+  page.on('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.locator('main').getByRole('alert')).toContainText('TEST-01');
+  await expect(page.locator('main').getByRole('alert')).toContainText('Fixture 400');
+  await expect(page.getByRole('row').filter({ hasText: 'TEST-01' })).toBeVisible();
+});
+
+test('household form rejects whitespace, creates and edits a synthetic household', async ({ page }) => {
+  const state = await fixture(page);
+  await page.goto('/households/');
+  await page.getByRole('button', { name: '+ Add Household' }).click();
+  const form = page.getByRole('dialog', { name: 'Add Household', exact: true });
+  await form.getByLabel('House Number').fill('   ');
+  await form.getByLabel('Head of Family').fill('   ');
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form.getByRole('alert')).toBeVisible();
+  expect(state.householdWrites).toHaveLength(0);
+  await form.getByLabel('House Number').fill('TEST-NEW');
+  await form.getByLabel('Head of Family').fill('Synthetic New Family');
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form).not.toBeVisible();
+  const row = page.getByRole('row').filter({ hasText: 'TEST-NEW' });
+  await row.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('dialog').getByLabel('Status').selectOption('Vacant');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(row.getByText('Vacant', { exact: true })).toBeVisible();
+});
+
+test('resizing an open mobile menu does not leave the desktop inert', async ({ page }) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await dashboard(page);
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeVisible();
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.getByRole('link', { name: 'Invoices & Rates', exact: true }).click({ timeout: 5000 });
+  await expect(page).toHaveURL(/\/invoices/);
+});
+
+test('admin routes have no page overflow at 360/768/1440px and readable text contrast', async ({ page }) => {
+  await fixture(page);
+  for (const path of ['/dashboard/', '/invoices/', '/ledger/', '/households/']) {
+    await page.goto(path);
+    await expect(page.locator('main h1')).toBeVisible();
+    await expect(page.getByText(/Loading (transactions|rates|households)/)).toHaveCount(0);
+    for (const width of [360, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} at ${width}px`).toBeLessThanOrEqual(width);
+    }
+    const failures = await page.locator('main').evaluate((main) => {
+      const rgb = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number);
+      const luminance = (color: number[]) => color.slice(0, 3).map((v) => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+      const failures: string[] = [];
+      for (const el of Array.from(main.querySelectorAll<HTMLElement>('*'))) {
+        if (!Array.from(el.childNodes).some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())) continue;
+        if (!el.getClientRects().length || el.closest('[disabled]') || el.closest('.sr-only')) continue;
+        const style = getComputedStyle(el);
+        if (style.visibility === 'hidden') continue;
+        let parent: HTMLElement | null = el;
+        let background = [255, 255, 255];
+        while (parent) {
+          const color = rgb(getComputedStyle(parent).backgroundColor);
+          if (color.length === 3 || color[3] === 1) { background = color; break; }
+          parent = parent.parentElement;
+        }
+        const fg = luminance(rgb(style.color));
+        const bg = luminance(background);
+        const contrast = (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+        const large = parseFloat(style.fontSize) >= 24 || (parseFloat(style.fontSize) >= 18.66 && Number(style.fontWeight) >= 700);
+        if (contrast < (large ? 3 : 4.5)) failures.push(`${el.textContent?.trim().slice(0, 60)}: ${contrast.toFixed(2)}`);
+      }
+      return failures;
+    });
+    expect(failures, path).toEqual([]);
+    await capture(page, `${path.split('/')[1]}-desktop`);
+    await page.setViewportSize({ width: 360, height: 800 });
+    await capture(page, `${path.split('/')[1]}-mobile`);
+  }
+});
+
+test('login refresh logout and 401 protect the session; non401 keeps it', async ({ page }) => {
+  const state = await fixture(page, false);
+  await page.goto('/dashboard/');
+  await expect(page).toHaveURL(/\/login/);
+  await page.getByLabel('Username').fill('fixture-admin');
+  await page.getByLabel('Password').fill('synthetic-only');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard/);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
+  state.recordsError = 500;
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Retry transactions' })).toBeVisible();
+  await expect(page).toHaveURL(/\/dashboard/);
+  state.recordsError = 401;
+  await page.getByRole('button', { name: 'Retry transactions' }).click();
+  await expect(page).toHaveURL(/\/login/);
+  expect(await page.evaluate(() => localStorage.getItem('rt-billing-auth'))).toBeNull();
+  state.recordsError = 0;
+  await page.getByLabel('Password').fill('synthetic-only');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'Logout' }).click();
+  await expect(page).toHaveURL(/\/login/);
+  expect(await page.evaluate(() => localStorage.getItem('rt-billing-auth'))).toBeNull();
+});

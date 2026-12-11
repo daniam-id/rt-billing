@@ -1,45 +1,42 @@
-# --- Build stage ---
-FROM node:20-alpine AS builder
+FROM node:20-alpine AS dependencies
 WORKDIR /repo
-
-# Copy workspace files first for better caching
-COPY package.json ./
+RUN apk add --no-cache openssl
+COPY package.json package-lock.json ./
 COPY apps/api-server/package.json ./apps/api-server/
 COPY apps/admin-web/package.json ./apps/admin-web/
+RUN npm ci --ignore-scripts --no-audit --no-fund
 
-# Install all dependencies (npm workspaces)
-RUN npm install --no-audit --no-fund
-
-# Copy source
+FROM dependencies AS api-builder
 COPY apps/api-server ./apps/api-server
-COPY apps/admin-web ./apps/admin-web
-
-# Generate Prisma client
-RUN cd apps/api-server && npx prisma generate
-
-# Build API and web
+RUN npm -w @rt-billing/api-server run prisma:generate
 RUN npm -w @rt-billing/api-server run build
+
+FROM dependencies AS web-builder
+ARG NEXT_PUBLIC_API_URL=http://localhost:3001
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_DEMO_MODE=false
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY apps/admin-web ./apps/admin-web
 RUN npm -w @rt-billing/admin-web run build
 
-# --- API runtime ---
 FROM node:20-alpine AS api
 WORKDIR /app
 ENV NODE_ENV=production
-
-COPY --from=builder /repo/package.json ./
-COPY --from=builder /repo/apps/api-server/package.json ./apps/api-server/
-COPY --from=builder /repo/apps/api-server/prisma ./apps/api-server/prisma
-COPY --from=builder /repo/apps/api-server/dist ./apps/api-server/dist
-COPY --from=builder /repo/apps/api-server/node_modules ./apps/api-server/node_modules
-COPY --from=builder /repo/node_modules ./node_modules
-
+RUN apk add --no-cache openssl && mkdir /data && chown node:node /data
+COPY --from=api-builder /repo/node_modules ./node_modules
+COPY --from=api-builder /repo/apps/api-server/package.json ./apps/api-server/
+COPY --from=api-builder /repo/apps/api-server/tsconfig.json ./apps/api-server/
+COPY --from=api-builder /repo/apps/api-server/prisma ./apps/api-server/prisma
+COPY --from=api-builder /repo/apps/api-server/dist ./apps/api-server/dist
 WORKDIR /app/apps/api-server
+USER node
 EXPOSE 3001
-CMD ["node", "dist/index.js"]
+HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=5 CMD node -e "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD ["sh", "-c", "node /app/node_modules/prisma/build/index.js migrate deploy && exec node dist/index.js"]
 
-# --- Web runtime ---
 FROM nginx:1.27-alpine AS web
-COPY --from=builder /repo/apps/admin-web/out /usr/share/nginx/html
+COPY --from=web-builder /repo/apps/admin-web/out /usr/share/nginx/html
 COPY apps/admin-web/nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80
+HEALTHCHECK --interval=10s --timeout=5s --retries=5 CMD wget -q -O /dev/null http://127.0.0.1/login/
 CMD ["nginx", "-g", "daemon off;"]

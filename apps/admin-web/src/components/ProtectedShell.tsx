@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useHydratedAuth } from '@/context/useAuthStore';
 import { Sidebar } from './Sidebar';
@@ -9,6 +9,7 @@ export function ProtectedShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { ready, token } = useHydratedAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const closeMenu = useCallback(() => setMobileOpen(false), []);
 
   useEffect(() => {
     if (ready && !token) router.replace('/login');
@@ -24,16 +25,17 @@ export function ProtectedShell({ children }: { children: React.ReactNode }) {
   if (!token) return null;
 
   return (
-    <div className="h-screen bg-canvas flex overflow-hidden">
-      <Sidebar mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
+    <div className="h-dvh bg-canvas flex overflow-hidden [&_.text-text-muted]:text-slate-500 [&_.text-xs]:text-[14px] md:[&_.text-xs]:text-xs [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-brand">
+      <Sidebar mobileOpen={mobileOpen} onClose={closeMenu} />
 
-      <main className="flex-1 h-screen overflow-y-auto">
+      <main id="admin-content" className="min-w-0 flex-1 h-dvh overflow-y-auto">
         <div className="md:hidden sticky top-0 z-30 flex items-center gap-2 h-12 px-4 bg-canvas border-b border-border">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
             aria-label="Open menu"
-            className="text-text-secondary hover:text-text-primary p-1 -ml-1"
+            aria-expanded={mobileOpen}
+            className="text-text-secondary hover:text-text-primary p-3 -ml-3"
           >
             <svg
               width="20"

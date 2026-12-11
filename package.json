@@ -8,9 +8,11 @@
   ],
   "scripts": {
     "dev": "npm -ws --parallel run dev",
-    "build": "npm -ws run build",
-    "lint": "npm -ws run lint",
-    "typecheck": "npm -ws run typecheck",
+    "build": "npm --workspaces run build",
+    "lint": "npm --workspaces run lint",
+    "typecheck": "npm --workspaces run typecheck",
+    "test": "npm --workspaces run test && python3 -m unittest discover -s scripts/tests -v",
+    "test:acceptance": "node scripts/acceptance.mjs",
     "clean": "npm -ws exec rm -rf node_modules dist .next"
   },
   "engines": {

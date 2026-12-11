@@ -11,6 +11,7 @@ export interface DashboardKPI {
   collectionRate: number;
   paidCount: number;
   pendingCount: number;
+  overdueCount: number;
   totalCount: number;
 }
 
@@ -20,6 +21,7 @@ export interface BillRecord {
   billTypeId: string;
   periodMonth: string;
   totalAmount: string; // Prisma Decimal serialised
+  ratePerUnitSnapshot: string;
   initialMeter: number | null;
   finalMeter: number | null;
   paymentStat: 'Paid' | 'Pending' | 'Overdue';
@@ -46,15 +48,16 @@ export function useDashboard(period: string) {
   });
 }
 
-export function useBillingRecords(period?: string) {
+export function useBillingRecords(period: string) {
   return useQuery<BillRecord[]>({
-    queryKey: ['billing', 'records', period ?? 'all'],
+    queryKey: ['billing', 'records', period],
     queryFn: async () => {
       const res = await api.get<ListRecordsResponse>('/api/v1/billing/records', {
-        params: period ? { period } : undefined,
+        params: { period },
       });
       return res.data.data;
     },
+    enabled: Boolean(period),
   });
 }
 

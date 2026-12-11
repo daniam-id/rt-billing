@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect, ReactNode } from 'react';
+import { useEffect, useId, useRef, ReactNode } from 'react';
+import { clsx } from 'clsx';
+import { Button } from './index';
 
 interface Props {
   open: boolean;
@@ -8,43 +10,37 @@ interface Props {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  panelClassName?: string;
 }
 
-export function Modal({ open, onClose, title, children, footer }: Props) {
+export function Modal({ open, onClose, title, children, footer, panelClassName }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
-    if (!open) return;
-    const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+    const element = dialog.current;
+    if (!open || !element) return;
+    const previous = document.activeElement;
+    element.showModal();
+    element.querySelector<HTMLElement>('input,select,textarea')?.focus();
+    return () => {
+      element.close();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
     };
-    document.addEventListener('keydown', onEsc);
-    return () => document.removeEventListener('keydown', onEsc);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-    >
-      <div
-        className="w-full max-w-md bg-canvas border border-border rounded-md"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-          <h2 className="text-sm font-semibold text-text-primary">{title}</h2>
-          <button
-            onClick={onClose}
-            className="text-text-muted hover:text-text-primary text-sm"
-            aria-label="Close"
-          >
-            ×
-          </button>
+    <dialog ref={dialog} aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      className={clsx('m-auto w-[calc(100%_-_2rem)] max-w-md max-h-[90dvh] overflow-y-auto bg-canvas border border-border rounded-md p-0 text-text-primary backdrop:bg-black/30', panelClassName)}>
+      <div onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-border">
+          <h2 id={titleId} className="text-sm font-semibold">{title}</h2>
+          <Button variant="ghost" onClick={onClose}>Close</Button>
         </div>
         <div className="p-4">{children}</div>
         {footer && <div className="px-4 py-3 border-t border-border flex justify-end gap-2 bg-surface">{footer}</div>}
       </div>
-    </div>
+    </dialog>
   );
 }

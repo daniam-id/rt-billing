@@ -7,6 +7,7 @@ import { KPIGrid } from '@/components/KPIGrid';
 import { TransactionTable } from '@/components/TransactionTable';
 import { PeriodSelector } from '@/components/PeriodSelector';
 import { Button } from '@/components/ui';
+import { QueryStatus } from '@/components/QueryStatus';
 
 export default function DashboardPage() {
   const [period, setPeriod] = useState('');
@@ -45,25 +46,29 @@ export default function DashboardPage() {
           <h1 className="text-lg font-semibold text-text-primary">Dashboard</h1>
           <p className="text-xs text-text-secondary">Realtime billing performance and transaction matrix</p>
         </div>
-        <div className="flex items-center gap-2">
-          <PeriodSelector value={period} onChange={setPeriod} />
-          <Button variant="secondary" onClick={onInitialize} disabled={initialize.isPending || !period}>
+        <div className="flex flex-wrap items-center gap-2">
+          <PeriodSelector value={period} onChange={(next) => { setPeriod(next); setActionError(null); setActionMsg(null); }} />
+          <Button variant="secondary" onClick={onInitialize} disabled={initialize.isPending || reset.isPending || !period || records.isFetching || records.isError || records.data === undefined || records.data.length > 0}>
             {initialize.isPending ? 'Initializing…' : 'Initialize Period'}
           </Button>
-          <Button variant="danger" onClick={onReset} disabled={reset.isPending || !period}>
+          <Button variant="danger" onClick={onReset} disabled={reset.isPending || initialize.isPending || !period || records.isFetching || records.isError || !records.data?.length || records.data.some((record) => record.paymentStat === 'Paid')}>
             {reset.isPending ? 'Resetting…' : 'Reset Period'}
           </Button>
         </div>
       </div>
 
-      {actionError && <div className="text-xs text-danger bg-red-50 border border-red-200 rounded-md px-3 py-2">{actionError}</div>}
-      {actionMsg && <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2">{actionMsg}</div>}
+      {actionError && <div role="alert" className="text-sm text-red-800 bg-red-50 border border-red-200 rounded-md px-3 py-2">{actionError}</div>}
+      {actionMsg && <div role="status" className="text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2">{actionMsg}</div>}
 
-      <KPIGrid kpi={dashboard.data} />
+      <section aria-label="Billing performance" className="space-y-3">
+        <QueryStatus label="KPI" query={dashboard} enabled={Boolean(period)} />
+        {period && dashboard.data !== undefined && <KPIGrid kpi={dashboard.data} />}
+      </section>
 
       <section>
         <h2 className="text-sm font-semibold text-text-primary mb-2">Transaction Matrix</h2>
-        <TransactionTable records={records.data ?? []} loading={records.isLoading} />
+        <QueryStatus label="transactions" query={records} enabled={Boolean(period)} />
+        {period && records.data !== undefined && <TransactionTable key={period} records={records.data} stale={records.isError} />}
       </section>
     </div>
   );

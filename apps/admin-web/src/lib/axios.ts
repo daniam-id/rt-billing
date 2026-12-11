@@ -3,6 +3,7 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '@/context/useAuthStore';
 import { demoAdapter } from './demoAdapter';
+import { queryClient } from './queryClient';
 
 const baseURL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 const isDemo = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
@@ -42,6 +43,7 @@ api.interceptors.response.use(
   (err: AxiosError<ApiErrorBody>) => {
     if (err.response?.status === 401) {
       useAuthStore.getState().clear();
+      queryClient.clear();
       if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
         window.location.href = '/login';
       }
