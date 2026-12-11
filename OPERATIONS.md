@@ -35,6 +35,8 @@ Use a task-specific `docker compose -p <name>` when sharing a host. Default port
 
 The root Dockerfile has independent `api`/`web` build targets using `npm ci`. Use `podman build --format docker --target <target>` on Podman to retain image healthcheck metadata. An OCI build can omit HEALTHCHECK; do not treat a running container as healthy without HTTP verification. Podman artifact acceptance does not prove Docker Compose itself ran.
 
+For rootless Podman, `docker compose` delegates to a Compose provider. A task-local `podman-compose` can be selected with `PODMAN_COMPOSE_PROVIDER=/absolute/path/to/venv/bin/podman-compose`; no host installation is required. Record both engine and provider versions. Passing this path exercises the Compose file on Podman, not the Docker Engine or Coolify. Keep healthchecks with `BUILDAH_FORMAT=docker` when building through that provider. Validate `up`, both healthchecks, HTTP/browser requests and persistence across `down`/`up` before accepting the stack.
+
 ## Validation
 
 ```sh

@@ -119,6 +119,29 @@ async function dashboard(page: Page) {
 const flatRow = (page: Page) => page.getByRole('row').filter({ hasText: 'TEST-01' }).filter({ hasText: 'Fixture flat' });
 const waterRow = (page: Page) => page.getByRole('row').filter({ hasText: 'TEST-01' }).filter({ hasText: 'Fixture water' });
 
+for (const path of ['/login/', '/dashboard/', '/households/', '/invoices/', '/ledger/']) {
+  test(`bundled Inter renders heading glyphs at mobile and desktop sizes on ${path}`, async ({ page }, testInfo) => {
+    await fixture(page, path !== '/login/');
+    for (const width of [360, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      await expect(page.locator('h1')).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('DOM.enable');
+      await cdp.send('CSS.enable');
+      const { root } = await cdp.send('DOM.getDocument');
+      const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: 'h1' });
+      const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+      await cdp.detach();
+      await testInfo.attach(`rendered-fonts-${width}`, { body: JSON.stringify(fonts), contentType: 'application/json' });
+      expect(fonts.some((font) => font.isCustomFont && font.familyName === 'Inter' && font.glyphCount > 0)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await capture(page, `inter-${path.split('/')[1]}-${width}`);
+    }
+  });
+}
+
 async function capture(page: Page, name: string) {
   if (process.env.RT_BILLING_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.RT_BILLING_EVIDENCE_DIR}/${name}.png`, fullPage: true });
 }
