@@ -32,11 +32,11 @@ export function PeriodSelector({ value, onChange }: Props) {
   const all = Array.from(new Set([currentPeriod(), ...(value ? [value] : []), ...periods])).sort().reverse();
 
   return (
-    <div className="space-y-1 max-w-full">
+    <div className="space-y-2 min-w-0 max-w-full">
       <div className="flex flex-wrap items-center gap-2">
-      <label htmlFor={inputId} className="text-xs font-medium text-text-secondary">Period</label>
+      <label htmlFor={inputId} className="text-sm font-medium text-text-secondary">Period</label>
       {!manual ? (
-        <Select id={inputId} value={value} onChange={(e) => onChange(e.target.value)} className="w-40">
+        <Select id={inputId} value={value} onChange={(e) => onChange(e.target.value)} className="w-36 tabular-nums">
           {all.map((p) => (
             <option key={p} value={p}>{p}</option>
           ))}
@@ -47,7 +47,7 @@ export function PeriodSelector({ value, onChange }: Props) {
           type="month"
           value={value}
           onChange={(e) => onChange(/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value) ? e.target.value : '')}
-          className="w-44"
+          className="w-40 tabular-nums"
         />
       )}
       <Button variant="ghost"

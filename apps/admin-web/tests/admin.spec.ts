@@ -1,4 +1,9 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { type Page, type Route } from '@playwright/test';
+import { expect, serveStaticExport, test } from './browser';
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 
 const period = '2026-06';
 const user = { id: 'synthetic-admin', username: 'fixture-admin', fullName: 'Synthetic Admin', role: 'admin' };
@@ -145,6 +150,95 @@ for (const path of ['/login/', '/dashboard/', '/households/', '/invoices/', '/le
 async function capture(page: Page, name: string) {
   if (process.env.RT_BILLING_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.RT_BILLING_EVIDENCE_DIR}/${name}.png`, fullPage: true });
 }
+
+test('matched polish gallery captures', async ({ browser }) => {
+  const directory = process.env.RT_BILLING_EVIDENCE_DIR;
+  test.skip(!directory, 'Only run when explicitly capturing an evidence gallery');
+  const entries: object[] = [];
+  await mkdir(directory!, { recursive: true });
+  for (const width of [1440, 360]) {
+    for (const route of ['login', 'dashboard', 'households', 'invoices', 'ledger']) {
+      const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width, height: 900 }, locale: 'en-US', timezoneId: 'Asia/Jakarta', reducedMotion: 'reduce' });
+      const page = await context.newPage();
+      await serveStaticExport(context);
+      await fixture(page, route !== 'login');
+      await page.goto(`/${route}/`);
+      await expect(page.locator('h1')).toBeVisible();
+      if (route === 'dashboard' || route === 'ledger') await page.getByLabel('Period', { exact: true }).selectOption(period);
+      await expect(page.getByText(/Loading (transactions|rates|households|KPI)/)).toHaveCount(0);
+      await page.evaluate(() => document.fonts.ready);
+      const name = `${route}-${width}.png`;
+      await page.screenshot({ path: join(directory!, name) });
+      const main = page.locator('#admin-content');
+      const scroller = await main.count() ? await main.evaluate((element) => ({ clientHeight: element.clientHeight, scrollHeight: element.scrollHeight })) : null;
+      entries.push({ file: name, route: `/${route}/`, viewport: { width, height: 900 }, period: route === 'dashboard' || route === 'ledger' ? period : null, state: 'default', source: process.env.RT_BILLING_SOURCE_VERSION, capturedAtWIB: new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }) + '+07:00', data: 'synthetic fixture in admin.spec.ts; four bill records, one household, two bill types; no real API', scroller, sha256: createHash('sha256').update(await readFile(join(directory!, name))).digest('hex') });
+      await context.close();
+    }
+  }
+  await writeFile(join(directory!, 'manifest.json'), JSON.stringify(entries, null, 2));
+});
+
+test('matched critical polish captures', async ({ browser }) => {
+  const directory = process.env.RT_BILLING_EVIDENCE_DIR;
+  test.skip(!directory, 'Only run when explicitly capturing an evidence gallery');
+  const entries: object[] = [];
+  await mkdir(directory!, { recursive: true });
+  for (const width of [1440, 360]) {
+    for (const scenario of ['navigation', 'household-form', 'household-validation', 'rates-invalid', 'no-results', 'unconfirmed', 'stale', 'table-right']) {
+      const context = await browser.newContext({ baseURL: 'http://rt-billing.task.local', viewport: { width, height: 900 }, locale: 'en-US', timezoneId: 'Asia/Jakarta', reducedMotion: 'reduce' });
+      await serveStaticExport(context);
+      const page = await context.newPage();
+      const state = await fixture(page);
+      if (scenario.startsWith('household')) {
+        await page.goto('/households/');
+        await page.getByRole('button', { name: '+ Add Household' }).click();
+        if (scenario === 'household-validation') {
+          await page.getByLabel('House Number').fill('   ');
+          await page.getByLabel('Head of Family').fill('   ');
+          await page.getByRole('button', { name: 'Save', exact: true }).click();
+          await expect(page.getByRole('dialog', { name: 'Add Household', exact: true }).getByRole('alert')).toBeVisible();
+        }
+      } else if (scenario === 'rates-invalid') {
+        await page.goto('/invoices/');
+        const form = page.getByRole('form', { name: 'Fixture flat' });
+        await form.getByLabel('Rate per unit').fill('-1');
+        await form.getByRole('button', { name: 'Save rate' }).click();
+        await expect(form.getByRole('alert')).toBeVisible();
+      } else {
+        await dashboard(page);
+        if (scenario === 'navigation' && width === 360) await page.getByRole('button', { name: 'Open menu' }).click();
+        if (scenario === 'no-results') {
+          await page.getByLabel('Search house or family').fill('no-synthetic-match');
+          await expect(page.getByText('No matching transactions')).toBeVisible();
+        }
+        if (scenario === 'unconfirmed') {
+          state.payMode = 'lost-saved';
+          await flatRow(page).getByRole('button', { name: 'Mark Paid' }).click();
+          await expect(flatRow(page).getByRole('alert')).toBeVisible();
+        }
+        if (scenario === 'stale') {
+          state.recordsError = 500;
+          state.kpiError = 500;
+          await flatRow(page).getByRole('button', { name: 'Mark Paid' }).click();
+          await expect(page.getByText('Showing last loaded transactions')).toBeVisible();
+          await expect(page.getByText('Showing last loaded KPI')).toBeVisible();
+        }
+        if (scenario === 'table-right' || scenario === 'unconfirmed') {
+          const region = page.getByRole('region', { name: 'Transactions', exact: true });
+          await flatRow(page).scrollIntoViewIfNeeded();
+          await region.evaluate((element) => { element.scrollLeft = element.scrollWidth; });
+        }
+        if (scenario === 'no-results') await page.getByText('No matching transactions').scrollIntoViewIfNeeded();
+      }
+      await page.evaluate(() => document.fonts.ready);
+      const file = `critical-${scenario}-${width}.png`;
+      await page.screenshot({ path: join(directory!, file) });
+      entries.push({ file, route: new URL(page.url()).pathname, viewport: { width, height: 900 }, period: scenario.startsWith('household') || scenario === 'rates-invalid' ? null : period, state: scenario, source: process.env.RT_BILLING_SOURCE_VERSION, reconstruction: process.env.RT_BILLING_RECONSTRUCTION === 'true', capturedAtWIB: new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }) + '+07:00', data: 'synthetic fixture in admin.spec.ts; four bill records, one household, two bill types; no real API', sha256: createHash('sha256').update(await readFile(join(directory!, file))).digest('hex') });
+      await context.close();
+    }
+  }
+  await writeFile(join(directory!, 'critical-manifest.json'), JSON.stringify(entries, null, 2));
+});
 
 test('capture representative dashboard', async ({ page }) => {
   await fixture(page);
@@ -431,6 +525,8 @@ test('household form rejects whitespace, creates and edits a synthetic household
   await form.getByLabel('Head of Family').fill('   ');
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(form.getByRole('alert')).toBeVisible();
+  await expect(form.getByLabel('House Number')).toHaveAttribute('aria-invalid', 'true');
+  await expect(form.getByLabel('House Number')).toBeFocused();
   expect(state.householdWrites).toHaveLength(0);
   await form.getByLabel('House Number').fill('TEST-NEW');
   await form.getByLabel('Head of Family').fill('Synthetic New Family');
@@ -460,7 +556,7 @@ test('admin routes have no page overflow at 360/768/1440px and readable text con
     await page.goto(path);
     await expect(page.locator('main h1')).toBeVisible();
     await expect(page.getByText(/Loading (transactions|rates|households)/)).toHaveCount(0);
-    for (const width of [360, 768, 1440]) {
+    for (const width of [360, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} at ${width}px`).toBeLessThanOrEqual(width);
     }
@@ -488,10 +584,128 @@ test('admin routes have no page overflow at 360/768/1440px and readable text con
       }
       return failures;
     });
+
     expect(failures, path).toEqual([]);
     await capture(page, `${path.split('/')[1]}-desktop`);
     await page.setViewportSize({ width: 360, height: 800 });
     await capture(page, `${path.split('/')[1]}-mobile`);
+  }
+});
+
+test('sidebar marks trailing-slash direct loads and client navigation in desktop and mobile menus', async ({ page }) => {
+  await fixture(page);
+  for (const width of [1440, 360]) {
+    await page.setViewportSize({ width, height: 900 });
+    await dashboard(page);
+    if (width === 360) await page.getByRole('button', { name: 'Open menu' }).click();
+    const dashboardLink = page.getByRole('link', { name: 'Dashboard', exact: true });
+    await expect(dashboardLink).toHaveAttribute('aria-current', 'page');
+    await expect(dashboardLink).toHaveClass(/bg-blue-50/);
+    await expect(dashboardLink).toHaveCSS('background-color', 'rgb(239, 246, 255)');
+    for (const [name, route] of [['Households', 'households'], ['Invoices & Rates', 'invoices'], ['Transaction Ledger', 'ledger'], ['Dashboard', 'dashboard']]) {
+      await page.getByRole('link', { name, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/${route}/?$`));
+      if (width === 360) {
+        await expect(page.getByRole('dialog', { name: 'Navigation' })).not.toBeVisible();
+        await page.getByRole('button', { name: 'Open menu' }).click();
+      }
+      const current = page.getByRole('navigation', { name: 'Primary' }).locator('[aria-current="page"]');
+      await expect(current).toHaveText(name);
+      await expect(current).toHaveClass(/bg-blue-50/);
+      await expect(current).toHaveCSS('background-color', 'rgb(239, 246, 255)');
+    }
+    if (width === 360) await page.keyboard.press('Escape');
+  }
+});
+
+test('sidebar excludes similarly prefixed paths and accepts nested segments', async ({ page }) => {
+  await fixture(page);
+  await dashboard(page);
+  for (const [path, active] of [['/households-other/', false], ['/households/example/', true], ['/dashboard-other/', false]] as const) {
+    // Exercise a pathname update while retaining the rendered shell on a static export.
+    await page.evaluate((next) => window.history.pushState(null, '', next), path);
+    const current = page.getByRole('navigation', { name: 'Primary' }).locator('[aria-current="page"]');
+    if (active) await expect(current).toHaveText('Households');
+    else await expect(current).toHaveCount(0);
+  }
+});
+
+test('200 percent zoom equivalent reflows controls and keyboard focus remains visible', async ({ page }) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 720, height: 450 });
+  await page.goto('/dashboard/');
+  await expect(page.locator('h1')).toBeVisible();
+  // A 1440x900 window at browser 200% zoom exposes a 720x450 CSS viewport.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(720);
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#admin-content')).toBeFocused();
+  await page.getByLabel('Period', { exact: true }).selectOption(period);
+  await expect(flatRow(page)).toBeVisible();
+  const region = page.getByRole('region', { name: 'Transactions', exact: true });
+  await region.focus();
+  const before = await region.evaluate((element) => element.scrollLeft);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => region.evaluate((element) => element.scrollLeft)).toBeGreaterThan(before);
+  expect(await region.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('solid');
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Open menu' })).toBeFocused();
+});
+
+test('clean admin routes have no browser console errors with reduced motion', async ({ browser }) => {
+  for (const route of ['login', 'dashboard', 'households', 'invoices', 'ledger']) {
+    const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width: 360, height: 900 }, reducedMotion: 'reduce' });
+    await serveStaticExport(context);
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+    await fixture(page, route !== 'login');
+    await page.goto(`/${route}/`);
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('h1')).toBeVisible();
+    expect(errors, route).toEqual([]);
+    const transitions = await page.locator('button').evaluateAll((buttons) => buttons.map((button) => {
+      const style = getComputedStyle(button);
+      return style.transitionProperty === 'none' || style.transitionDuration.split(',').every((duration) => parseFloat(duration) === 0);
+    }));
+    expect(transitions.every(Boolean), route).toBe(true);
+    await context.close();
+  }
+});
+
+test('actual Chrome 200 percent zoom preserves all admin routes', async ({ playwright }, testInfo) => {
+  test.skip(!process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH, 'Requires a locally installed Chrome with its settings UI');
+  const profile = await mkdtemp(join(tmpdir(), 'rt-billing-zoom-'));
+  const context = await playwright.chromium.launchPersistentContext(profile, {
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
+    headless: true, viewport: null, baseURL: test.info().project.use.baseURL,
+    args: ['--window-size=1440,900'],
+  });
+  try {
+    const settings = context.pages()[0]!;
+    await settings.goto('chrome://settings/appearance');
+    await settings.locator('#zoomLevel').selectOption({ label: '200%' });
+    await serveStaticExport(context);
+    for (const route of ['dashboard', 'households', 'invoices', 'ledger', 'login']) {
+      const page = await context.newPage();
+      await fixture(page, route !== 'login');
+      if (route === 'login') await page.addInitScript(() => localStorage.removeItem('rt-billing-auth'));
+      await page.goto(`/${route}/`);
+      await expect(page.locator('h1')).toBeVisible();
+      const metrics = await page.evaluate(() => ({ width: innerWidth, height: innerHeight, devicePixelRatio, scrollWidth: document.documentElement.scrollWidth }));
+      expect(metrics.devicePixelRatio).toBe(2);
+      expect(metrics.width).toBe(720);
+      expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.width);
+      await testInfo.attach(`actual-zoom-${route}`, { body: JSON.stringify(metrics), contentType: 'application/json' });
+      await capture(page, `zoom-200-${route}`);
+      await page.close();
+    }
+  } finally {
+    await context.close();
+    await rm(profile, { recursive: true });
   }
 });
 

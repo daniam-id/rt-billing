@@ -11,9 +11,10 @@ interface Props {
   children: ReactNode;
   footer?: ReactNode;
   panelClassName?: string;
+  bodyClassName?: string;
 }
 
-export function Modal({ open, onClose, title, children, footer, panelClassName }: Props) {
+export function Modal({ open, onClose, title, children, footer, panelClassName, bodyClassName }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -34,11 +35,11 @@ export function Modal({ open, onClose, title, children, footer, panelClassName }
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
       className={clsx('m-auto w-[calc(100%_-_2rem)] max-w-md max-h-[90dvh] overflow-y-auto bg-canvas border border-border rounded-md p-0 text-text-primary backdrop:bg-black/30', panelClassName)}>
       <div onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-border">
-          <h2 id={titleId} className="text-sm font-semibold">{title}</h2>
+        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-border">
+          <h2 id={titleId} className="text-base font-semibold">{title}</h2>
           <Button variant="ghost" onClick={onClose}>Close</Button>
         </div>
-        <div className="p-4">{children}</div>
+        <div className={bodyClassName ?? 'p-5'}>{children}</div>
         {footer && <div className="px-4 py-3 border-t border-border flex justify-end gap-2 bg-surface">{footer}</div>}
       </div>
     </dialog>

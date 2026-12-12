@@ -22,7 +22,7 @@ export function QueryStatus({ label, query, enabled = true }: Props) {
       </div>
     );
   }
-  if (query.isPending) return <p role="status" className="text-sm text-text-secondary py-6">Loading {label}…</p>;
+  if (query.isPending) return <div role="status" className="border border-border rounded-md p-5 space-y-3"><p className="text-sm text-text-secondary">Loading {label}…</p><div aria-hidden className="space-y-3"><div className="h-3 w-2/3 bg-slate-100 rounded-sm" /><div className="h-3 w-full bg-slate-100 rounded-sm" /><div className="h-3 w-4/5 bg-slate-100 rounded-sm" /></div></div>;
   if (query.isFetching) return <p role="status" className="text-sm text-text-secondary">Refreshing {label}…</p>;
   return null;
 }

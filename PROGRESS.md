@@ -14,10 +14,21 @@
 | 2026-12-11 | DAN-39 Backend | Atomic SQLite billing transitions, frozen tariff snapshots, validated tariff API, Overdue-only KPI, regression runner and real lint |
 | 2026-12-11 | DAN-40 Integration | Integrated DAN-39/DAN-41, SQLite runtime/readiness, explicit synthetic seed, unified tests, real browser/container acceptance and fresh-volume recovery |
 | 2026-12-12 | DAN-38 QA follow-up | Recovered reviewed integration 0378144; fixed Inter variable collision after reproducing five failing glyph tests. All 63 regressions, typecheck, lint and builds passed. Compose build/up/health/CRUD/ledger persistence and production Inter at 360/1440px passed on Podman 5.8.2 + task-local podman-compose 1.6.0. Repeated recovery preserved 39 ledger rows in 15.024s. Independent follow-up remains required; no release/deployment approval. |
+| 2026-12-12 | DAN-48 Admin polish | Refined five admin routes from immutable beb55a6: navigation, headers, consolidated KPIs, table/form hierarchy, semantic states and mobile controls. Fixed trailing-slash/segment active navigation and field-error focus. Preserved backend, landing and financial guards. |
 
 ---
 
 ## Completed
+
+### DAN-48: admin flow polish and review evidence
+
+- Baseline `beb55a674d6d4055de37af3a6ee277745bbc6ae9`, tree `cf30728cc2dcb9233a8c9f4695cf1684532a0de9`; verified integrated bundle SHA-256 `288017077e5bdc6eef28371b54c9d30b1e03496a4c1fe7db36ca3c3a13c3f120`. Kept the harness-owned task branch; no push, merge or deployment.
+- Preserved Inter, white/slate/blue, border-only surfaces and Page-Hook-Axios. Refined login spacing, shell orientation/skip link, page headers and period/action grouping, consolidated semantic KPI summary, aligned tabular amounts, responsive table toolbars, read-only ledger, rate forms and household dialogs. Pending, Overdue and Paid retain text labels and distinct treatment. Household validation now associates and focuses the invalid field.
+- F1 verified with direct `/dashboard/` load and client navigation on desktop/mobile, rendered active background and `aria-current="page"`; `/households-other/` stays inactive and nested household segments activate correctly.
+- Final workspace typecheck, lint and both builds passed. Frontend: full 39-case run plus final 3-case targeted run, covering 40 distinct regressions. Existing disposable real-HTTP/SQLite API suite: 28 passed. Preserved uncertain-payment status checks, pending/stale behavior, paid meter locks, zero-consumption payments, exact money and tariff snapshots. No backend or landing source changes.
+- Verified 360/390/768/1440 CSS viewports, local keyboard table scrolling, Tab/Enter/Escape and focus restoration, computed text contrast, bundled Inter glyphs, clean browser console and reduced motion. Actual Chrome settings zoom at 200% produced a 720px CSS viewport and devicePixelRatio 2 across all five routes. The single Impeccable detector run returned `[]`.
+- Captured 10 original baseline views before UI edits and 16 labeled critical-state baseline reconstructions, paired with the same synthetic fixture/period/viewport after polish. `scripts/polish-gallery.mjs` verifies PNG dimensions/checksums and pair metadata, and emits an offline gallery, standalone HTML and manifest. Reproduction is in `OPERATIONS.md`; generated evidence is handed off through DAN-48.
+- Limitations: the official image viewer omitted pixels, so visual acceptance remains outstanding for QA/lead. Managed runtime start returned HTTP 422 because workspace commands are unconfigured. Browser checks used the production static export with API fixtures; actual HTTP API tests ran separately in their existing bounded disposable runner. Live browser/API integration and a managed preview were not claimed.
 
 ### Phase: Planning & Documentation
 - [x] PRD v1.0.0 finalized (`prd.md`)

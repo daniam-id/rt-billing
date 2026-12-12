@@ -49,12 +49,19 @@ function HouseholdForm({
 }) {
   const [form, setForm] = useState<FormState>(initial);
   const id = useId();
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState<{ field: 'houseNumber' | 'headOfFamily'; message: string } | null>(null);
 
-  function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const parsed = householdSchema.safeParse(form);
-    if (!parsed.success) { setValidationError(parsed.error.issues[0]?.message ?? 'Complete the required fields.'); return; }
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      const field = issue?.path[0] === 'headOfFamily' ? 'headOfFamily' : 'houseNumber';
+      setValidationError({ field, message: issue?.message ?? 'Complete the required fields.' });
+      const input = e.currentTarget.elements.namedItem(field);
+      if (input instanceof HTMLInputElement) input.focus();
+      return;
+    }
     setValidationError(null);
     onSubmit({
       ...parsed.data,
@@ -66,11 +73,11 @@ function HouseholdForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
+    <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label htmlFor={`${id}-house`} className="block text-xs font-medium text-text-secondary mb-1">House Number</label>
-          <Input id={`${id}-house`} value={form.houseNumber} onChange={(e) => setForm({ ...form, houseNumber: e.target.value })} required />
+          <Input id={`${id}-house`} name="houseNumber" value={form.houseNumber} onChange={(e) => setForm({ ...form, houseNumber: e.target.value })} aria-invalid={validationError?.field === 'houseNumber'} aria-describedby={validationError?.field === 'houseNumber' ? `${id}-error` : undefined} required />
         </div>
         <div>
           <label htmlFor={`${id}-status`} className="block text-xs font-medium text-text-secondary mb-1">Status</label>
@@ -82,9 +89,9 @@ function HouseholdForm({
       </div>
       <div>
         <label htmlFor={`${id}-family`} className="block text-xs font-medium text-text-secondary mb-1">Head of Family</label>
-        <Input id={`${id}-family`} value={form.headOfFamily} onChange={(e) => setForm({ ...form, headOfFamily: e.target.value })} required />
+        <Input id={`${id}-family`} name="headOfFamily" value={form.headOfFamily} onChange={(e) => setForm({ ...form, headOfFamily: e.target.value })} aria-invalid={validationError?.field === 'headOfFamily'} aria-describedby={validationError?.field === 'headOfFamily' ? `${id}-error` : undefined} required />
       </div>
-      <div>
+      <div className="border-t border-border pt-4">
         <label htmlFor={`${id}-phone`} className="block text-xs font-medium text-text-secondary mb-1">Phone</label>
         <Input id={`${id}-phone`} type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
       </div>
@@ -96,8 +103,8 @@ function HouseholdForm({
         <label htmlFor={`${id}-notes`} className="block text-xs font-medium text-text-secondary mb-1">Notes</label>
         <Input id={`${id}-notes`} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
       </div>
-      {(validationError || error) && <p role="alert" className="text-sm text-red-800">{validationError || error}</p>}
-      <div className="flex justify-end gap-2 pt-2">
+      {(validationError || error) && <p id={`${id}-error`} role="alert" className="text-sm text-red-800">{validationError?.message || error}</p>}
+      <div className="flex justify-end gap-2 border-t border-border pt-4">
         <Button type="button" variant="secondary" onClick={onCancel} disabled={submitting}>Cancel</Button>
         <Button type="submit" variant="primary" disabled={submitting}>{submitting ? 'Saving…' : 'Save'}</Button>
       </div>
@@ -143,15 +150,15 @@ export function HouseholdTable({ households, stale }: Props) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="text-xs text-text-secondary">{households.length} household(s) registered</p>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+        <p className="text-sm text-text-secondary"><span className="font-semibold text-text-primary tabular-nums">{households.length}</span> household(s) registered</p>
         <Button variant="primary" onClick={() => { setFormError(null); setCreateOpen(true); }} disabled={stale}>+ Add Household</Button>
       </div>
       {deleteError && <p role="alert" className="text-sm text-red-800">{deleteError}</p>}
 
       <div className="bg-canvas border border-border rounded-md overflow-hidden">
         <div className="overflow-x-auto" role="region" aria-label="Households" tabIndex={0}>
-          <table>
+          <table className="min-w-[700px]">
             <caption className="sr-only">Registered households</caption>
             <thead>
               <tr>
@@ -168,9 +175,9 @@ export function HouseholdTable({ households, stale }: Props) {
               )}
               {households.map((h) => (
                 <tr key={h.id} className="hover:bg-surface">
-                  <Td className="font-mono">{h.houseNumber}</Td>
-                  <Td>{h.headOfFamily}</Td>
-                  <Td className="font-mono text-xs text-text-secondary">{h.phone ?? '—'}</Td>
+                  <Td className="font-medium tabular-nums whitespace-nowrap">{h.houseNumber}</Td>
+                  <Td className="min-w-[180px] max-w-xs break-words">{h.headOfFamily}</Td>
+                  <Td className="tabular-nums text-text-secondary whitespace-nowrap">{h.phone ?? '—'}</Td>
                   <Td>
                     {h.status === 'Active'
                       ? <Badge variant="active">Active</Badge>
@@ -187,6 +194,7 @@ export function HouseholdTable({ households, stale }: Props) {
             </tbody>
           </table>
         </div>
+        <p className="border-t border-border bg-surface px-4 py-2 text-xs text-text-secondary">Scroll horizontally to see all columns. Keyboard: focus the table, then use arrow keys.</p>
       </div>
 
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Add Household">
