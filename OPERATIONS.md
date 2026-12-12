@@ -37,7 +37,68 @@ The root Dockerfile has independent `api`/`web` build targets using `npm ci`. Us
 
 For rootless Podman, `docker compose` delegates to a Compose provider. A task-local `podman-compose` can be selected with `PODMAN_COMPOSE_PROVIDER=/absolute/path/to/venv/bin/podman-compose`; no host installation is required. Record both engine and provider versions. Passing this path exercises the Compose file on Podman, not the Docker Engine or Coolify. Keep healthchecks with `BUILDAH_FORMAT=docker` when building through that provider. Validate `up`, both healthchecks, HTTP/browser requests and persistence across `down`/`up` before accepting the stack.
 
-## Render Static Site demo (DAN-52)
+## Cloudflare Pages Direct Upload demo (DAN-52)
+
+Cloudflare Pages Direct Upload replaces Render for the authorized public frontend demo. Build and upload only `apps/admin-web/out`; do not start the API or touch SQLite/resident data. Keep the existing static export configuration unchanged. Demo changes stay in localStorage for the browser profile and origin, survive logout and can be seen by later users of that profile. Use invented login values and synthetic data only, with a fresh profile or cleared site storage for isolation.
+
+Build from an isolated checkout of protected `main` after the relevant PR passes `verify` and is merged. The root npm lockfile is authoritative. Export demo mode so it applies to both commands: a prefix on `npm ci` alone does not set it for the following build.
+
+```sh
+export NEXT_PUBLIC_DEMO_MODE=true
+npm ci --include=dev && npm -w @rt-billing/admin-web run build
+```
+
+Before uploading, count all files recursively in `out/` (require fewer than 20,000), record the largest file (require less than 25 MiB), and verify `out/404.html` exists. Next.js can generate this file without a custom `not-found.tsx`; only add a simple custom 404 through a PR if the export lacks it. A top-level `404.html` prevents Pages from treating unknown paths as SPA routes. Do not add a catch-all rewrite.
+
+Serve the export on an unused loopback port, for example:
+
+```sh
+python3 -m http.server 3412 --bind 127.0.0.1 --directory apps/admin-web/out
+```
+
+Record actual HTTP codes before upload and repeat against the assigned HTTPS URL afterward:
+
+| Check | Required result |
+|-------|-----------------|
+| `/login/` | 200 |
+| `/dashboard/` | 200 |
+| `/households/` | 200 |
+| An actual JS/CSS file under `/_next/` | 200 with the correct content type |
+| An unknown path such as `/acceptance-path-does-not-exist/` | 404 |
+| Browser demo login, direct navigation and reload | Working dashboard/households |
+| Browser network during those flows | No requests to localhost or API endpoints on the public site; local checks allow only the static test origin |
+
+Stop the local helper when checks finish. Local HTTP success is not evidence of public deployment.
+
+Check Wrangler identity before any upload. This repository has no Wrangler dependency; the commands below pin the CLI used for this task without changing the application lockfile.
+
+```sh
+CI=true WRANGLER_SEND_METRICS=false npx --yes wrangler@4.173.1 whoami
+```
+
+Check only the presence of `CLOUDFLARE_API_TOKEN` (legacy `CF_API_TOKEN`) or API-key/email variables, never print their values. If the stored session is expired and no usable credential exists, **stop before upload**. Do not run `wrangler login` in the non-interactive agent run, invent credentials, or write them into the repository. An operator can authenticate in an interactive terminal with `npx --yes wrangler@4.173.1 login`, then run `whoami` and resume DAN-52. For token-based automation, securely inject `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` into the runner; scope the token to the intended account with **Account / Cloudflare Pages / Edit**. Do not send token values in task comments.
+
+After valid identity/account access and local acceptance are established, inspect the authorized account's projects. Reuse `rt-billing-demo` if it is the intended Direct Upload project; if absent, create it with production branch `main`:
+
+```sh
+npx --yes wrangler@4.173.1 pages project list
+npx --yes wrangler@4.173.1 pages project create rt-billing-demo --production-branch main
+```
+
+Run `project create` only when the project is absent. Select the intended account explicitly when needed; never repurpose a different existing project. Direct Upload projects cannot later switch to Git integration in place. Upload the accepted export from merged `main`:
+
+```sh
+npx --yes wrangler@4.173.1 pages deploy apps/admin-web/out --project-name rt-billing-demo --branch main
+npx --yes wrangler@4.173.1 pages deployment list --project-name rt-billing-demo
+```
+
+Record the returned `*.pages.dev` URL, deployment ID, Git SHA and repeated public acceptance results. The branch flag targets production even when the operator's local branch name differs. Do not claim the site is live until its real URL responds with 200 and the acceptance checks pass. Changes to `NEXT_PUBLIC_*` require rebuilding and redeploying; this demo does not host an API or database.
+
+Provider references: [Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/), [Pages routing and 404 behavior](https://developers.cloudflare.com/pages/configuration/serving-pages/), [API token permissions and CI environment](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/).
+
+## Render Static Site demo (historical, not in use)
+
+**Cancelled by the operator on 12 December 2026 in favor of Cloudflare Pages Direct Upload.** Keep `render.yaml` as historical configuration pending a separate operator decision; do not apply its Blueprint or continue the old Composio authentication path. The following setup records the prior approach and is not the current deployment procedure.
 
 The root `render.yaml` defines one free Render Static Site for the frontend only. It builds the existing Next.js multi-page export in browser demo mode. Demo login accepts any non-empty username and password; use invented values, never a real password. All demo changes stay in that browser profile's localStorage and are visible to subsequent users of the same browser profile and origin, including after logout. Use a fresh browser profile or clear this site's storage when isolation is needed; clearing storage also removes its demo changes. This is a public demo, not a real billing service or an online backend. Do not enter resident information or real payment data.
 
