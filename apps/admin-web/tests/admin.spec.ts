@@ -171,7 +171,7 @@ test('matched polish gallery captures', async ({ browser }) => {
       await page.screenshot({ path: join(directory!, name) });
       const main = page.locator('#admin-content');
       const scroller = await main.count() ? await main.evaluate((element) => ({ clientHeight: element.clientHeight, scrollHeight: element.scrollHeight })) : null;
-      entries.push({ file: name, route: `/${route}/`, viewport: { width, height: 900 }, period: route === 'dashboard' || route === 'ledger' ? period : null, state: 'default', source: process.env.RT_BILLING_SOURCE_VERSION, capturedAtWIB: new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }) + '+07:00', data: 'synthetic fixture in admin.spec.ts; four bill records, one household, two bill types; no real API', scroller, sha256: createHash('sha256').update(await readFile(join(directory!, name))).digest('hex') });
+      entries.push({ file: name, route: `/${route}/`, viewport: { width, height: 900 }, period: route === 'dashboard' || route === 'ledger' ? period : null, state: 'default', source: process.env.RT_BILLING_SOURCE_VERSION, reconstruction: process.env.RT_BILLING_RECONSTRUCTION === 'true', capturedAtWIB: new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }) + '+07:00', data: 'synthetic fixture in admin.spec.ts; four bill records, one household, two bill types; no real API', scroller, sha256: createHash('sha256').update(await readFile(join(directory!, name))).digest('hex') });
       await context.close();
     }
   }

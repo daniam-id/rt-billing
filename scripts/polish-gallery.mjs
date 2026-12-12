@@ -44,10 +44,11 @@ const pairs = before.entries.map((entry) => {
   return { before: entry, after: next };
 });
 if (pairs.filter((pair) => pair.before.state === 'default').length !== 10) throw new Error('Expected five routes at both 1440x900 and 360x900');
+const originalDefaults = pairs.filter((pair) => pair.before.state === 'default' && !pair.before.reconstruction).length;
 const manifest = {
   baseline, final, pairs,
   supplementary: [...before.supplementary, ...after.supplementary],
-  limitations: ['All screenshots use synthetic API fixtures, not the live API.', 'The original ten baseline captures preceded UI edits. Baseline critical-state captures were reconstructed from the immutable baseline.', 'The model image viewer omitted pixels; visual acceptance remains outstanding.', 'Managed preview startup returned HTTP 422 because no workspace commands are configured.'],
+  limitations: ['All screenshots use synthetic API fixtures, not the live API.', `${originalDefaults} default baseline captures are original; all baseline captures marked reconstruction were recreated from the immutable baseline.`, 'The model image viewer omitted pixels; visual acceptance remains outstanding.', 'Managed preview startup returned HTTP 422 because no workspace commands are configured.'],
 };
 await writeFile(join(output, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
