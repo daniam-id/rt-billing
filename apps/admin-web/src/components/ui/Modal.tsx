@@ -12,9 +12,10 @@ interface Props {
   footer?: ReactNode;
   panelClassName?: string;
   bodyClassName?: string;
+  contentClassName?: string;
 }
 
-export function Modal({ open, onClose, title, children, footer, panelClassName, bodyClassName }: Props) {
+export function Modal({ open, onClose, title, children, footer, panelClassName, bodyClassName, contentClassName }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -34,8 +35,8 @@ export function Modal({ open, onClose, title, children, footer, panelClassName, 
     <dialog ref={dialog} aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
       className={clsx('m-auto w-[calc(100%_-_2rem)] max-w-md max-h-[90dvh] overflow-y-auto bg-canvas border border-border rounded-md p-0 text-text-primary backdrop:bg-black/30', panelClassName)}>
-      <div onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-border">
+      <div className={contentClassName} onClick={(e) => e.stopPropagation()}>
+        <div className="flex shrink-0 items-center justify-between gap-3 px-5 py-4 border-b border-border">
           <h2 id={titleId} className="text-base font-semibold">{title}</h2>
           <Button variant="ghost" onClick={onClose}>Close</Button>
         </div>

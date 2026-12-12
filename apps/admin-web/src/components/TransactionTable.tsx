@@ -111,7 +111,7 @@ export function TransactionTable({ records, readOnly = false, stale = false }: {
           </table>
         </div>
       )}
-      <p className="border-t border-border bg-surface px-4 py-2 text-xs text-text-secondary">{readOnly ? 'Historical ledger · Read-only. ' : ''}Scroll horizontally to see all columns. Keyboard: focus the table, then use arrow keys.</p>
+      {filtered.length > 0 && <p className="border-t border-border bg-surface px-4 py-2 text-xs text-text-secondary">{readOnly ? 'Historical ledger · Read-only. ' : ''}Scroll horizontally to see all columns. Keyboard: focus the table, then use arrow keys.</p>}
     </div>
   );
 }

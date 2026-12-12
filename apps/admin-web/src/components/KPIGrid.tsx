@@ -18,17 +18,17 @@ function KpiCard({ label, value, hint, tone = 'default' }: KpiCardProps) {
   const valueClass =
     tone === 'positive' ? 'text-emerald-700' : tone === 'negative' ? 'text-red-700' : 'text-text-primary';
   return (
-    <div className="min-w-0 px-5 py-5">
+    <div className="min-w-0 px-3 py-3 sm:px-5 sm:py-5">
       <dt className="text-sm font-medium text-text-secondary">{label}</dt>
-      <dd className={`text-2xl font-semibold tracking-tight tabular-nums break-words mt-2 ${valueClass}`}>{value}</dd>
-      {hint && <dd className="text-xs text-text-secondary mt-2">{hint}</dd>}
+      <dd className={`text-xl sm:text-2xl font-semibold tracking-tight tabular-nums break-words mt-1 sm:mt-2 ${valueClass}`}>{value}</dd>
+      {hint && <dd className="text-xs text-text-secondary mt-1 sm:mt-2">{hint}</dd>}
     </div>
   );
 }
 
 export function KPIGrid({ kpi }: { kpi: DashboardKPI }) {
   return (
-    <dl className="grid grid-cols-1 divide-y divide-border border border-border rounded-md bg-surface sm:grid-cols-2 sm:divide-y-0 sm:[&>div:nth-child(even)]:border-l sm:[&>div:nth-child(n+3)]:border-t lg:grid-cols-4 lg:[&>div+div]:border-l lg:[&>div:nth-child(n+3)]:border-t-0">
+    <dl className="grid grid-cols-2 border border-border rounded-md bg-surface [&>div]:border-border [&>div:nth-child(even)]:border-l [&>div:nth-child(n+3)]:border-t lg:grid-cols-4 lg:[&>div+div]:border-l lg:[&>div:nth-child(n+3)]:border-t-0">
       <KpiCard label="Total Billed" value={formatIDR(kpi.totalBilled)} hint={`${kpi.totalCount} records`} />
       <KpiCard label="Collected" value={formatIDR(kpi.totalCollected)} tone="positive" hint={`${kpi.paidCount} paid`} />
       <KpiCard label="Arrears" value={formatIDR(kpi.totalArrears)} tone="negative" hint={`${kpi.overdueCount} overdue · Pending excluded`} />

@@ -214,6 +214,17 @@ After `npm install` and `docker compose up --build`, run:
 
 ## Notes
 
+### DAN-47 visual corrections (2026-12-12)
+
+- Applied the new five-item assignment on the existing DAN-47 branch, with a separate 120-minute budget and 20:30 WIB deadline. Baseline is immutable local integration `f22cea11b0ed2077f2dd76085c79a828e4b16233`; no project/control-plane configuration, production, push or deployment changes.
+- Household validation now renders directly under its invalid field with the existing `aria-describedby` ID, `aria-invalid` and `role="alert"`. `noValidate` lets the existing Zod validation handle genuinely empty required fields as well as whitespace; native required-field interception previously prevented the requested inline error. House Number gap was 353 px mobile / 321 px desktop and is now 4 px at both widths; Head of Family uses the same local error slot. Non-field API errors remain at form level.
+- Household and transaction scroll instructions render only when data rows are present, including filtered read-only ledger results. DOM checks at 360/1440 px return null for the hint in empty states and retain one hint in populated states.
+- Mobile drawer content now uses a full-height flex column through the Modal wrapper/body. The panel grows from 240/328 px to 326/328 px; footer bottom moves from 618 to 899 in a 900 px viewport. Desktop retains its 240 px sidebar. Other modal layout defaults are preserved.
+- Mobile KPIs use two columns with semantic contents/order retained, compact padding, and consistent row/column borders. Period toolbar spacing is reduced only at small widths. Transaction Matrix top moves from 911 to 609 px at 360x900, with all four KPIs present and no clipped labels/values. Desktop top remains 438 px.
+- Added six focused browser regressions plus opt-in DOM evidence collection. Baseline reproduced all six failures; final full repository run passed 47 frontend, 28 backend and 2 SQLite backup tests. Admin-web static build, strict typecheck and lint passed; Impeccable changed-file detector returned no findings. No dependency or datasource changes.
+- Reconstructed all 26 baseline captures and recaptured all 26 current states with fixed document/main/table scroll offsets, route, viewport, fixture hash and period. The gallery generator rejects any mismatch. Fixed viewport origins can leave mobile critical details below the fold on the dense baseline; supplementary detail captures expose those states and are explicitly unpaired. Captions and manifest carry anchors and raw DOM geometry. This is synthetic browser evidence, not live API or independent QA acceptance.
+- Separate stale-payment finding: the Overdue row's Mark Paid button has DOM `disabled=true` and a present `disabled` attribute both before and after at 360/1440 px. Its blue appearance did not indicate an enabled payment action; financial behavior was not changed.
+
 ### DAN-40 integrated runtime and recovery (2026-12-11)
 
 - Integrated backend deliverable `094c6b3eff8044ee3dce89f6757824712cefad53` and official frontend patch from `f443893c730541d0785cfb37886f94784c669dd9` on baseline `b4178fd6553dcf5b7be00695d0bc3387737435df`. Work stayed in the native managed isolated workspace; no production/shared ledger access, main merge or deployment.

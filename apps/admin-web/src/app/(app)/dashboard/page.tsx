@@ -41,12 +41,12 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6 md:space-y-8">
-      <header className="space-y-5">
+      <header className="space-y-3 sm:space-y-5">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-text-primary">Dashboard</h1>
           <p className="text-sm text-text-secondary mt-2">Realtime billing performance and transaction matrix</p>
         </div>
-        <div className="flex flex-col gap-3 border-y border-border py-4 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex flex-col gap-3 border-y border-border py-3 sm:py-4 xl:flex-row xl:items-center xl:justify-between">
           <PeriodSelector value={period} onChange={(next) => { setPeriod(next); setActionError(null); setActionMsg(null); }} />
           <div className="flex flex-wrap gap-2">
           <Button variant="secondary" className="flex-1 sm:flex-none" onClick={onInitialize} disabled={initialize.isPending || reset.isPending || !period || records.isFetching || records.isError || records.data === undefined || records.data.length > 0}>

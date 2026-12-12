@@ -151,6 +151,34 @@ async function capture(page: Page, name: string) {
   if (process.env.RT_BILLING_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.RT_BILLING_EVIDENCE_DIR}/${name}.png`, fullPage: true });
 }
 
+async function visualGeometry(page: Page) {
+  return page.evaluate(() => {
+    const rect = (element: Element | null) => element ? element.getBoundingClientRect().toJSON() : null;
+    const main = document.querySelector('#admin-content');
+    const fields = Array.from(document.querySelectorAll<HTMLInputElement>('input[aria-invalid="true"]')).map((input) => {
+      const error = document.getElementById(input.getAttribute('aria-describedby') ?? '');
+      return { name: input.name, describedBy: input.getAttribute('aria-describedby'), invalid: input.getAttribute('aria-invalid'), errorId: error?.id, errorRole: error?.getAttribute('role'), text: error?.textContent, gap: error ? error.getBoundingClientRect().top - input.getBoundingClientRect().bottom : null };
+    });
+    const drawer = document.querySelector('dialog[open]');
+    const panel = drawer?.querySelector('aside') ?? null;
+    const footer = panel?.lastElementChild ?? null;
+    const matrix = Array.from(document.querySelectorAll('h2')).find((element) => element.textContent === 'Transaction Matrix');
+    const hints = Array.from(document.querySelectorAll('p')).filter((element) => element.textContent?.includes('Scroll horizontally to see all columns'));
+    const overdue = Array.from(document.querySelectorAll('tr')).find((row) => row.textContent?.includes('Overdue'));
+    const markPaid = overdue?.querySelector<HTMLButtonElement>('button') ?? null;
+    return {
+      viewport: { width: innerWidth, height: innerHeight }, fields,
+      drawer: rect(drawer), panel: rect(panel), footer: rect(footer),
+      matrix: rect(matrix ?? null), scrollHintCount: hints.length,
+      scrollHintQuery: document.querySelector('#admin-content p.border-t') ? 'element' : null,
+      kpis: Array.from(document.querySelectorAll('dl > div')).map((card) => ({ text: card.textContent, rect: rect(card), overflow: Array.from(card.querySelectorAll('dt, dd')).some((element) => element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight) })),
+      overduePayment: markPaid ? { disabled: markPaid.disabled, disabledAttribute: markPaid.getAttribute('disabled'), text: markPaid.textContent } : null,
+      scroll: { documentX: scrollX, documentY: scrollY, mainTop: main?.scrollTop ?? 0, mainLeft: main?.scrollLeft ?? 0, tables: Array.from(document.querySelectorAll('[role="region"]')).map((element) => ({ name: element.getAttribute('aria-label'), top: element.scrollTop, left: element.scrollLeft })) },
+      mainMaxScroll: main ? main.scrollHeight - main.clientHeight : 0,
+    };
+  });
+}
+
 test('matched polish gallery captures', async ({ browser }) => {
   const directory = process.env.RT_BILLING_EVIDENCE_DIR;
   test.skip(!directory, 'Only run when explicitly capturing an evidence gallery');
@@ -161,7 +189,7 @@ test('matched polish gallery captures', async ({ browser }) => {
       const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width, height: 900 }, locale: 'en-US', timezoneId: 'Asia/Jakarta', reducedMotion: 'reduce' });
       const page = await context.newPage();
       await serveStaticExport(context);
-      await fixture(page, route !== 'login');
+      const state = await fixture(page, route !== 'login');
       await page.goto(`/${route}/`);
       await expect(page.locator('h1')).toBeVisible();
       if (route === 'dashboard' || route === 'ledger') await page.getByLabel('Period', { exact: true }).selectOption(period);
@@ -171,7 +199,7 @@ test('matched polish gallery captures', async ({ browser }) => {
       await page.screenshot({ path: join(directory!, name) });
       const main = page.locator('#admin-content');
       const scroller = await main.count() ? await main.evaluate((element) => ({ clientHeight: element.clientHeight, scrollHeight: element.scrollHeight })) : null;
-      entries.push({ file: name, route: `/${route}/`, viewport: { width, height: 900 }, period: route === 'dashboard' || route === 'ledger' ? period : null, state: 'default', source: process.env.RT_BILLING_SOURCE_VERSION, reconstruction: process.env.RT_BILLING_RECONSTRUCTION === 'true', capturedAtWIB: new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }) + '+07:00', data: 'synthetic fixture in admin.spec.ts; four bill records, one household, two bill types; no real API', scroller, sha256: createHash('sha256').update(await readFile(join(directory!, name))).digest('hex') });
+      entries.push({ file: name, route: `/${route}/`, viewport: { width, height: 900 }, period: route === 'dashboard' || route === 'ledger' ? period : null, state: 'default', source: process.env.RT_BILLING_SOURCE_VERSION, reconstruction: process.env.RT_BILLING_RECONSTRUCTION === 'true', capturedAtWIB: new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }) + '+07:00', data: 'synthetic fixture in admin.spec.ts; four bill records, one household, two bill types; no real API', fixtureSha256: createHash('sha256').update(JSON.stringify({ records: state.records, types: state.types, households: state.households })).digest('hex'), anchor: 'Page origin; document and main scrollTop=0, table scrollLeft=0', geometry: await visualGeometry(page), scroller, sha256: createHash('sha256').update(await readFile(join(directory!, name))).digest('hex') });
       await context.close();
     }
   }
@@ -185,7 +213,7 @@ test('matched critical polish captures', async ({ browser }) => {
   await mkdir(directory!, { recursive: true });
   for (const width of [1440, 360]) {
     for (const scenario of ['navigation', 'household-form', 'household-validation', 'rates-invalid', 'no-results', 'unconfirmed', 'stale', 'table-right']) {
-      const context = await browser.newContext({ baseURL: 'http://rt-billing.task.local', viewport: { width, height: 900 }, locale: 'en-US', timezoneId: 'Asia/Jakarta', reducedMotion: 'reduce' });
+      const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width, height: 900 }, locale: 'en-US', timezoneId: 'Asia/Jakarta', reducedMotion: 'reduce' });
       await serveStaticExport(context);
       const page = await context.newPage();
       const state = await fixture(page);
@@ -231,9 +259,21 @@ test('matched critical polish captures', async ({ browser }) => {
         if (scenario === 'no-results') await page.getByText('No matching transactions').scrollIntoViewIfNeeded();
       }
       await page.evaluate(() => document.fonts.ready);
+      // Fixed offsets avoid scrollIntoView choosing a different crop after a layout change.
+      await page.evaluate((right) => {
+        window.scrollTo(0, 0);
+        document.querySelector('#admin-content')?.scrollTo(0, 0);
+        document.querySelectorAll('[role="region"]').forEach((element) => element.scrollTo(right ? 800 : 0, 0));
+      }, scenario === 'table-right' || scenario === 'unconfirmed' || scenario === 'stale');
       const file = `critical-${scenario}-${width}.png`;
       await page.screenshot({ path: join(directory!, file) });
-      entries.push({ file, route: new URL(page.url()).pathname, viewport: { width, height: 900 }, period: scenario.startsWith('household') || scenario === 'rates-invalid' ? null : period, state: scenario, source: process.env.RT_BILLING_SOURCE_VERSION, reconstruction: process.env.RT_BILLING_RECONSTRUCTION === 'true', capturedAtWIB: new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }) + '+07:00', data: 'synthetic fixture in admin.spec.ts; four bill records, one household, two bill types; no real API', sha256: createHash('sha256').update(await readFile(join(directory!, file))).digest('hex') });
+      entries.push({ file, route: new URL(page.url()).pathname, viewport: { width, height: 900 }, period: scenario.startsWith('household') || scenario === 'rates-invalid' ? null : period, state: scenario, source: process.env.RT_BILLING_SOURCE_VERSION, reconstruction: process.env.RT_BILLING_RECONSTRUCTION === 'true', capturedAtWIB: new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }) + '+07:00', data: 'synthetic fixture in admin.spec.ts; four bill records, one household, two bill types; no real API', fixtureSha256: createHash('sha256').update(JSON.stringify({ records: state.records, types: state.types, households: state.households, recordsError: state.recordsError, kpiError: state.kpiError, payMode: state.payMode })).digest('hex'), anchor: `Page origin; document/main scrollTop=0; table scrollLeft=${['table-right', 'unconfirmed', 'stale'].includes(scenario) ? 'min(800, maximum)' : '0'}`, geometry: await visualGeometry(page), sha256: createHash('sha256').update(await readFile(join(directory!, file))).digest('hex') });
+      if (['no-results', 'unconfirmed', 'stale', 'table-right'].includes(scenario) && width === 360) {
+        const target = scenario === 'no-results' ? page.getByText('No matching transactions') : flatRow(page);
+        await target.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: join(directory!, `detail-${scenario}-${width}.png`) });
+        await writeFile(join(directory!, `detail-${scenario}-${width}.json`), JSON.stringify({ anchor: 'Supplementary detail; scroll chosen to expose state, not a matched comparison', geometry: await visualGeometry(page) }, null, 2));
+      }
       await context.close();
     }
   }
@@ -537,6 +577,114 @@ test('household form rejects whitespace, creates and edits a synthetic household
   await page.getByRole('dialog').getByLabel('Status').selectOption('Vacant');
   await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
   await expect(row.getByText('Vacant', { exact: true })).toBeVisible();
+});
+
+for (const width of [360, 1440]) {
+  test(`household validation stays directly below its field at ${width}px`, async ({ page }) => {
+    await fixture(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/households/');
+    await page.getByRole('button', { name: '+ Add Household' }).click();
+    const form = page.getByRole('dialog', { name: 'Add Household', exact: true });
+    await form.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(form.getByRole('alert')).toHaveText('Enter a house number.');
+    let metrics = await visualGeometry(page);
+    expect(metrics.fields[0]).toMatchObject({ name: 'houseNumber', invalid: 'true', errorRole: 'alert' });
+    expect(metrics.fields[0]!.errorId).toBe(metrics.fields[0]!.describedBy);
+    expect(metrics.fields[0]!.gap).toBeGreaterThanOrEqual(0);
+    expect(metrics.fields[0]!.gap).toBeLessThanOrEqual(8);
+    await form.getByLabel('House Number').fill('TEST-NEW');
+    await form.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(form.getByRole('alert')).toHaveText('Enter the head of family.');
+    metrics = await visualGeometry(page);
+    expect(metrics.fields[0]!.name).toBe('headOfFamily');
+    expect(metrics.fields[0]!.errorId).toBe(metrics.fields[0]!.describedBy);
+    expect(metrics.fields[0]!.gap).toBeGreaterThanOrEqual(0);
+    expect(metrics.fields[0]!.gap).toBeLessThanOrEqual(8);
+  });
+
+  test(`scroll hints describe data rows only, including read-only at ${width}px`, async ({ page }) => {
+    const state = await fixture(page);
+    await page.setViewportSize({ width, height: 900 });
+    const hint = page.getByText(/Scroll horizontally to see all columns/);
+    for (const route of ['/dashboard/', '/ledger/']) {
+      await page.goto(route);
+      await page.getByLabel('Period', { exact: true }).selectOption(period);
+      await expect(hint).toHaveCount(1);
+      await page.getByLabel('Search house or family').fill('no-synthetic-match');
+      await expect(page.getByText('No matching transactions')).toBeVisible();
+      expect.soft(await page.evaluate(() => document.querySelector('#admin-content p.border-t'))).toBeNull();
+      await page.getByRole('button', { name: 'Clear filters' }).click();
+      await expect(hint).toHaveCount(1);
+    }
+    state.households = [];
+    await page.goto('/households/');
+    await expect(page.getByText('No households yet.', { exact: false })).toBeVisible();
+    await expect(hint).toHaveCount(0);
+  });
+}
+
+test('mobile navigation fills its drawer and pins the footer to the viewport', async ({ page }) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 360, height: 900 });
+  await dashboard(page);
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  const metrics = await visualGeometry(page);
+  expect.soft(Math.abs(metrics.drawer!.width - metrics.panel!.width)).toBeLessThanOrEqual(2);
+  expect(Math.abs(metrics.viewport.height - metrics.footer!.bottom)).toBeLessThanOrEqual(2);
+});
+
+test('mobile dashboard exposes the matrix and all four readable KPIs without scrolling', async ({ page }) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 360, height: 900 });
+  await dashboard(page);
+  await page.locator('#admin-content').evaluate((main) => { main.scrollTop = 0; });
+  const metrics = await visualGeometry(page);
+  expect(metrics.kpis).toHaveLength(4);
+  expect(metrics.kpis.every((card) => !card.overflow)).toBe(true);
+  expect(metrics.matrix!.top).toBeGreaterThan(0);
+  expect(metrics.matrix!.top).toBeLessThan(900);
+});
+
+test('visual defect DOM measurements', async ({ page }) => {
+  const directory = process.env.RT_BILLING_EVIDENCE_DIR;
+  test.skip(!directory, 'Explicit before/after DOM evidence only');
+  const state = await fixture(page);
+  const measurements: object[] = [];
+  for (const width of [360, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/households/');
+    await page.getByRole('button', { name: '+ Add Household' }).click();
+    const form = page.getByRole('dialog', { name: 'Add Household', exact: true });
+    await form.getByRole('button', { name: 'Save', exact: true }).click();
+    measurements.push({ state: 'empty-submit', width, geometry: await visualGeometry(page) });
+    await form.getByLabel('House Number').fill('   ');
+    await form.getByLabel('Head of Family').fill('   ');
+    await form.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(form.getByRole('alert')).toBeVisible();
+    measurements.push({ state: 'house-number-validation', width, geometry: await visualGeometry(page) });
+    await form.getByLabel('House Number').fill('TEST-NEW');
+    await form.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(form.getByRole('alert')).toHaveText('Enter the head of family.');
+    measurements.push({ state: 'family-validation', width, geometry: await visualGeometry(page) });
+    await form.getByRole('button', { name: 'Cancel', exact: true }).click();
+    for (const route of ['/dashboard/', '/ledger/']) {
+      await page.goto(route);
+      await page.getByLabel('Period', { exact: true }).selectOption(period);
+      await expect(flatRow(page)).toBeVisible();
+      measurements.push({ state: 'normal', route, width, geometry: await visualGeometry(page) });
+      await page.getByLabel('Search house or family').fill('no-synthetic-match');
+      await expect(page.getByText('No matching transactions')).toBeVisible();
+      measurements.push({ state: 'no-results', route, width, geometry: await visualGeometry(page) });
+    }
+    const households = state.households;
+    state.households = [];
+    await page.goto('/households/');
+    await expect(page.getByText('No households yet.', { exact: false })).toBeVisible();
+    measurements.push({ state: 'empty-households', width, geometry: await visualGeometry(page) });
+    state.households = households;
+  }
+  await writeFile(join(directory!, 'dom-measurements.json'), JSON.stringify(measurements, null, 2));
 });
 
 test('resizing an open mobile menu does not leave the desktop inert', async ({ page }) => {

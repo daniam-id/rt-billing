@@ -73,11 +73,12 @@ function HouseholdForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} noValidate className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label htmlFor={`${id}-house`} className="block text-xs font-medium text-text-secondary mb-1">House Number</label>
           <Input id={`${id}-house`} name="houseNumber" value={form.houseNumber} onChange={(e) => setForm({ ...form, houseNumber: e.target.value })} aria-invalid={validationError?.field === 'houseNumber'} aria-describedby={validationError?.field === 'houseNumber' ? `${id}-error` : undefined} required />
+          {validationError?.field === 'houseNumber' && <p id={`${id}-error`} role="alert" className="mt-1 text-sm text-red-800">{validationError.message}</p>}
         </div>
         <div>
           <label htmlFor={`${id}-status`} className="block text-xs font-medium text-text-secondary mb-1">Status</label>
@@ -90,6 +91,7 @@ function HouseholdForm({
       <div>
         <label htmlFor={`${id}-family`} className="block text-xs font-medium text-text-secondary mb-1">Head of Family</label>
         <Input id={`${id}-family`} name="headOfFamily" value={form.headOfFamily} onChange={(e) => setForm({ ...form, headOfFamily: e.target.value })} aria-invalid={validationError?.field === 'headOfFamily'} aria-describedby={validationError?.field === 'headOfFamily' ? `${id}-error` : undefined} required />
+        {validationError?.field === 'headOfFamily' && <p id={`${id}-error`} role="alert" className="mt-1 text-sm text-red-800">{validationError.message}</p>}
       </div>
       <div className="border-t border-border pt-4">
         <label htmlFor={`${id}-phone`} className="block text-xs font-medium text-text-secondary mb-1">Phone</label>
@@ -103,7 +105,7 @@ function HouseholdForm({
         <label htmlFor={`${id}-notes`} className="block text-xs font-medium text-text-secondary mb-1">Notes</label>
         <Input id={`${id}-notes`} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
       </div>
-      {(validationError || error) && <p id={`${id}-error`} role="alert" className="text-sm text-red-800">{validationError?.message || error}</p>}
+      {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
       <div className="flex justify-end gap-2 border-t border-border pt-4">
         <Button type="button" variant="secondary" onClick={onCancel} disabled={submitting}>Cancel</Button>
         <Button type="submit" variant="primary" disabled={submitting}>{submitting ? 'Saving…' : 'Save'}</Button>
@@ -194,7 +196,7 @@ export function HouseholdTable({ households, stale }: Props) {
             </tbody>
           </table>
         </div>
-        <p className="border-t border-border bg-surface px-4 py-2 text-xs text-text-secondary">Scroll horizontally to see all columns. Keyboard: focus the table, then use arrow keys.</p>
+        {households.length > 0 && <p className="border-t border-border bg-surface px-4 py-2 text-xs text-text-secondary">Scroll horizontally to see all columns. Keyboard: focus the table, then use arrow keys.</p>}
       </div>
 
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Add Household">

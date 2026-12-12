@@ -45,13 +45,13 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
   }
 
   const sidebarContent = (
-    <aside className="h-full min-h-[60dvh] w-60 max-w-full flex flex-col bg-surface border-r border-border">
-      <div className="flex items-center gap-3 px-5 py-6 border-b border-border">
+    <aside className="h-full min-h-0 w-full md:w-60 flex flex-col bg-surface border-r border-border">
+      <div className="flex shrink-0 items-center gap-3 px-5 py-6 border-b border-border">
         <svg className="h-8 w-8 shrink-0 text-brand" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="m4 14 12-9 12 9M7 12v15h18V12M13 27v-9h6v9" /></svg>
         <span className="text-base font-semibold tracking-tight text-text-primary">RT-Billing</span>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-5" aria-label="Primary">
+      <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-5" aria-label="Primary">
         <ul className="space-y-1">
           {TABS.map((t) => {
             const active = currentPath === t.href || (t.href !== '/dashboard' && currentPath.startsWith(`${t.href}/`));
@@ -76,7 +76,7 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
         </ul>
       </nav>
 
-      <div className="border-t border-border px-4 py-4 flex items-center justify-between gap-3">
+      <div className="shrink-0 border-t border-border px-4 py-4 flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-medium text-text-primary truncate">
             {user?.fullName ?? user?.username ?? 'User'}
@@ -94,7 +94,7 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
     <>
       <div className="hidden md:flex shrink-0">{sidebarContent}</div>
 
-      <Modal open={mobileOpen} onClose={onClose} title="Navigation" panelClassName="md:hidden h-dvh max-h-dvh ml-0 mr-auto my-0 w-72 rounded-none" bodyClassName="p-0">{sidebarContent}</Modal>
+      <Modal open={mobileOpen} onClose={onClose} title="Navigation" panelClassName="md:hidden !m-0 h-dvh !max-h-dvh rounded-none" contentClassName="h-full flex flex-col" bodyClassName="min-h-0 flex-1 p-0">{sidebarContent}</Modal>
     </>
   );
 }
