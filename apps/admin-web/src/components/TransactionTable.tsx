@@ -28,7 +28,7 @@ function PaymentControl({ record, disabled }: { record: BillRecord; disabled: bo
     : null;
 
   return (
-    <div className="min-w-[180px] max-w-xs space-y-2 ml-auto">
+    <div className="min-w-[160px] max-w-xs space-y-2 ml-auto">
       {record.paymentStat !== 'Paid' && <Button disabled={disabled || needsCheck || pending} onClick={() => payment.mutate(record.id)} aria-describedby={`payment-${record.id}`}>
         {pending && !checking ? 'Saving payment…' : 'Mark Paid'}
       </Button>}
@@ -49,12 +49,12 @@ function TransactionRow({ record: r, readOnly, stale }: { record: BillRecord; re
   const ready = r.billType.chargeType === 'Flat' || metersReady(r);
   return (
     <tr className="hover:bg-surface">
-      {readOnly && <Td className="font-mono">{r.periodMonth}</Td>}
-      <Td className="font-mono">{r.household.houseNumber}</Td>
-      <Td className="min-w-[140px] max-w-xs break-words">{r.household.headOfFamily}</Td>
-      <Td>{r.billType.name}</Td>
+      {readOnly && <Td className="tabular-nums whitespace-nowrap">{r.periodMonth}</Td>}
+      <Td className="font-medium tabular-nums whitespace-nowrap">{r.household.houseNumber}</Td>
+      <Td className="min-w-[160px] max-w-xs break-words">{r.household.headOfFamily}</Td>
+      <Td className="min-w-[120px]">{r.billType.name}</Td>
       {!readOnly && <Td><MeterEditor key={`${r.id}-${r.initialMeter}-${r.finalMeter}-${r.paymentStat}`} record={r} disabled={stale} onDirtyChange={setMeterDirty} /></Td>}
-      <Td className="text-right font-mono whitespace-nowrap tabular-nums">{formatIDR(r.totalAmount)}</Td>
+      <Td className="text-right font-semibold whitespace-nowrap tabular-nums">{formatIDR(r.totalAmount)}</Td>
       <Td><StatusBadge stat={r.paymentStat} /></Td>
       {readOnly ? <Td className="text-xs text-text-secondary whitespace-nowrap">{r.paidAt ? new Date(r.paidAt).toLocaleString('id-ID') : '—'}</Td> : (
         <Td className="text-right">
@@ -82,26 +82,26 @@ export function TransactionTable({ records, readOnly = false, stale = false }: {
 
   return (
     <div className="bg-canvas border border-border rounded-md overflow-hidden">
-      <div className="flex flex-wrap items-end gap-3 p-3 border-b border-border bg-surface">
-        <label className="w-full sm:max-w-xs text-xs text-text-secondary">Search house or family
+      <div className="flex flex-wrap items-end gap-3 p-4 border-b border-border">
+        <label className="w-full sm:flex-1 sm:min-w-48 sm:max-w-xs space-y-1.5 text-xs font-medium text-text-secondary">Search house or family
           <Input placeholder="Search house or family…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
-        <label className="flex-1 sm:flex-none text-xs text-text-secondary">Status
+        <label className="flex-1 sm:flex-none space-y-1.5 text-xs font-medium text-text-secondary">Status
           <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="all">All statuses</option><option value="Paid">Paid</option><option value="Pending">Pending</option><option value="Overdue">Overdue</option>
           </Select>
         </label>
-        <label className="flex-1 sm:flex-none min-w-0 text-xs text-text-secondary">Bill type
+        <label className="flex-1 sm:flex-none min-w-0 space-y-1.5 text-xs font-medium text-text-secondary">Bill type
           <Select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="sm:max-w-[200px]">
             <option value="all">All bill types</option>
             {billTypes.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </Select>
         </label>
-        <p role="status" className="sm:ml-auto text-xs text-text-secondary py-2">Showing <span className="font-semibold text-text-primary">{filtered.length}</span> of {records.length}</p>
+        <p role="status" className="w-full sm:w-auto sm:ml-auto text-xs text-text-secondary py-1 tabular-nums">Showing <span className="font-semibold text-text-primary">{filtered.length}</span> of {records.length}</p>
       </div>
       {filtered.length === 0 ? <div className="p-4 text-center"><EmptyState title="No matching transactions" hint="Clear the search and filters to see this period's transactions." /><Button variant="secondary" onClick={clearFilters}>Clear filters</Button></div> : (
         <div className="overflow-x-auto" role="region" aria-label="Transactions" tabIndex={0}>
-          <table>
+          <table className={readOnly ? 'min-w-[860px]' : 'min-w-[1120px]'}>
             <caption className="sr-only">{readOnly ? 'Transaction ledger' : 'Billing transactions'}</caption>
             <thead><tr>
               {readOnly && <Th>Period</Th>}<Th>House No.</Th><Th>Head of Family</Th><Th>Bill Type</Th>
@@ -111,6 +111,7 @@ export function TransactionTable({ records, readOnly = false, stale = false }: {
           </table>
         </div>
       )}
+      <p className="border-t border-border bg-surface px-4 py-2 text-xs text-text-secondary">{readOnly ? 'Historical ledger · Read-only. ' : ''}Scroll horizontally to see all columns. Keyboard: focus the table, then use arrow keys.</p>
     </div>
   );
 }
