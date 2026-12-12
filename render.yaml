@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: rt-billing-admin
+    runtime: static
+    repo: https://github.com/daniam-id/rt-billing
+    branch: main
+    autoDeployTrigger: checksPass
+    buildCommand: npm ci --include=dev && npm -w @rt-billing/admin-web run build
+    staticPublishPath: apps/admin-web/out
+    envVars:
+      - key: NODE_VERSION
+        value: '20'
+      - key: NEXT_PUBLIC_DEMO_MODE
+        value: 'true'

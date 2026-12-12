@@ -37,6 +37,29 @@ The root Dockerfile has independent `api`/`web` build targets using `npm ci`. Us
 
 For rootless Podman, `docker compose` delegates to a Compose provider. A task-local `podman-compose` can be selected with `PODMAN_COMPOSE_PROVIDER=/absolute/path/to/venv/bin/podman-compose`; no host installation is required. Record both engine and provider versions. Passing this path exercises the Compose file on Podman, not the Docker Engine or Coolify. Keep healthchecks with `BUILDAH_FORMAT=docker` when building through that provider. Validate `up`, both healthchecks, HTTP/browser requests and persistence across `down`/`up` before accepting the stack.
 
+## Render Static Site demo (DAN-52)
+
+The root `render.yaml` defines one free Render Static Site for the frontend only. It builds the existing Next.js multi-page export in browser demo mode. Demo login accepts any non-empty username and password; use invented values, never a real password. All demo changes stay in that browser's localStorage, are not shared between users, and can disappear when browser storage is cleared. This is a public demo, not a real billing service or an online backend. Do not enter resident information or real payment data.
+
+After the configuration PR passes the required `verify` check and is merged into protected `main`, open [New Blueprint](https://dashboard.render.com/select-repo?type=blueprint) in the authorized Render workspace, select `daniam-id/rt-billing` and `main`, and review the root `render.yaml`. Confirm the resource is a **Static Site**, with no paid plan, API, database, preview environments or custom domain. Apply only that frontend resource. A GitHub connection or Blueprint saved in the dashboard does not prove a successful deployment; record the deployment SHA and assigned HTTPS URL after Render reports success.
+
+For manual **New Static Site** setup, use the same settings:
+
+| Setting | Value |
+|---------|-------|
+| Repository / branch | `https://github.com/daniam-id/rt-billing` / `main` |
+| Root Directory | Leave empty (repository root; use the root npm lockfile) |
+| Build Command | `npm ci --include=dev && npm -w @rt-billing/admin-web run build` |
+| Publish Directory | `apps/admin-web/out` |
+| Environment | `NODE_VERSION=20`, `NEXT_PUBLIC_DEMO_MODE=true` |
+| Auto-Deploy | After CI Checks Pass (`autoDeployTrigger: checksPass`) |
+
+Do not set a start command or a catch-all rewrite to `/index.html`. Next.js exports route directories with `index.html` because `trailingSlash` is enabled; Render serves those files directly. A catch-all rewrite can hide missing pages or return HTML for missing JavaScript assets. After deployment, verify `/login/`, `/dashboard/` and `/households/` by direct navigation and reload, demo login/logout, successful `/_next/` JS/CSS responses and no browser requests to an API or localhost. Also verify an unknown path remains a 404. The initial deployment and subsequent deployments need their own acceptance checks; CI gating alone is not deployment verification.
+
+All `NEXT_PUBLIC_*` values are embedded at build time. Changing demo mode or the API origin requires a new build and deployment. A later real API needs separate authorization and an HTTPS origin verified from the user's browser, `NEXT_PUBLIC_DEMO_MODE=false`, `NEXT_PUBLIC_API_URL=https://<authorized-api-origin>` and the matching API `CORS_ORIGIN`. Never put secrets in public variables. SQLite remains with the single persistent API instance described above; this Static Site neither hosts nor migrates that database.
+
+Provider references: [Next.js static export on Render](https://render.com/docs/deploy-nextjs-app), [Blueprint specification](https://render.com/docs/blueprint-spec), [Static Site routing](https://render.com/docs/static-sites).
+
 ## Validation
 
 ```sh
