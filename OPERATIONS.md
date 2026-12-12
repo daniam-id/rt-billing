@@ -48,7 +48,7 @@ export NEXT_PUBLIC_DEMO_MODE=true
 npm ci --include=dev && npm -w @rt-billing/admin-web run build
 ```
 
-Before uploading, count all files recursively in `out/` (require fewer than 20,000), record the largest file (require less than 25 MiB), and verify `out/404.html` exists. Next.js can generate this file without a custom `not-found.tsx`; only add a simple custom 404 through a PR if the export lacks it. A top-level `404.html` prevents Pages from treating unknown paths as SPA routes. Do not add a catch-all rewrite.
+Before uploading, count all files recursively in `out/` (require fewer than 20,000), record the largest file (require less than 25 MiB), and verify `out/404.html` exists. Next.js can generate this file without a custom `not-found.tsx`; only add a simple custom 404 through a PR if the export lacks it. With no catch-all rewrite, a top-level `404.html` prevents Pages from treating unknown paths as SPA routes. The obsolete `public/_redirects` fallback has been removed; ensure a fresh export contains no stale `_redirects` file.
 
 Serve the export on an unused loopback port, for example:
 

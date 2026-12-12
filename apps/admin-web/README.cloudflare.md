@@ -1,25 +1,15 @@
-# Cloudflare Pages configuration
-# https://developers.cloudflare.com/pages/
+# Cloudflare Pages demo
 
-# Build settings (set in Cloudflare Pages dashboard or via API):
-#   Root directory:        .  (monorepo root)
-#   Build command:         npm install && npm -w @rt-billing/admin-web run build
-#   Build output:          apps/admin-web/out
-#   Node version:          20
+Follow the [Direct Upload procedure in OPERATIONS.md](../../OPERATIONS.md#cloudflare-pages-direct-upload-demo-dan-52) for the authorized `rt-billing-demo` project, credential checks and local/public acceptance.
 
-# Required environment variables (set in Pages dashboard → Settings → Environment variables):
-#   NEXT_PUBLIC_API_URL   URL of deployed API server (e.g. https://api-rt-billing.example.com)
-#
-# Note: NEXT_PUBLIC_* vars are baked at build time, not runtime.
-# So set them BEFORE running the build, not after.
+Build from the monorepo root using the root lockfile:
 
-# SPA routing is handled by public/_redirects in this repo.
-# Caching & security headers are set in public/_headers.
+```sh
+export NEXT_PUBLIC_DEMO_MODE=true
+npm ci --include=dev && npm -w @rt-billing/admin-web run build
+npx --yes wrangler@4.173.1 pages deploy apps/admin-web/out --project-name rt-billing-demo --branch main
+```
 
-# To deploy via CLI:
-#   npm install -g wrangler
-#   wrangler login
-#   wrangler pages deploy apps/admin-web/out --project-name=rt-billing
-#
-# Or push to GitHub and connect the repo in Cloudflare Pages dashboard
-# for automatic deploys on every push to main.
+Deploy only after the PR is merged, local acceptance passes and Wrangler access is verified. This demo uses synthetic browser-local data and needs no API server. `NEXT_PUBLIC_*` values are embedded during the build.
+
+Next.js exports each route to its own directory. Pages serves these files directly and uses the generated top-level `404.html` for unknown paths. Do not add a catch-all `_redirects` rewrite: it is unnecessary for this export and can interfere with routing. Caching and security headers remain in `public/_headers`.
