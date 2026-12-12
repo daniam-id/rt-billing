@@ -14,6 +14,7 @@
 | 2026-12-11 | DAN-39 Backend | Atomic SQLite billing transitions, frozen tariff snapshots, validated tariff API, Overdue-only KPI, regression runner and real lint |
 | 2026-12-11 | DAN-40 Integration | Integrated DAN-39/DAN-41, SQLite runtime/readiness, explicit synthetic seed, unified tests, real browser/container acceptance and fresh-volume recovery |
 | 2026-12-12 | DAN-38 QA follow-up | Recovered reviewed integration 0378144; fixed Inter variable collision after reproducing five failing glyph tests. All 63 regressions, typecheck, lint and builds passed. Compose build/up/health/CRUD/ledger persistence and production Inter at 360/1440px passed on Podman 5.8.2 + task-local podman-compose 1.6.0. Repeated recovery preserved 39 ledger rows in 15.024s. Independent follow-up remains required; no release/deployment approval. |
+| 2026-12-12 | DAN-50 GitHub CI | Fast-forwarded main to verified beb55a6. Added the verify job for main pull requests and pushes: Node 20, npm ci, Prisma generate, workspace typecheck and build; read-only contents permission, cancellable concurrency and a 20-minute timeout. No lint step. Clean-clone validation passed; GitHub Actions acceptance is recorded in DAN-50. |
 
 ---
 
