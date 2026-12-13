@@ -25,7 +25,7 @@ test('landing keeps the register and admin entry in view with enlarged text', as
     for (const size of ['100%', '200%']) {
       await page.evaluate((value) => { document.documentElement.style.fontSize = value; }, size);
       await expect(page.getByRole('link', { name: 'Buka demo admin' })).toBeInViewport();
-      const overflow = await page.locator('main, main *').evaluateAll((elements) =>
+      const overflow = await page.locator('body, header, main, main *, footer').evaluateAll((elements) =>
         elements.filter((el) => el.clientWidth && el.scrollWidth > el.clientWidth + 1).map((el) => el.tagName));
       expect.soft(overflow, `${width}px at ${size}`).toEqual([]);
     }
@@ -39,7 +39,11 @@ test('landing matches the demo household after saving the example meter reading'
   const home = demoDb.listHouseholds().find((item) => item.houseNumber === 'B-01')!;
   const bills = demoDb.listRecords(period!).filter((item) => item.householdId === home.id);
   const water = bills.find((item) => item.initialMeter !== null)!;
-  demoDb.updateMeter(water.id, water.initialMeter!, 222);
+  const saved = demoDb.updateMeter(water.id, water.initialMeter!, 222);
+  const meter = page.getByRole('figure', { name: 'Meter PDAM' });
+  await expect(meter).toContainText(`Awal ${saved.initialMeter} m³`);
+  await expect(meter).toContainText(`Akhir ${saved.finalMeter} m³`);
+  await expect(meter).toContainText(`${saved.finalMeter! - saved.initialMeter!} m³`);
   const rows = page.getByRole('listitem');
   await expect(rows).toHaveCount(3);
   const currency = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });

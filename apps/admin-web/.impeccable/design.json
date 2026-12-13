@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-13T07:05:59Z",
+  "generatedAt": "2026-12-13T08:16:15Z",
   "title": "RT-Billing | Pembuka demo",
   "extensions": {
     "colorMeta": {
@@ -8,7 +8,9 @@
       "brand-hover": { "role": "primary", "displayName": "Biru saat disorot", "tonalRamp": ["#172554", "#1E3A8A", "#1D4ED8", "#2563EB", "#3B82F6", "#60A5FA", "#BFDBFE", "#EFF6FF"] },
       "brand-active": { "role": "primary", "displayName": "Biru saat ditekan", "tonalRamp": ["#172554", "#1E3A8A", "#1D4ED8", "#2563EB", "#3B82F6", "#60A5FA", "#BFDBFE", "#EFF6FF"] },
       "canvas": { "role": "neutral", "displayName": "Kertas putih", "tonalRamp": ["#0F172A", "#334155", "#475569", "#64748B", "#94A3B8", "#E2E8F0", "#F8FAFC", "#FFFFFF"] },
-      "surface": { "role": "neutral", "displayName": "Latar indeks rumah", "tonalRamp": ["#0F172A", "#334155", "#475569", "#64748B", "#94A3B8", "#E2E8F0", "#F8FAFC", "#FFFFFF"] },
+      "meter": { "role": "primary", "displayName": "Busur pemakaian", "tonalRamp": ["#172554", "#1E3A8A", "#1D4ED8", "#2563EB", "#3B82F6", "#60A5FA", "#BFDBFE", "#EFF6FF"] },
+      "meter-label": { "role": "primary", "displayName": "Keterangan meter", "tonalRamp": ["#172554", "#1E3A8A", "#1D4ED8", "#2563EB", "#3B82F6", "#60A5FA", "#BFDBFE", "#EFF6FF"] },
+      "paid": { "role": "success", "displayName": "Lunas", "tonalRamp": ["#022C22", "#064E3B", "#047857", "#059669", "#10B981", "#34D399", "#A7F3D0", "#ECFDF5"] },
       "border": { "role": "neutral", "displayName": "Garis pemisah", "tonalRamp": ["#0F172A", "#334155", "#475569", "#64748B", "#94A3B8", "#E2E8F0", "#F8FAFC", "#FFFFFF"] },
       "text-primary": { "role": "neutral", "displayName": "Tinta gelap", "tonalRamp": ["#0F172A", "#334155", "#475569", "#64748B", "#94A3B8", "#E2E8F0", "#F8FAFC", "#FFFFFF"] },
       "text-secondary": { "role": "neutral", "displayName": "Tinta abu-abu", "tonalRamp": ["#0F172A", "#334155", "#475569", "#64748B", "#94A3B8", "#E2E8F0", "#F8FAFC", "#FFFFFF"] }
@@ -18,6 +20,7 @@
       "period": { "displayName": "Periode", "purpose": "Bulan dan tahun di samping judul." },
       "title": { "displayName": "Nama iuran", "purpose": "Awal setiap baris tagihan." },
       "body": { "displayName": "Rincian", "purpose": "Keterangan, status dan bacaan meter." },
+      "body-wide": { "displayName": "Rincian lebar", "purpose": "Akses, keterangan, subtotal dan petunjuk pada layar lebar." },
       "label": { "displayName": "Label tombol", "purpose": "Akses admin." },
       "balance": { "displayName": "Sisa tagihan", "purpose": "Nominal setelah pembayaran dikurangkan." }
     },
@@ -30,7 +33,7 @@
       { "name": "md", "value": "768px" },
       { "name": "lg", "value": "1024px" },
       { "name": "wadah-baris", "value": "16rem" },
-      { "name": "wadah-status", "value": "35rem" },
+      { "name": "wadah-meter", "value": "14rem" },
       { "name": "wadah-indeks", "value": "43rem" },
       { "name": "wadah-lebar", "value": "56rem" }
     ]
@@ -41,8 +44,8 @@
       "kind": "button",
       "refersTo": "button-primary",
       "description": "Satu tautan ke halaman masuk demo.",
-      "html": "<nav aria-label='Akses admin'><a class='ds-access' href='/login/'>Buka demo admin</a></nav>",
-      "css": ".ds-access{display:inline-flex;align-items:center;justify-content:center;min-height:2.75rem;box-sizing:border-box;padding:.75rem 1rem;border-radius:.375rem;background:#2563EB;color:#fff;font:600 .875rem/1.25rem var(--font-inter,Inter),system-ui,sans-serif;text-align:center;text-decoration:none;text-underline-offset:4px}.ds-access:hover{background:#1D4ED8;text-decoration:underline}.ds-access:focus-visible{outline:2px solid #0F172A;outline-offset:4px}.ds-access:active{background:#1E3A8A;text-decoration:underline double}@media(min-width:640px){.ds-access{padding-inline:1.5rem;font-size:1rem}}@media(prefers-reduced-motion:no-preference){.ds-access{transition:background-color 150ms cubic-bezier(.4,0,.2,1)}}"
+      "html": "<nav aria-label='Akses admin'><a class='ds-access' href='/login/'>Buka demo admin <svg width='20' height='20' aria-hidden='true' viewBox='0 0 24 24' stroke='currentColor' stroke-width='1.5' fill='none'><path d='M5 12h14m-6-6 6 6-6 6'/></svg></a></nav>",
+      "css": ".ds-access{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:2.75rem;box-sizing:border-box;padding:.75rem;border-radius:.375rem;background:#2563EB;color:#fff;font:600 .875rem/1.25rem var(--font-inter,Inter),system-ui,sans-serif;text-align:center;text-decoration:none;text-underline-offset:4px}.ds-access:hover{background:#1D4ED8;text-decoration:underline}.ds-access:focus-visible{outline:2px solid #0F172A;outline-offset:4px}.ds-access:active{background:#1E3A8A;text-decoration:underline double}@media(min-width:640px){.ds-access{padding-inline:1.25rem;font-size:1rem;gap:1rem}}@media(prefers-reduced-motion:no-preference){.ds-access{transition:background-color 150ms cubic-bezier(.4,0,.2,1)}}"
     },
     {
       "name": "Judul dan periode",
@@ -50,23 +53,23 @@
       "refersTo": "register-heading",
       "description": "Judul dan bulan sejajar pada garis dasar selama ruang cukup.",
       "html": "<div class='ds-heading'><h1>Rekap iuran RT</h1><time datetime='2026-06'>Juni 2026</time></div>",
-      "css": ".ds-heading{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.5rem 1.5rem;padding:2rem 0 1.5rem;color:#0F172A;font-family:var(--font-inter,Inter),system-ui,sans-serif}.ds-heading h1{margin:0;font-size:clamp(1.875rem,5vw,4.5rem);line-height:1.08;font-weight:700;letter-spacing:-.04em;text-wrap:balance}.ds-heading time{color:#475569;font-size:1.5rem;line-height:2rem;font-weight:500;letter-spacing:-.025em}@media(min-width:640px){.ds-heading{padding:3.5rem 0 2.25rem}.ds-heading time{font-size:2.25rem;line-height:2.5rem}}@media(min-width:1024px){.ds-heading time{font-size:3rem;line-height:1}}"
+      "css": ".ds-heading{container-type:inline-size;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.25rem .75rem;padding:1.5rem 0;color:#0F172A;font-family:var(--font-inter,Inter),system-ui,sans-serif}.ds-heading h1{margin:0;font-size:clamp(1.875rem,8.5cqi,4.5rem);line-height:1.08;font-weight:700;letter-spacing:-.04em;text-wrap:balance}.ds-heading time{color:#475569;font-size:1.125rem;line-height:1.75rem;font-weight:500;letter-spacing:-.025em}@media(min-width:640px){.ds-heading{padding:3rem 0 2rem}.ds-heading time{font-size:1.875rem;line-height:2.25rem}}@media(min-width:1024px){.ds-heading time{font-size:2.25rem;line-height:2.5rem}}"
     },
     {
       "name": "Indeks rumah dan meter",
       "kind": "custom",
       "refersTo": "house-index",
       "description": "Bacaan awal dan akhir menjelaskan pemakaian air rumah contoh.",
-      "html": "<div class='ds-sheet'><section class='ds-house'><div><h2>Rumah <span>B-01</span></h2><span>Data simulasi</span></div><div><h3>Meter PDAM</h3><dl><div><dt>Awal</dt><dd>210 m³</dd></div><div><dt>Akhir</dt><dd>222 m³</dd></div><div><dt>Pemakaian</dt><dd>12 m³</dd></div></dl></div></section></div>",
-      "css": ".ds-sheet{container-type:inline-size;border-block:2px solid #0F172A}.ds-house{display:flex;flex-direction:column;justify-content:space-between;gap:1.25rem;background:#F8FAFC;color:#475569;padding:1.25rem 1rem;border-bottom:1px solid #E2E8F0;font:400 .875rem/1.5 var(--font-inter,Inter),system-ui,sans-serif;font-variant-numeric:tabular-nums}.ds-house h2,.ds-house h3,.ds-house dd{margin:0;color:#0F172A;font-weight:600}.ds-house h2{font-size:1.25rem;line-height:1.75rem;letter-spacing:-.025em}.ds-house h3{font-size:1em;padding-bottom:.5rem;border-bottom:1px solid #CBD5E1}.ds-house>div:first-child,.ds-house dl,.ds-house dl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem}.ds-house>div:first-child{align-items:baseline;gap:.25rem .75rem}.ds-house dl{margin:.5rem 0 0}.ds-house dl div{flex-direction:column;gap:.25rem}@media(min-width:640px){.ds-house{padding:1.5rem}}@media(min-width:1024px){.ds-house>div:last-child{font-size:1rem}}@container(min-width:43rem){.ds-house{padding:1.5rem;border-bottom:0;border-right:1px solid #E2E8F0}.ds-house>div:first-child{display:block}.ds-house h2 span{display:block;font-size:3rem;line-height:1;letter-spacing:-.04em;margin-bottom:.75rem}.ds-house dl{flex-direction:column;gap:.75rem;padding-top:.5rem}.ds-house dl div{flex-direction:row}}@container(min-width:56rem){.ds-house{padding:2rem}.ds-house h2 span{font-size:4.5rem}}"
+      "html": "<section class='ds-house'><div><h2>Rumah B-01</h2><span>Data simulasi</span></div><figure aria-label='Meter PDAM'><div class='ds-meter'><svg aria-hidden='true' viewBox='0 0 360 180' fill='none'><path d='M9 178a171 171 0 0 1 342 0' stroke='#60A5FA' stroke-width='14'/><path d='M35 178a145 145 0 0 1 290 0' stroke='white' stroke-width='22' pathLength='120' stroke-dasharray='0.7 9.3' stroke-dashoffset='.35'/></svg>Pemakaian<strong>12 m³</strong></div><div><span>Awal <b>210 m³</b></span><span>Akhir <b>222 m³</b></span></div></figure></section>",
+      "css": ".ds-house{background:#0F172A;color:#E2E8F0;padding:1rem;font:400 .875rem/1.5 var(--font-inter,Inter),system-ui,sans-serif;font-variant-numeric:tabular-nums}.ds-house h2{margin:0;color:white;font-size:1.25rem;font-weight:600;letter-spacing:-.025em}.ds-house>div,.ds-house figure>div:last-child{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:.5rem}.ds-house>div{padding-bottom:.75rem;border-bottom:1px solid #475569}.ds-house figure{container-type:inline-size;max-width:25rem;margin:1rem auto 0}.ds-meter{display:flex;flex-direction:column;justify-content:end;align-items:center;position:relative;line-height:1.2;color:#BFDBFE;margin-bottom:.5rem}.ds-meter svg{display:none;position:absolute;inset:0;width:100%;height:100%}.ds-meter strong{font-size:clamp(2rem,23cqi,6rem);font-weight:600;letter-spacing:-.04em;color:white;line-height:1}.ds-house b{display:block;color:white;font-size:1.125rem}@container(min-width:14rem){.ds-meter{aspect-ratio:2}.ds-meter svg{display:block}}"
     },
     {
       "name": "Baris tagihan",
       "kind": "custom",
       "refersTo": "charge-row",
       "description": "Status berpindah dari bawah nominal ke kolom tengah saat wadah melebar.",
-      "html": "<ul class='ds-charges' aria-label='Rincian tagihan'><li><strong>Kebersihan</strong><span>Iuran tetap</span><b>Rp&nbsp;25.000</b><span><strong>Lunas</strong></span></li><li><strong>Air PDAM</strong><span>12 m³ × Rp&nbsp;3.500</span><b>Rp&nbsp;42.000</b><span>Belum dibayar</span></li></ul>",
-      "css": ".ds-charges{container-type:inline-size;list-style:none;margin:0;padding:0;background:#fff;color:#475569;font:400 .875rem/1.5 var(--font-inter,Inter),system-ui,sans-serif;font-variant-numeric:tabular-nums}.ds-charges li{padding:1rem 0}.ds-charges li+li{border-top:1px solid #E2E8F0}.ds-charges li>*{display:block}.ds-charges strong,.ds-charges b{color:#0F172A;font-weight:600}.ds-charges li>strong,.ds-charges b{font-size:1.125rem;letter-spacing:-.025em;line-height:1.5rem}.ds-charges b,.ds-charges li>span:last-child{text-align:right}@container(min-width:16rem){.ds-charges li{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:.25rem .5rem}.ds-charges li>span:first-of-type{grid-area:2/1}.ds-charges b{grid-area:1/2}.ds-charges li>span:last-child{grid-area:2/2}}@container(min-width:35rem){.ds-charges li{grid-template-columns:1fr 1fr auto;align-items:center}.ds-charges b{grid-area:1/3/3}.ds-charges li>span:last-child{grid-area:1/2/3;text-align:left}}@media(min-width:640px){.ds-charges li{padding-block:1.25rem}}@media(min-width:1024px){.ds-charges li{padding-block:1.5rem;font-size:1rem}.ds-charges li>strong{font-size:1.25rem}.ds-charges b{font-size:1.5rem;line-height:2rem}}"
+      "html": "<ul class='ds-charges' aria-label='Rincian tagihan'><li><strong>Air PDAM</strong><span>12 m³ × Rp&nbsp;3.500</span><b>Rp&nbsp;42.000</b><span>Belum dibayar</span></li><li><strong>Keamanan</strong><span>Iuran tetap</span><b>Rp&nbsp;50.000</b><span>Belum dibayar</span></li><li><strong>Kebersihan</strong><span>Iuran tetap</span><b>Rp&nbsp;25.000</b><span><strong>Lunas</strong></span></li></ul>",
+      "css": ".ds-charges{container-type:inline-size;list-style:none;margin:0;padding:0;background:#fff;color:#475569;font:400 .875rem/1.5 var(--font-inter,Inter),system-ui,sans-serif;font-variant-numeric:tabular-nums}.ds-charges li{padding:.625rem 0}.ds-charges li+li{border-top:1px solid #E2E8F0}.ds-charges li>*{display:block}.ds-charges strong,.ds-charges b{color:#0F172A;font-weight:600}.ds-charges span strong{color:#047857}.ds-charges li>strong,.ds-charges b{font-size:1.125rem;letter-spacing:-.025em;line-height:1.5rem}.ds-charges b,.ds-charges li>span:last-child{text-align:right}@container(min-width:16rem){.ds-charges li{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:.25rem .5rem}.ds-charges li>span:first-of-type{grid-area:2/1}.ds-charges b{grid-area:1/2}.ds-charges li>span:last-child{grid-area:2/2}}@container(min-width:56rem){.ds-charges li{grid-template-columns:1.25fr 1fr auto;align-items:center}.ds-charges b{grid-area:1/3/3}.ds-charges li>span:last-child{grid-area:1/2/3;text-align:left}}@media(min-width:640px){.ds-charges li{padding-block:1.25rem}}@media(min-width:1024px){.ds-charges li{padding-block:1.5rem}.ds-charges li>span:first-of-type{font-size:1rem}.ds-charges li>strong{font-size:1.25rem}.ds-charges b{font-size:1.5rem;line-height:2rem}}"
     },
     {
       "name": "Sisa tagihan",
@@ -74,15 +77,15 @@
       "refersTo": "balance-amount",
       "description": "Pembayaran tercatat mengurangi total tagihan. Sisa mendapat ukuran terbesar.",
       "html": "<dl class='ds-balance'><div><dt>Total tagihan</dt><dd>Rp&nbsp;117.000</dd></div><div><dt>Pembayaran tercatat</dt><dd>− Rp&nbsp;25.000</dd></div><div><dt>Sisa tagihan</dt><dd>Rp&nbsp;92.000</dd></div></dl>",
-      "css": ".ds-balance{container-type:inline-size;margin:0;padding:1.25rem 0;border-top:1px solid #0F172A;color:#0F172A;background:#fff;font:400 .875rem/1.5 var(--font-inter,Inter),system-ui,sans-serif;font-variant-numeric:tabular-nums}.ds-balance div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem}.ds-balance dd{margin:0}.ds-balance div:nth-child(2){margin-top:.5rem;color:#475569}.ds-balance div:last-child{align-items:baseline;border-top:1px solid #E2E8F0;margin-top:1.25rem;padding-top:1rem;font-size:1.125rem;line-height:1.75rem;letter-spacing:-.025em;font-weight:600}.ds-balance div:last-child dd{font-size:1.5rem;line-height:2rem}@media(min-width:640px){.ds-balance{font-size:1rem}.ds-balance div:last-child{font-size:1.25rem}}@media(min-width:1024px){.ds-balance{padding-block:1.5rem}}@container(min-width:35rem){.ds-balance div:last-child dd{font-size:2.25rem;line-height:2.5rem}}@container(min-width:56rem){.ds-balance div:last-child dd{font-size:3rem;line-height:1}}"
+      "css": ".ds-balance{container-type:inline-size;margin:0;padding:1rem 0;border-top:1px solid #0F172A;color:#0F172A;background:#fff;font:400 .875rem/1.5 var(--font-inter,Inter),system-ui,sans-serif;font-variant-numeric:tabular-nums}.ds-balance div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem}.ds-balance dd{margin:0 0 0 auto}.ds-balance div:nth-child(2){margin-top:.5rem;color:#475569}.ds-balance div:last-child{align-items:baseline;border-top:1px dashed #475569;margin-top:1rem;padding-top:1rem;font-size:1.125rem;line-height:1.75rem;letter-spacing:-.025em;font-weight:600}.ds-balance div:last-child dd{font-size:clamp(1.5rem,8.5cqi,3.75rem);font-weight:700;letter-spacing:-.04em;line-height:1}@media(min-width:640px){.ds-balance{font-size:1rem}.ds-balance div:last-child{font-size:1.25rem;margin-top:1.5rem;padding-top:1.5rem}}@media(min-width:1024px){.ds-balance{padding-block:1.5rem}}@container(min-width:43rem){.ds-balance div:last-child dd{font-size:clamp(2.25rem,5cqi,3.75rem)}}"
     }
   ],
   "narrative": {
     "northStar": "Risalah Warga",
     "overview": "Panduan ini hanya berlaku untuk pembuka demo (`/`, `NEXT_PUBLIC_DEMO_MODE=true`). Halaman ini mempertahankan identitas visual dasbor RT-Billing.\n\nDalam satu lembar terang, bendahara dapat mencocokkan meter, iuran dan pembayaran satu rumah hingga menemukan sisa tagihan.",
-    "keyCharacteristics": ["Garis buku memisahkan baris.", "Nominal sejajar di kanan.", "Satu tombol biru membuka akses admin."],
+    "keyCharacteristics": ["Skala meter menghubungkan dua bacaan air dengan baris PDAM pertama.", "Nominal sejajar di kanan.", "Satu tombol biru membuka akses admin."],
     "rules": [
-      { "name": "Aturan satu pintu", "body": "Gunakan biru hanya untuk akses admin. Biru menggelap saat penunjuk berada di atas tombol dan saat tombol ditekan.", "section": "colors" },
+      { "name": "Aturan satu pintu", "body": "Hanya akses admin memakai bidang biru penuh. Biru menggelap saat penunjuk berada di atas tombol dan saat tombol ditekan.", "section": "colors" },
       { "name": "Aturan angka sejajar", "body": "Gunakan angka tabular untuk meter dan rupiah. Ratakan nominal ke kanan dan tampilkan rupiah tanpa desimal sesuai format `id-ID`.", "section": "typography" }
     ],
     "dos": ["Pertahankan keterbacaan mulai lebar 320 px, kontras WCAG AA dan fokus papan ketik saat tampilan diperbesar."],
