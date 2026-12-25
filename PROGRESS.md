@@ -27,6 +27,7 @@
 | 2026-12-25 | Multi-RT Task 5 | Added RT profile read/rename (`GET/PUT /api/v1/rt`) and verified email change (`POST /api/v1/account/email`, 24h link, old-email notices, P2002 rollback). 68 API tests, typecheck, lint and builds pass. |
 | 2026-12-25 | Multi-RT Task 6 | Added public registration, forgot-password and set-password pages with shared PublicCard and account hooks; login now accepts email or username, links to Daftar/Lupa password, clears the query cache on sign-in, and demo mode explains no account is created. 41 web tests, typecheck, lint and builds pass. |
 | 2026-12-25 | Multi-RT Task 7 | Added Pengaturan RT page (rename RT, email change), sidebar RT name and menu, add-bill-type form, zero-rate activation guard, GettingStarted panel, and demo RT/bill-type support without bumping SCHEMA_VERSION. 51 web tests, typecheck, lint and builds pass. |
+| 2026-12-25 | Multi-RT Task 8 | Added Playwright e2e onboarding proof (real API + temp SQLite + console mail on :3412/:3413), updated acceptance snapshot/login label, and documented multi-RT model, DB-checked JWT, migration/recovery and manual account recovery. 2 e2e tests pass; full npm test/typecheck/lint/build pass. Acceptance script syntax verified; `npm run test:acceptance` unverified because Podman is absent. |
 
 ---
 
@@ -205,6 +206,13 @@ After `npm install` and `docker compose up --build`, run:
 ---
 
 ## Notes
+
+### Multi-RT Task 8 (2026-12-25)
+
+- Added `apps/admin-web/playwright.e2e.config.ts` (web on 3412, API on 3413, output under ignored `test-results/e2e`) and `apps/admin-web/e2e/onboarding.spec.ts` with global setup/teardown. The setup creates a temp SQLite database, runs `prisma migrate deploy`, starts the real API with `REGISTRATION_OPEN=true` and no SMTP, captures API stdout to a temp log, waits for `/health`, and removes the temp directory and API process in teardown. Tests read password links from the captured mail output.
+- `onboarding.spec.ts` proves two flows: a new RT registers, sets a password, activates Iuran Keamanan at 50000, adds warga A-01, initializes its first period (one Rp 50.000 bill, GettingStarted panel gone), and a second RT with the same house number and period sees only its own resident; handover changes the officer email, the new officer sets a new password, the old password is rejected, the new login works, and the old session is redirected to login.
+- `apps/admin-web/package.json` adds `test:e2e` and runs it after the unit Playwright suite in `test`. `scripts/acceptance.mjs` snapshot now includes `Rt` and `PasswordToken`; `scripts/acceptance-browser.py` uses the new `Email or username` login label. Both pass syntax checks (`node --check`, `python3 -m py_compile`). `npm run test:acceptance` remains unverified because Podman is absent on this machine.
+- Updated `AGENTS.md` (API table, DB-checked auth pattern, `rtId`-first service/isolation rule, env vars, testing), `OPERATIONS.md` (new variables, third migration, one-time re-login, backup rollback, legacy accounts without email, manual recovery procedure using `passwordHash = '!'`), `ARCHITECTURE.md`, `technical_overview.md`, and `rt-billing-mvp.md` (multi-RT model and non-stateless JWT).
 
 ### Multi-RT Task 7 (2026-12-25)
 

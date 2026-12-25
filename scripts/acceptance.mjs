@@ -54,7 +54,7 @@ function databaseSnapshot(volume) {
 with sqlite3.connect('file:'+sys.argv[1]+'?mode=ro',uri=True) as db:
  assert db.execute('PRAGMA integrity_check').fetchall()==[('ok',)]
  assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
- print(json.dumps({t:db.execute('SELECT * FROM "'+t+'" ORDER BY id').fetchall() for t in ['User','Household','BillType','BillRecord','_prisma_migrations']},sort_keys=True))`, source]);
+ print(json.dumps({t:db.execute('SELECT * FROM "'+t+'" ORDER BY id').fetchall() for t in ['Rt','User','PasswordToken','Household','BillType','BillRecord','_prisma_migrations']},sort_keys=True))`, source]);
 }
 function startApi(name, volume, image) {
   podman('run', '-d', '--name', name, '-p', `127.0.0.1:${apiPort}:3001`, '-v', `${volume}:/data`,

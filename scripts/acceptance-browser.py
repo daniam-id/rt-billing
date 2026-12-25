@@ -14,7 +14,7 @@ with sync_playwright() as playwright:
         }) if "/api/v1/" in response.url else None)
         page.goto(f"{web_origin}/login/")
         page.wait_for_load_state("networkidle")
-        page.get_by_label("Username").fill("demo-admin")
+        page.get_by_label("Email or username").fill("demo-admin")
         page.get_by_label("Password").fill("synthetic-acceptance-password")
         page.get_by_role("button", name="Sign in", exact=True).click()
         expect(page.get_by_role("heading", name="Dashboard", exact=True)).to_be_visible()
