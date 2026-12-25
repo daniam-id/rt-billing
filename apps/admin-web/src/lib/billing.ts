@@ -22,6 +22,13 @@ export function formatIDR(value: string | number): string {
   return `${whole === '-0' ? '-' : ''}${formatted},${fraction.padEnd(2, '0')}`;
 }
 
+export function formatDateTime(value: string | null): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+}
+
 export function meterTotal(rate: string, consumption: number): string {
   const { coefficient, scale } = decimalParts(rate);
   return decimalString(coefficient * BigInt(consumption), scale);

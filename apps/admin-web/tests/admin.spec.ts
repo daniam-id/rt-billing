@@ -422,8 +422,10 @@ test('household GET and delete errors are actionable and keep existing data', as
   state.householdsError = 0;
   await page.getByRole('button', { name: 'Retry households' }).click();
   state.householdDeleteError = 400;
-  page.on('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Delete household TEST-01?' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Delete household' }).click();
   await expect(page.locator('main').getByRole('alert')).toContainText('TEST-01');
   await expect(page.locator('main').getByRole('alert')).toContainText('Fixture 400');
   await expect(page.getByRole('row').filter({ hasText: 'TEST-01' })).toBeVisible();

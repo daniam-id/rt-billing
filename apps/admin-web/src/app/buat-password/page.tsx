@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { DemoNotice, PublicCard } from '@/components/PublicCard';
-import { Button, Input } from '@/components/ui';
+import { Alert, Button, Input, Spinner } from '@/components/ui';
 import { useAuthStore } from '@/context/useAuthStore';
 import { usePasswordLink, useSetPassword } from '@/hooks/useAccount';
 import { getErrorMessage, isDemo } from '@/lib/axios';
@@ -25,10 +25,12 @@ function DemoBuatPassword() {
 function InvalidLink({ message }: { message: string }) {
   return (
     <PublicCard title="Buat password" description="Atur password akun RT-Billing">
-      <p role="alert" className="text-sm text-red-800 mb-4">{message}</p>
+      <Alert tone="error" inline className="mb-4">
+        {message}
+      </Alert>
       <Link
         href="/lupa-password/"
-        className="inline-flex min-h-11 md:min-h-9 w-full items-center justify-center text-sm font-medium px-3 py-1.5 rounded-md border bg-brand hover:bg-brand-hover text-white border-brand transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-brand bg-brand px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-hover"
       >
         Minta link baru
       </Link>
@@ -66,7 +68,11 @@ function BuatPasswordForm() {
   useEffect(() => {
     if (saved.current) return;
     if (link.isError && token && !window.location.hash) {
-      window.history.replaceState(null, '', window.location.pathname + window.location.search + '#token=' + encodeURIComponent(token));
+      window.history.replaceState(
+        null,
+        '',
+        window.location.pathname + window.location.search + '#token=' + encodeURIComponent(token)
+      );
     }
   }, [link.isError, token]);
   const savePassword = useSetPassword();
@@ -105,7 +111,10 @@ function BuatPasswordForm() {
   if (!tokenChecked || (token && link.isPending)) {
     return (
       <PublicCard title="Buat password" description="Atur password akun RT-Billing">
-        <p role="status" className="text-sm text-text-secondary">Memeriksa link…</p>
+        <p role="status" className="flex items-center gap-2 text-sm text-text-secondary">
+          <Spinner />
+          Memeriksa link…
+        </p>
       </PublicCard>
     );
   }
@@ -125,31 +134,36 @@ function BuatPasswordForm() {
 
   return (
     <PublicCard title="Buat password" description="Atur password akun RT-Billing">
-      <p className="text-sm text-text-secondary mb-3">Buat password untuk akun berikut:</p>
-      <dl className="text-sm mb-4 space-y-1">
-        <div className="flex justify-between gap-2">
+      <p className="mb-3 text-sm text-text-secondary">Buat password untuk akun berikut:</p>
+      <dl className="mb-5 space-y-2 rounded-lg border border-border bg-surface px-3.5 py-3 text-sm">
+        <div className="flex justify-between gap-3">
           <dt className="text-text-secondary">Nama RT</dt>
-          <dd className="font-medium text-text-primary text-right">{info.rtName}</dd>
+          <dd className="text-right font-medium text-text-primary">{info.rtName}</dd>
         </div>
-        <div className="flex justify-between gap-2">
+        <div className="flex justify-between gap-3">
           <dt className="text-text-secondary">Email</dt>
-          <dd className="font-medium text-text-primary text-right break-all">{info.email}</dd>
+          <dd className="break-all text-right font-medium text-text-primary">{info.email}</dd>
         </div>
       </dl>
 
       <form onSubmit={onSubmit} noValidate>
-        <label htmlFor="password" className="block text-sm font-medium text-text-secondary mb-1">Password baru</label>
+        <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-text-secondary">
+          Password baru
+        </label>
         <Input
           id="password"
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className="mb-4"
+          className="mb-1.5"
           autoComplete="new-password"
           required
         />
+        <p className="mb-4 text-xs text-text-secondary">Minimal 12 karakter.</p>
 
-        <label htmlFor="confirm" className="block text-sm font-medium text-text-secondary mb-1">Ulangi password</label>
+        <label htmlFor="confirm" className="mb-1.5 block text-sm font-medium text-text-secondary">
+          Ulangi password
+        </label>
         <Input
           id="confirm"
           type="password"
@@ -161,9 +175,9 @@ function BuatPasswordForm() {
         />
 
         {error && (
-          <p className="text-sm text-red-800 mb-3" role="alert">
+          <Alert tone="error" inline className="mb-4">
             {error}
-          </p>
+          </Alert>
         )}
 
         <Button type="submit" disabled={savePassword.isPending} className="w-full">

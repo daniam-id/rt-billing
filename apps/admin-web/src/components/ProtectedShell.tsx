@@ -1,15 +1,27 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useHydratedAuth } from '@/context/useAuthStore';
 import { Sidebar } from './Sidebar';
+import { Spinner } from './ui';
+import { IconHouseholds, IconMenu } from './icons';
+
+const PAGE_TITLES: [string, string][] = [
+  ['/dashboard', 'Dashboard'],
+  ['/households', 'Households'],
+  ['/invoices', 'Invoices & Rates'],
+  ['/ledger', 'Transaction Ledger'],
+  ['/pengaturan', 'Pengaturan RT'],
+];
 
 export function ProtectedShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { ready, token } = useHydratedAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const closeMenu = useCallback(() => setMobileOpen(false), []);
+  const pageTitle = PAGE_TITLES.find(([prefix]) => pathname.startsWith(prefix))?.[1] ?? '';
 
   useEffect(() => {
     if (ready && !token) router.replace('/login');
@@ -17,7 +29,8 @@ export function ProtectedShell({ children }: { children: React.ReactNode }) {
 
   if (!ready) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-sm text-text-muted">
+      <div className="flex min-h-screen items-center justify-center gap-2 bg-surface text-sm text-text-secondary">
+        <Spinner />
         Loading session…
       </div>
     );
@@ -25,35 +38,41 @@ export function ProtectedShell({ children }: { children: React.ReactNode }) {
   if (!token) return null;
 
   return (
-    <div className="h-dvh bg-canvas flex overflow-hidden [&_.text-text-muted]:text-slate-500 [&_.text-xs]:text-[14px] md:[&_.text-xs]:text-xs [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-brand">
+    <div className="flex h-dvh overflow-hidden bg-canvas text-text-primary">
+      <a
+        href="#admin-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:border focus:border-border focus:bg-canvas focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-text-primary"
+      >
+        Skip to content
+      </a>
       <Sidebar mobileOpen={mobileOpen} onClose={closeMenu} />
 
-      <main id="admin-content" className="min-w-0 flex-1 h-dvh overflow-y-auto">
-        <div className="md:hidden sticky top-0 z-30 flex items-center gap-2 h-12 px-4 bg-canvas border-b border-border">
+      <main id="admin-content" tabIndex={-1} className="h-dvh min-w-0 flex-1 overflow-y-auto focus:outline-none">
+        <div className="sticky top-0 z-30 flex h-14 items-center gap-2.5 border-b border-border bg-canvas px-4 md:hidden">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
             aria-label="Open menu"
             aria-expanded={mobileOpen}
-            className="text-text-secondary hover:text-text-primary p-3 -ml-3"
+            className="-ml-2 inline-flex h-11 w-11 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              aria-hidden
-            >
-              <path d="M3 5h14M3 10h14M3 15h14" />
-            </svg>
+            <IconMenu className="h-5 w-5" />
           </button>
+          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-brand text-white" aria-hidden="true">
+            <IconHouseholds className="h-3.5 w-3.5" />
+          </div>
           <span className="text-sm font-semibold text-text-primary">RT-Billing</span>
+          {pageTitle && (
+            <>
+              <span className="text-text-muted" aria-hidden="true">
+                /
+              </span>
+              <span className="truncate text-sm text-text-secondary">{pageTitle}</span>
+            </>
+          )}
         </div>
 
-        <div className="max-w-7xl mx-auto px-4 py-6">{children}</div>
+        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</div>
       </main>
     </div>
   );

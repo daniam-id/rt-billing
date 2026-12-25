@@ -2,134 +2,173 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
-import { EASE, DUR, Reveal, SectionHeading, CTAButton, Plus } from './shared';
+import { BrandMark, CTAButton, SectionHeading } from './shared';
+import { IconPlus } from '@/components/icons';
 
-const faqs = [
-  ['Apakah RT-Billing mendukung tarif PDAM bertingkat?', 'Ya. Mesin utilitas menghitung tagihan berdasarkan selisih meteran awal dan akhir dikalikan tarif per meter kubik, dan mendukung beberapa tingkat tarif sekaligus.'],
-  ['Bagaimana dengan iuran tetap seperti sampah dan keamanan?', 'Iuran flat-rate dikonfigurasi per warga dan diinisialisasi massal per periode. Anda bisa mengaktifkan layanan parsial untuk warga tertentu.'],
-  ['Bisakah data tagihan yang sudah lunas dihapus?', 'Tidak. Operasi destruktif pada periode yang sudah lunas diblokir di lapisan service untuk menjaga integritas audit. Hanya periode yang belum dibayar yang dapat di-reset.'],
-  ['Apakah perlu instalasi server sendiri?', 'Tidak perlu setup rumit. Cukup masuk ke dashboard, dan seluruh manajemen warga, tagihan, serta buku besar tersedia di satu antarmuka.'],
+const faqs: [string, string][] = [
+  [
+    'Bagaimana tagihan air PDAM dihitung?',
+    'Masukkan meter awal dan akhir. Sistem menghitung selisihnya dikali tarif per meter kubik yang tersimpan untuk periode tersebut, lalu menampilkan pratinjau sebelum disimpan.',
+  ],
+  [
+    'Apakah iuran tetap seperti sampah dan keamanan bisa diatur?',
+    'Ya. Setiap jenis iuran memiliki tarif tetap dan status aktif. Iuran aktif ditagihkan ke semua warga berstatus Aktif saat periode diinisialisasi.',
+  ],
+  [
+    'Bisakah periode yang sudah lunas di-reset?',
+    'Tidak. Reset hanya menghapus periode yang belum memiliki pembayaran. Tagihan yang sudah ditandai lunas tetap tersimpan sebagai riwayat.',
+  ],
+  [
+    'Apakah satu akun bisa mengelola beberapa RT?',
+    'Satu akun terhubung ke satu RT. Setiap RT memiliki data terpisah; untuk RT lain, daftarkan akun baru dengan email berbeda.',
+  ],
+  [
+    'Bagaimana jika lupa password?',
+    'Gunakan tautan Lupa password di halaman masuk. Kami mengirim link untuk membuat password baru ke email terdaftar.',
+  ],
 ];
 
-function FaqItem({ q, a, defaultOpen = false }: { q: string; a: string; defaultOpen?: boolean }) {
-  const [open, setOpen] = useState(defaultOpen);
+function FaqItem({
+  q,
+  a,
+  open,
+  onToggle,
+  id,
+}: {
+  q: string;
+  a: string;
+  open: boolean;
+  onToggle: () => void;
+  id: string;
+}) {
   return (
-    <div className="border border-border rounded-xl bg-canvas overflow-hidden">
+    <div className="overflow-hidden rounded-xl border border-border bg-canvas">
       <button
-        onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left"
+        type="button"
+        onClick={onToggle}
         aria-expanded={open}
+        aria-controls={`${id}-panel`}
+        className="flex min-h-11 w-full items-center justify-between gap-4 px-5 py-4 text-left"
       >
         <span className="text-sm font-medium text-text-primary">{q}</span>
-        <motion.span animate={{ rotate: open ? 45 : 0 }} transition={{ duration: DUR.micro, ease: EASE }} className="shrink-0 text-text-muted">
-          <Plus className="w-4 h-4" />
-        </motion.span>
+        <span
+          className={`shrink-0 text-text-muted motion-safe:transition-transform motion-safe:duration-200 ${
+            open ? 'rotate-45' : ''
+          }`}
+          aria-hidden="true"
+        >
+          <IconPlus className="h-4 w-4" />
+        </span>
       </button>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.3, ease: EASE }}
-            className="overflow-hidden"
-          >
-            <p className="px-5 pb-4 text-sm text-text-secondary leading-relaxed">{a}</p>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <div
+        id={`${id}-panel`}
+        aria-hidden={!open}
+        className={`grid motion-safe:transition-[grid-template-rows] motion-safe:duration-200 motion-safe:ease-out ${
+          open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+        }`}
+      >
+        <div className="overflow-hidden">
+          <p className="px-5 pb-4 text-sm leading-relaxed text-text-secondary">{a}</p>
+        </div>
+      </div>
     </div>
   );
 }
 
-const footerCols = [
-  ['Produk', ['Fitur', 'Dashboard', 'Keamanan', 'Harga']],
-  ['Modul', ['Utilitas PDAM', 'Iuran Sampah', 'Keamanan', 'AI Agent']],
-  ['Sumber Daya', ['Dokumentasi', 'Panduan RT/RW', 'API', 'Dukungan']],
-];
-
 export function ClosingSection() {
+  const [openIndex, setOpenIndex] = useState<number | null>(0);
+
   return (
     <>
-      {/* FAQ */}
-      <section id="faq" className="bg-surface border-b border-border py-20 md:py-24">
-        <div className="max-w-3xl mx-auto px-6 md:px-8">
-          <SectionHeading eyebrow="FAQ" title="Pertanyaan yang sering diajukan" />
-          <div className="mt-10 space-y-3">
+      <section id="faq" className="scroll-mt-16 border-b border-border bg-surface py-16 md:py-24">
+        <div className="mx-auto max-w-3xl px-5 sm:px-6 lg:px-8">
+          <SectionHeading title="Pertanyaan yang sering diajukan" />
+          <div className="mt-8 space-y-3">
             {faqs.map(([q, a], i) => (
-              <Reveal key={q} delay={i * 0.06}>
-                <FaqItem q={q} a={a} defaultOpen={i === 0} />
-              </Reveal>
+              <FaqItem
+                key={q}
+                id={`faq-${i}`}
+                q={q}
+                a={a}
+                open={openIndex === i}
+                onToggle={() => setOpenIndex(openIndex === i ? null : i)}
+              />
             ))}
           </div>
         </div>
       </section>
 
-      {/* Final CTA */}
-      <section className="bg-canvas border-b border-border py-24">
-        <Reveal className="relative max-w-4xl mx-auto px-6 md:px-8">
-          <div className="relative border border-border rounded-3xl bg-surface overflow-hidden px-8 py-16 text-center">
-            <div
-              className="pointer-events-none absolute inset-0 [background-size:24px_24px] opacity-50"
-              style={{
-                backgroundImage: 'radial-gradient(#E2E8F0 1px, transparent 1px)',
-                maskImage: 'radial-gradient(ellipse 70% 80% at 50% 50%, #000 30%, transparent 100%)',
-                WebkitMaskImage: 'radial-gradient(ellipse 70% 80% at 50% 50%, #000 30%, transparent 100%)',
-              }}
-            />
-            <div className="relative space-y-6">
-              <h2 className="text-3xl md:text-5xl font-bold text-text-primary tracking-tight leading-tight">
-                Siap modernkan operasi<br className="hidden md:block" /> tagihan lingkungan Anda?
-              </h2>
-              <p className="text-base text-text-secondary leading-relaxed max-w-xl mx-auto">
-                Kelola warga, inisialisasi periode tagihan, dan lacak setiap transaksi dari satu antarmuka terpadu.
-              </p>
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                <CTAButton label="Akses Dashboard" className="!px-8 !py-4 text-base" />
-                <CTAButton label="Pelajari Fitur" href="#features" variant="secondary" icon={false} className="!px-8 !py-4 text-base" />
-              </div>
-              <p className="text-xs text-text-muted">Tanpa setup. Data Anda, kendali Anda.</p>
+      <section className="border-b border-border bg-canvas py-16 md:py-24">
+        <div className="mx-auto max-w-4xl px-5 sm:px-6 lg:px-8">
+          <div className="rounded-xl border border-border bg-surface px-6 py-12 text-center sm:px-10">
+            <h2 className="text-balance text-3xl font-semibold tracking-tight text-text-primary md:text-4xl">
+              Siap merapikan tagihan warga?
+            </h2>
+            <p className="mx-auto mt-3 max-w-xl text-pretty text-base leading-relaxed text-text-secondary">
+              Kelola warga, inisialisasi periode tagihan, dan lacak setiap pembayaran dari satu dashboard.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <CTAButton label="Masuk ke Dashboard" href="/login" />
+              <CTAButton label="Daftar RT" href="/daftar" variant="secondary" icon={false} />
             </div>
           </div>
-        </Reveal>
+        </div>
       </section>
 
-      {/* Footer */}
       <footer className="bg-canvas">
-        <div className="max-w-7xl mx-auto px-6 md:px-8 py-14">
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-8">
+        <div className="mx-auto max-w-7xl px-5 py-12 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
             <div className="col-span-2">
-              <Link href="/" className="flex items-center gap-2 mb-3">
-                <div className="w-7 h-7 rounded-md bg-brand flex items-center justify-center">
-                  <span className="w-3 h-3 rounded-sm bg-white/90 block" />
-                </div>
-                <span className="text-sm font-bold text-text-primary">RT-Billing</span>
+              <Link href="/" className="inline-flex rounded-lg" aria-label="RT-Billing — beranda">
+                <BrandMark />
               </Link>
-              <p className="text-sm text-text-muted leading-relaxed max-w-xs">
-                Platform administrasi tagihan lingkungan yang teraudit penuh untuk pengurus RT/RW modern.
+              <p className="mt-3 max-w-xs text-sm leading-relaxed text-text-secondary">
+                Administrasi iuran warga RT/RW: iuran tetap, tagihan air per meter, dan buku besar pembayaran.
               </p>
             </div>
-            {footerCols.map(([title, links]) => (
-              <div key={title as string}>
-                <h4 className="text-xs font-semibold text-text-primary uppercase tracking-wider mb-3">{title}</h4>
-                <ul className="space-y-2">
-                  {(links as string[]).map((l) => (
-                    <li key={l}>
-                      <Link href="/login" className="text-sm text-text-secondary hover:text-text-primary transition-colors duration-150">{l}</Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-          <div className="mt-12 pt-6 border-t border-border flex flex-col md:flex-row items-center justify-between gap-3">
-            <p className="text-xs text-text-muted">© {new Date().getFullYear()} RT-Billing. Semua hak dilindungi.</p>
-            <div className="flex items-center gap-6">
-              <Link href="/login" className="text-xs text-text-muted hover:text-text-primary transition-colors duration-150">Privasi</Link>
-              <Link href="/login" className="text-xs text-text-muted hover:text-text-primary transition-colors duration-150">Ketentuan</Link>
-              <Link href="/login" className="text-xs text-text-muted hover:text-text-primary transition-colors duration-150">Masuk</Link>
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-text-primary">Produk</h3>
+              <ul className="mt-3 space-y-2">
+                {[
+                  ['Fitur', '#fitur'],
+                  ['Cara Kerja', '#cara-kerja'],
+                  ['Keamanan', '#keamanan'],
+                  ['FAQ', '#faq'],
+                ].map(([label, href]) => (
+                  <li key={href}>
+                    <a
+                      href={href}
+                      className="inline-flex min-h-8 items-center text-sm text-text-secondary transition-colors hover:text-text-primary"
+                    >
+                      {label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
             </div>
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-text-primary">Akun</h3>
+              <ul className="mt-3 space-y-2">
+                {[
+                  ['Masuk', '/login/'],
+                  ['Daftar RT', '/daftar/'],
+                  ['Lupa password', '/lupa-password/'],
+                ].map(([label, href]) => (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      className="inline-flex min-h-8 items-center text-sm text-text-secondary transition-colors hover:text-text-primary"
+                    >
+                      {label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          <div className="mt-10 flex flex-col items-start justify-between gap-2 border-t border-border pt-6 sm:flex-row sm:items-center">
+            <p className="text-xs text-text-muted">© {new Date().getFullYear()} RT-Billing. Semua hak dilindungi.</p>
+            <p className="text-xs text-text-muted">Dibuat untuk pengurus RT/RW.</p>
           </div>
         </div>
       </footer>

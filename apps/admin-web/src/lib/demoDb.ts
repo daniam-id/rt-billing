@@ -86,15 +86,17 @@ function seed(): DemoDbShape {
     for (const bt of billTypes) {
       const isPaid = [0, 2, 5, 8, 10].includes(idx);
       const isMeter = bt.chargeType === 'Variable';
+      const initialMeter = isMeter ? 100 + idx * 10 : null;
+      const finalMeter = isMeter && isPaid ? initialMeter! + 10 : null;
       records.push({
         id: `r-${idx + 1}`,
         householdId: h.id,
         billTypeId: bt.id,
         periodMonth: period,
-        totalAmount: bt.chargeType === 'Flat' ? bt.ratePerUnit : 0,
+        totalAmount: bt.chargeType === 'Flat' ? bt.ratePerUnit : finalMeter !== null ? (finalMeter - initialMeter!) * bt.ratePerUnit : 0,
         ratePerUnitSnapshot: bt.ratePerUnit,
-        initialMeter: isMeter ? 100 + idx * 10 : null,
-        finalMeter: isMeter && idx === 1 ? 145 : null, // 1 PDAM already filled
+        initialMeter,
+        finalMeter,
         paymentStat: isPaid ? 'Paid' : 'Pending',
         paidAt: isPaid ? t : null,
         notes: null,
