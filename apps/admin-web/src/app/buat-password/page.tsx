@@ -46,6 +46,7 @@ function BuatPasswordForm() {
   const [error, setError] = useState<string | null>(null);
   const submitting = useRef(false);
   const captured = useRef(false);
+  const saved = useRef(false);
 
   useEffect(() => {
     if (captured.current) return;
@@ -63,6 +64,7 @@ function BuatPasswordForm() {
 
   // Keep the token recoverable on a failed inspection (reload retries the link).
   useEffect(() => {
+    if (saved.current) return;
     if (link.isError && token && !window.location.hash) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search + '#token=' + encodeURIComponent(token));
     }
@@ -89,6 +91,7 @@ function BuatPasswordForm() {
     submitting.current = true;
     try {
       await savePassword.mutateAsync({ token, password });
+      saved.current = true;
       clear();
       queryClient.clear();
       router.replace('/login');
