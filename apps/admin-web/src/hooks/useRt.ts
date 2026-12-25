@@ -9,9 +9,10 @@ export interface RtProfile {
   username: string;
 }
 
-export function useRt() {
+export function useRt(enabled = true) {
   return useQuery<RtProfile>({
     queryKey: ['rt'],
+    enabled,
     queryFn: async () => {
       const res = await api.get<{ ok: true; data: RtProfile }>('/api/v1/rt');
       return res.data.data;

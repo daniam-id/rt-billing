@@ -55,12 +55,13 @@ api.interceptors.response.use(
 function firstDetailMessage(details: unknown): string | undefined {
   if (!details || typeof details !== 'object') return undefined;
   for (const value of Object.values(details as Record<string, unknown>)) {
-    if (Array.isArray(value)) {
-      const message = value.find((item): item is string => typeof item === 'string' && item.length > 0);
-      if (message) return message;
-    } else if (typeof value === 'string' && value.length > 0) {
-      return value;
-    }
+    if (typeof value === 'string' && value.length > 0) return value;
+    const nested = Array.isArray(value)
+      ? value.map((item) =>
+          typeof item === 'string' && item.length > 0 ? item : firstDetailMessage(item)
+        ).find(Boolean)
+      : firstDetailMessage(value);
+    if (nested) return nested;
   }
   return undefined;
 }
@@ -68,7 +69,8 @@ function firstDetailMessage(details: unknown): string | undefined {
 export function getErrorMessage(err: unknown): string {
   if (axios.isAxiosError<ApiErrorBody>(err)) {
     const data = err.response?.data;
-    return firstDetailMessage(data?.details) ?? data?.error ?? err.message;
+    if (!data) return 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.';
+    return firstDetailMessage(data.details) ?? data.error ?? err.message;
   }
   if (err instanceof Error) return err.message;
   return 'Unknown error';

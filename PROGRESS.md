@@ -273,6 +273,8 @@ After `npm install` and `docker compose up --build`, run:
 
 - PR #10 review follow-up: `[mail] failed` log now carries recipient and subject so failed sends are traceable; generic P2002 409 message is Indonesian like the other new errors; OPERATIONS.md states the rate-limit store is in-memory (resets on restart, per process). Verified: API 71/71 tests, typecheck, lint.
 
+- PR #10 review follow-up 2 (OpenCodeReview medium/high findings): `inspectLink` rejects an `email` token with no `newEmail`; `SMTP_URL` must start with smtp:// or smtps://; `useRt` is gated on an authenticated user so the Sidebar stops firing `/rt` while logged out; `getErrorMessage` recurses into nested `fieldErrors` and maps network failures to an Indonesian message; Playwright e2e setup records the API child exit via listeners and shares one `stopApi` helper (wait + SIGKILL) with teardown, so stale cleanup no longer deletes the temp dir before the old API exits; teardown tolerates a corrupt state file. Deferred: migration PRAGMA claim (Prisma enables `foreign_keys` per connection), username dedupe before the unique index, `buat-password` hash retention (conflicts with existing test that expects the token stripped on load). Verified: API 72/72, admin-web 53/53, typecheck, lint.
+
 - Branch convention: create dedicated branch before major code changes
 - Plan file: `rt-billing-mvp.md` is the source of truth for task status
 - Update this file **before every commit** with what was changed and why

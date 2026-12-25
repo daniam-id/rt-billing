@@ -3,21 +3,14 @@ import { randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { stopApi } from './process';
 import { API_ORIGIN, WEB_ORIGIN, stateFile, type E2eState } from './state';
-
-function stop(pid: number): void {
-  try {
-    process.kill(-pid, 'SIGTERM');
-  } catch {
-    try { process.kill(pid, 'SIGTERM'); } catch { /* already gone */ }
-  }
-}
 
 export default async function globalSetup(): Promise<void> {
   if (existsSync(stateFile)) {
     try {
       const previous = JSON.parse(readFileSync(stateFile, 'utf8')) as E2eState;
-      if (previous.apiPid) stop(previous.apiPid);
+      if (previous.apiPid) await stopApi(previous.apiPid);
       if (previous.directory) rmSync(previous.directory, { recursive: true, force: true });
     } catch { /* ignore stale state */ }
     rmSync(stateFile, { force: true });
@@ -52,14 +45,17 @@ export default async function globalSetup(): Promise<void> {
     });
     child.stdout?.on('data', (chunk: Buffer) => appendFileSync(apiLog, chunk));
     child.stderr?.on('data', (chunk: Buffer) => appendFileSync(apiLog, chunk));
+    let exitCode: number | null = null;
+    child.once('exit', (code) => { exitCode = code; });
+    child.once('error', () => { exitCode = -1; });
     child.unref();
     if (!child.pid) throw new Error('API process did not start');
     writeFileSync(stateFile, JSON.stringify({ directory, apiLog, apiPid: child.pid } satisfies E2eState));
 
     const deadline = Date.now() + 60000;
     while (Date.now() < deadline) {
-      if (child.exitCode !== null) {
-        throw new Error(`API exited early (${child.exitCode}):\n${readFileSync(apiLog, 'utf8')}`);
+      if (exitCode !== null) {
+        throw new Error(`API exited early (${exitCode}):\n${readFileSync(apiLog, 'utf8')}`);
       }
       try {
         const response = await fetch(`${API_ORIGIN}/health`, { signal: AbortSignal.timeout(2000) });
@@ -69,7 +65,7 @@ export default async function globalSetup(): Promise<void> {
     }
     throw new Error(`API readiness timeout:\n${readFileSync(apiLog, 'utf8')}`);
   } catch (error) {
-    if (child?.pid) stop(child.pid);
+    if (child?.pid) await stopApi(child.pid);
     rmSync(directory, { recursive: true, force: true });
     rmSync(stateFile, { force: true });
     throw error;

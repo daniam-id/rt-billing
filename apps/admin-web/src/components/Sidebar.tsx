@@ -27,7 +27,7 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const clear = useAuthStore((s) => s.clear);
-  const rt = useRt();
+  const rt = useRt(Boolean(user));
 
   useEffect(() => {
     onClose();

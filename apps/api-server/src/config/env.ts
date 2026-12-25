@@ -37,7 +37,10 @@ const envSchema = z
     SMTP_URL: z
       .string()
       .optional()
-      .transform((value) => value?.trim() || undefined),
+      .transform((value) => value?.trim() || undefined)
+      .refine((value) => !value || /^smtps?:\/\//.test(value), {
+        message: 'SMTP_URL must start with smtp:// or smtps://',
+      }),
     MAIL_FROM: z
       .string()
       .optional()

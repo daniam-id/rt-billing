@@ -72,3 +72,7 @@ test('WEB_URL drops trailing slashes and TRUST_PROXY defaults to 0', () => {
   assert.equal(overridden.WEB_URL, 'https://app.example.test');
   assert.equal(overridden.TRUST_PROXY, 2);
 });
+
+test('SMTP_URL must be a URL with smtp scheme', () => {
+  assert.notEqual(runEnv({ NODE_ENV: 'production', SMTP_URL: 'smtp', MAIL_FROM: production.MAIL_FROM }).status, 0);
+});
