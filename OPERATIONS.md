@@ -35,7 +35,7 @@ New environment variables:
 | `MAIL_FROM` | unset | Sender address for SMTP mail |
 | `TRUST_PROXY` | `0` | Express `trust proxy` hop count for per-IP rate limits behind a reverse proxy |
 
-In production, `REGISTRATION_OPEN=true` refuses to start unless `SMTP_URL`, `MAIL_FROM`, and an explicit `https://` `WEB_URL` are set. Keep `REGISTRATION_OPEN=false` until public launch is authorized. Login, registration, forgot-password, password-link/set-password, and email-change requests are rate-limited per IP.
+In production, `REGISTRATION_OPEN=true` refuses to start unless `SMTP_URL`, `MAIL_FROM`, and an explicit `https://` `WEB_URL` are set. Keep `REGISTRATION_OPEN=false` until public launch is authorized. Login, registration, forgot-password, password-link/set-password, and email-change requests are rate-limited per IP. The limiter store is in memory: counters reset on restart and are per process, so run a single API instance or move to a shared store before scaling out.
 
 **One-time re-login.** JWTs now carry `sessionVersion`, and `requireAuth` loads the user and `rtId` from the database on every request. Tokens issued before this version have no matching `sessionVersion` and are rejected. Every user must log in once after the upgrade; no data is lost.
 

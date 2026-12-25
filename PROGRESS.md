@@ -271,6 +271,8 @@ After `npm install` and `docker compose up --build`, run:
 - Existing independent QA DAN-42 remains the verdict gate. This integration does not claim an independent review or approval to merge/deploy. Minor follow-up: align frontend rate-form range/precision hints with backend bounds (invalid values already fail visibly without saving).
 - Acceptance evidence and the fixed source revision/patch are deliverables on DAN-40 for existing QA. Keep owner/deadline 12 December 2026 12:00 WIB, QA owner/timebox/deadline and all release gates unchanged. Cumulative active time from interrupted runs cannot be reconstructed reliably here; the two-hour lead timebox risk remains escalated, with no scope reduction or extra budget implied.
 
+- PR #10 review follow-up: `[mail] failed` log now carries recipient and subject so failed sends are traceable; generic P2002 409 message is Indonesian like the other new errors; OPERATIONS.md states the rate-limit store is in-memory (resets on restart, per process). Verified: API 71/71 tests, typecheck, lint.
+
 - Branch convention: create dedicated branch before major code changes
 - Plan file: `rt-billing-mvp.md` is the source of truth for task status
 - Update this file **before every commit** with what was changed and why

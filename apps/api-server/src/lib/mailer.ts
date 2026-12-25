@@ -34,7 +34,11 @@ export function setMailTransport(send: MailTransport): void {
 export function sendMail(mail: Mail): void {
   const send = transport ?? defaultTransport;
   const logFailure = (error: unknown) => {
-    console.error('[mail] failed', error instanceof Error ? error.name : 'UnknownError');
+    console.error('[mail] failed', {
+      to: mail.to,
+      subject: mail.subject,
+      name: error instanceof Error ? error.name : 'UnknownError',
+    });
   };
   try {
     void send(mail).catch(logFailure);
