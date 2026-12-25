@@ -28,6 +28,7 @@
 | 2026-12-25 | Multi-RT Task 6 | Added public registration, forgot-password and set-password pages with shared PublicCard and account hooks; login now accepts email or username, links to Daftar/Lupa password, clears the query cache on sign-in, and demo mode explains no account is created. 41 web tests, typecheck, lint and builds pass. |
 | 2026-12-25 | Multi-RT Task 7 | Added Pengaturan RT page (rename RT, email change), sidebar RT name and menu, add-bill-type form, zero-rate activation guard, GettingStarted panel, and demo RT/bill-type support without bumping SCHEMA_VERSION. 51 web tests, typecheck, lint and builds pass. |
 | 2026-12-25 | Multi-RT Task 8 | Added Playwright e2e onboarding proof (real API + temp SQLite + console mail on :3412/:3413), updated acceptance snapshot/login label, and documented multi-RT model, DB-checked JWT, migration/recovery and manual account recovery. 2 e2e tests pass; full npm test/typecheck/lint/build pass. Acceptance script syntax verified; `npm run test:acceptance` unverified because Podman is absent. |
+| 2026-12-25 | Multi-RT final review fixes | Fixed Indonesian validation messages (details-first error extraction, Indonesian email/rate/duplicate-name messages), config test isolation and SMTP/MAIL_FROM guard, legacy @-username login fallback, seed RT reuse on migrated DBs, link inspection email uniqueness, registration rate-limit ordering, noValidate forms and stale docs. 71 API, 52 web, 2 e2e and 2 backup tests, typecheck, lint and builds pass. |
 
 ---
 
@@ -206,6 +207,13 @@ After `npm install` and `docker compose up --build`, run:
 ---
 
 ## Notes
+
+### Multi-RT final review fixes (2026-12-25)
+
+- Indonesian validation errors: `getErrorMessage` now prefers the first string in `details` field errors before the envelope `error`; `validate` uses the first Zod issue message as the envelope error; `emailSchema` says `Email tidak valid`; the new add-bill-type form validates rates as 0–999999999.99 with at most two decimals using Indonesian messages (the old rate form stays English); `createBillType` catches P2002 and returns 409 `Nama iuran sudah dipakai`; `billTypeCreateSchema` field messages are Indonesian.
+- Config safety: `tests/config.test.ts` sets explicit base values for `NODE_ENV`, `REGISTRATION_OPEN`, `WEB_URL`, `SMTP_URL`, `MAIL_FROM` and `TRUST_PROXY` and uses empty strings instead of deleting keys, so a developer `.env` cannot leak into assertions. `env.ts` now requires `MAIL_FROM` whenever `SMTP_URL` is set, including production with registration closed.
+- Minor fixes: login falls back to the raw username when the normalized lookup misses, so legacy usernames containing `@` with uppercase still log in; the seed reuses the existing `demo-admin` RT instead of creating a second RT on a migrated database; `inspectLink` returns a non-consuming 400 when an email-change target is already taken; `requireRegistrationOpen` runs before the mail limiter on `/auth/register`; the new public/settings forms use `noValidate`.
+- Tests and docs: added `tests/errors.spec.ts` for `getErrorMessage` details handling, API assertions for Indonesian validation and duplicate-name messages, a legacy `@`-username login test, a seed replay test on a migrated RT, and a config test for `SMTP_URL` without `MAIL_FROM`. Updated stale lines in `rt-billing-mvp.md`, `technical_overview.md` and `scripts/acceptance.mjs`. Full `npm test`, typecheck, lint and build pass.
 
 ### Multi-RT Task 8 (2026-12-25)
 

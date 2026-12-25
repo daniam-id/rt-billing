@@ -27,7 +27,7 @@ JWT authentication is no longer fully stateless: tokens carry `sessionVersion`, 
 - [ ] `docker compose up` boots API and static web, with schema-ready healthcheck and persistent SQLite volume (Podman artifact acceptance is a separate check, not proof of Docker Compose execution)
 - [ ] Admin can login → see dashboard KPIs → filter transactions → mark payments → enter PDAM meters
 - [ ] Billing engine correctly computes flat amounts and variable (meter delta × rate) amounts
-- [ ] All API routes except `/auth/login` reject unauthenticated requests with 401
+- [ ] All API routes except the public `/health` and `/api/v1/auth/*` endpoints reject unauthenticated requests with 401
 - [ ] UI matches Clean SaaS spec: white canvas, slate borders, Inter font, no shadows, dense tables
 
 ## Tech Stack

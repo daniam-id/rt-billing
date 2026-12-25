@@ -270,6 +270,12 @@ export async function inspectLink(
   if (!record || record.expiresAt.getTime() <= Date.now()) {
     throw new HttpError(400, 'Link tidak berlaku atau sudah dipakai');
   }
+  if (record.purpose === 'email' && record.newEmail) {
+    const taken = await prisma.user.findUnique({ where: { username: record.newEmail } });
+    if (taken && taken.id !== record.userId) {
+      throw new HttpError(400, 'Link tidak berlaku atau sudah dipakai');
+    }
+  }
   return {
     rtName: record.user.rt.name,
     email: record.newEmail ?? record.user.username,

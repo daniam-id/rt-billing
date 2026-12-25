@@ -155,7 +155,7 @@ try {
     ledgerRowsLost: 0, rollbackImage: evidence.rollbackApiImage,
     distinctArtifacts: evidence.apiImage !== evidence.rollbackApiImage,
     counts: Object.fromEntries(Object.entries(JSON.parse(restoredSnapshot)).map(([table, rows]) => [table, rows.length])),
-    equality: 'all columns of User/Household/BillType/BillRecord and migration history before post-backup write' };
+    equality: 'all columns of Rt/User/PasswordToken/Household/BillType/BillRecord and migration history before post-backup write' };
   check('fresh-volume restore and pinned-image rollback preserve ledger and rerun critical flows');
 } catch (error) {
   evidence.error = error.stack;

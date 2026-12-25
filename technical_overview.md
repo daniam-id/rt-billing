@@ -26,7 +26,7 @@
 | `src/middleware/validate.ts` | Generic Zod schema validation middleware — validates `req.body`, `req.params`, `req.query` |
 | `src/routes/` | Express Router definitions per domain (auth, account, rt, bill-types, billing, households, dashboard) |
 | `src/services/` | Business logic layer — `rtId`-first functions consuming Prisma Client, returning typed results; account service handles registration, tokens, password and email change |
-| `src/lib/` | `mailer.ts` (text mail via SMTP or console fallback), `identity.ts` (email normalization), `rate-limits.ts` (per-IP limiters), `prisma.ts` |
+| `src/lib/` | `mailer.ts` (text mail via SMTP or console fallback), `identity.ts` (email normalization), `rate-limits.ts` (per-IP limiters), `ledger-transaction.ts` (SQLite writer lock for billing mutations), `money.ts` (decimal money bounds), `prisma.ts` |
 | `src/types/index.ts` | Shared TypeScript interfaces for request/response payloads |
 | `prisma/schema.prisma` | Declarative database schema — 6 models (Rt, User, PasswordToken, Household, BillType, BillRecord) |
 | `prisma/seed.ts` | Explicit non-production synthetic demo seed; never overwrites existing records |

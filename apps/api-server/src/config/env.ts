@@ -45,6 +45,13 @@ const envSchema = z
     TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   })
   .superRefine((data, ctx) => {
+    if (data.SMTP_URL && !data.MAIL_FROM) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['MAIL_FROM'],
+        message: 'MAIL_FROM is required when SMTP_URL is set',
+      });
+    }
     if (data.NODE_ENV !== 'production' || !data.REGISTRATION_OPEN) return;
     if (!data.SMTP_URL) {
       ctx.addIssue({
@@ -53,7 +60,7 @@ const envSchema = z
         message: 'SMTP_URL is required when registration is open in production',
       });
     }
-    if (!data.MAIL_FROM) {
+    if (!data.MAIL_FROM && !data.SMTP_URL) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['MAIL_FROM'],

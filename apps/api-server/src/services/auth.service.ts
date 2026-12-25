@@ -19,7 +19,8 @@ const DUMMY_PASSWORD_HASH = '$2a$12$9CNHIOsG8Zqv4Ma5UEeyLeTawWs4KxPd7dH/KYQurafl
 
 export async function login(input: LoginInput): Promise<LoginResult> {
   const username = input.username.includes('@') ? normalizeEmail(input.username) : input.username;
-  const user = await prisma.user.findUnique({ where: { username } });
+  const user = await prisma.user.findUnique({ where: { username } })
+    ?? (username !== input.username ? await prisma.user.findUnique({ where: { username: input.username } }) : null);
   const matches = await bcrypt.compare(input.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
   if (!user || !user.passwordHash || !matches) {
     throw new HttpError(401, 'Invalid credentials');

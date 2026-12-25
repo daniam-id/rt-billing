@@ -53,8 +53,8 @@ export function createAuthRouter(limiters: RateLimiters): Router {
 
   router.post(
     '/register',
-    limiters.mail,
     requireRegistrationOpen,
+    limiters.mail,
     validate(accountService.registerSchema, 'body'),
     async (req: Request, res: Response, next: NextFunction) => {
       try {

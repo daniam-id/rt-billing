@@ -10,11 +10,14 @@ async function main() {
   console.log('Seeding synthetic demo data without updating existing records...');
 
   // 1. Demo RT
-  const rt = await prisma.rt.upsert({
-    where: { id: 'demo-rt' },
-    update: {},
-    create: { id: 'demo-rt', name: 'RT Demo' },
-  });
+  const existingAdmin = await prisma.user.findUnique({ where: { username: 'demo-admin' } });
+  const rt = existingAdmin
+    ? await prisma.rt.findUniqueOrThrow({ where: { id: existingAdmin.rtId } })
+    : await prisma.rt.upsert({
+        where: { id: 'demo-rt' },
+        update: {},
+        create: { id: 'demo-rt', name: 'RT Demo' },
+      });
 
   // 2. Default admin user
   const adminPassword = await bcrypt.hash(process.env.DEMO_SEED_PASSWORD, 12);

@@ -12,6 +12,11 @@ import { Badge, Button, EmptyState, Input, Select } from '@/components/ui';
 const rateSchema = z.string().trim().regex(/^\d+(?:\.\d+)?$/, 'Enter a non-negative numeric rate, using a dot for decimals.')
   .transform(Number).pipe(z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER));
 
+const addRateSchema = z.string().trim()
+  .regex(/^\d+(?:\.\d{1,2})?$/, 'Isi tarif dengan angka 0 atau lebih, maksimal 2 angka desimal.')
+  .transform(Number)
+  .pipe(z.number().finite().nonnegative().max(999999999.99, 'Tarif maksimal 999999999.99.'));
+
 const ZERO_RATE_ACTIVE_ERROR = 'Isi tarif lebih dari 0 sebelum mengaktifkan.';
 
 function RateForm({ type, stale }: { type: BillType; stale: boolean }) {
@@ -69,8 +74,8 @@ function AddBillTypeForm({ stale }: { stale: boolean }) {
     const trimmedName = name.trim();
     if (!trimmedName) { setError('Nama iuran wajib diisi.'); return; }
     if (trimmedName.length > 100) { setError('Nama iuran maksimal 100 karakter.'); return; }
-    const parsed = rateSchema.safeParse(rate);
-    if (!parsed.success) { setError('Isi tarif dengan angka 0 atau lebih, gunakan titik untuk desimal.'); return; }
+    const parsed = addRateSchema.safeParse(rate);
+    if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? 'Isi tarif dengan angka 0 atau lebih, maksimal 2 angka desimal.'); return; }
     if (active && parsed.data <= 0) { setError(ZERO_RATE_ACTIVE_ERROR); return; }
     const trimmedUnit = chargeType === 'Variable' ? unit.trim() : '';
     if (trimmedUnit.length > 20) { setError('Satuan maksimal 20 karakter.'); return; }

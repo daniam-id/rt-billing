@@ -93,7 +93,7 @@ function EmailChangeForm({ currentEmail }: { currentEmail: string }) {
   }
 
   return (
-    <form aria-label="Ganti email" onSubmit={submit} className="bg-canvas border border-border rounded-md p-4 space-y-3">
+    <form aria-label="Ganti email" onSubmit={submit} noValidate className="bg-canvas border border-border rounded-md p-4 space-y-3">
       <h2 className="text-sm font-semibold text-text-primary">Ganti email</h2>
       <p className="text-sm text-text-secondary">Email sekarang: <span className="text-text-primary">{currentEmail}</span></p>
       <div className="grid gap-3 sm:grid-cols-2">

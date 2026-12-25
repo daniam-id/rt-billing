@@ -62,6 +62,25 @@ test('explicit synthetic seed preserves edited accounts, households and tariffs 
   assert.equal(JSON.stringify(await Promise.all([prisma.user.findMany(), prisma.household.findMany(), prisma.billType.findMany()])), before);
 });
 
+test('seed reuses the existing demo admin RT on a migrated legacy database', async () => {
+  const legacy = await prisma.rt.create({ data: { id: 'rt-pertama', name: 'RT Pertama' } });
+  await prisma.user.update({ where: { username: 'demo-admin' }, data: { rtId: legacy.id } });
+  await prisma.billType.updateMany({ where: { rtId: 'demo-rt' }, data: { rtId: legacy.id } });
+  await prisma.household.updateMany({ where: { rtId: 'demo-rt' }, data: { rtId: legacy.id } });
+  await prisma.rt.delete({ where: { id: 'demo-rt' } });
+  const counts = () => Promise.all([prisma.rt.count(), prisma.user.count(), prisma.billType.count(), prisma.household.count()]);
+  const before = await counts();
+  execFileSync(process.execPath, seedArgs, {
+    env: { ...process.env, DEMO_SEED: 'true', DEMO_SEED_PASSWORD: 'synthetic-seed-password' }, stdio: 'pipe',
+  });
+  assert.deepEqual(await counts(), before);
+  assert.equal(await prisma.rt.count(), 1);
+  assert.equal((await prisma.rt.findUniqueOrThrow({ where: { id: 'rt-pertama' } })).name, 'RT Pertama');
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { username: 'demo-admin' } })).rtId, 'rt-pertama');
+  assert.equal(await prisma.billType.count({ where: { rtId: 'rt-pertama' } }), 3);
+  assert.equal(await prisma.household.count({ where: { rtId: 'rt-pertama' } }), 5);
+});
+
 test('readiness reports unavailable schema as 503 and recovers after database repair', async () => {
   assert.equal((await fetch(`${base}/health`)).status, 200);
   await prisma.$executeRawUnsafe('ALTER TABLE "User" RENAME TO "UnavailableUser"');

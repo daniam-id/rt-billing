@@ -101,7 +101,7 @@ function DaftarForm() {
 
   return (
     <PublicCard title="Daftar" description="Pendaftaran RT baru">
-      <form onSubmit={onSubmit}>
+      <form onSubmit={onSubmit} noValidate>
         <label htmlFor="name" className="block text-sm font-medium text-text-secondary mb-1">Nama pengurus</label>
         <Input
           id="name"

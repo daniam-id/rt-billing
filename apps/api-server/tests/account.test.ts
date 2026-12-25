@@ -198,6 +198,25 @@ test('set-password activates login and the link works once', async () => {
   assert.equal(stillValid.status, 204);
 });
 
+test('legacy username containing @ keeps logging in with its original casing', async () => {
+  const rt = await prisma.rt.create({ data: { name: 'RT Lama' } });
+  await prisma.user.create({
+    data: {
+      rtId: rt.id,
+      username: 'Admin@RT.id',
+      passwordHash: await bcrypt.hash('password-lama-123', 12),
+      fullName: 'Admin Lama',
+      role: 'admin',
+    },
+  });
+  const response = await request('/auth/login', 'POST', {
+    username: 'Admin@RT.id',
+    password: 'password-lama-123',
+  });
+  assert.equal(response.status, 200);
+  assert.ok((await json(response, tokenResponse)).data.token);
+});
+
 test('inspecting a link repeatedly does not consume it', async () => {
   const { token } = await registerAndLink('periksa@contoh.id', { rtName: 'RT Periksa' });
   for (let i = 0; i < 2; i++) {
@@ -496,6 +515,14 @@ test('RT name rejects line breaks, control characters and web links', async () =
       email: `rt-invalid-${index}@contoh.id`,
     });
     assert.equal(response.status, 400, JSON.stringify(rtName));
+    const expected = rtName.includes('http') || rtName.toLowerCase().includes('www.')
+      ? 'Nama RT tidak boleh berisi tautan'
+      : rtName.trim() === ''
+        ? 'Nama RT wajib diisi'
+        : rtName.length > 100
+          ? 'Nama RT maksimal 100 karakter'
+          : 'Nama RT tidak boleh berisi karakter kontrol';
+    assert.equal((await json(response, errorEnvelope)).error, expected, JSON.stringify(rtName));
   }
   assert.equal(await prisma.user.count({ where: { username: { startsWith: 'rt-invalid-' } } }), 0);
   const valid = await request('/auth/register', 'POST', {
@@ -512,15 +539,16 @@ test('RT name rejects line breaks, control characters and web links', async () =
 });
 
 test('register validates the manager name and optional WhatsApp number', async () => {
-  for (const body of [
-    { name: '', rtName: 'RT Valid', email: 'validasi-nama@contoh.id' },
-    { name: 'x'.repeat(101), rtName: 'RT Valid', email: 'validasi-nama@contoh.id' },
-    { name: 'Ketua', rtName: 'RT Valid', email: 'validasi-nama@contoh.id', whatsapp: 'abc' },
-    { name: 'Ketua', rtName: 'RT Valid', email: 'validasi-nama@contoh.id', whatsapp: '123' },
-    { name: 'Ketua', rtName: 'RT Valid', email: 'bukan-email' },
-  ]) {
+  for (const [body, message] of [
+    [{ name: '', rtName: 'RT Valid', email: 'validasi-nama@contoh.id' }, 'Nama pengurus wajib diisi'],
+    [{ name: 'x'.repeat(101), rtName: 'RT Valid', email: 'validasi-nama@contoh.id' }, 'Nama pengurus maksimal 100 karakter'],
+    [{ name: 'Ketua', rtName: 'RT Valid', email: 'validasi-nama@contoh.id', whatsapp: 'abc' }, 'Nomor WhatsApp tidak valid'],
+    [{ name: 'Ketua', rtName: 'RT Valid', email: 'validasi-nama@contoh.id', whatsapp: '123' }, 'Nomor WhatsApp tidak valid'],
+    [{ name: 'Ketua', rtName: 'RT Valid', email: 'bukan-email' }, 'Email tidak valid'],
+  ] as const) {
     const response = await request('/auth/register', 'POST', body);
     assert.equal(response.status, 400, JSON.stringify(body));
+    assert.equal((await json(response, errorEnvelope)).error, message, JSON.stringify(body));
   }
   const emptyWhatsapp = await request('/auth/register', 'POST', {
     name: 'Ketua',
@@ -766,6 +794,14 @@ test('email taken before confirmation rejects the link and keeps the old account
 
   await registerAndLink('rebutan@contoh.id', { rtName: 'RT Perebut' });
   mails.length = 0;
+
+  const inspectTaken = await request('/auth/password-link', 'POST', { token: changeToken });
+  assert.equal(inspectTaken.status, 400);
+  assert.equal((await json(inspectTaken, errorEnvelope)).error, 'Link tidak berlaku atau sudah dipakai');
+  assert.ok(
+    await prisma.passwordToken.findUnique({ where: { tokenHash: sha256(changeToken) } }),
+    'inspect does not consume the token'
+  );
 
   const rejected = await request('/auth/set-password', 'POST', {
     token: changeToken,

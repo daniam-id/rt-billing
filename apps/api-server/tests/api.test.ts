@@ -163,7 +163,9 @@ test('bill type creation validates and stays unique per RT', async () => {
   const { data } = await json(created, entityResponse);
   assert.equal(data.name, 'Kas RT');
   assert.equal(data.isActive, true);
-  assert.equal((await request('/bill-types', 'POST', body)).status, 409);
+  const duplicate = await request('/bill-types', 'POST', body);
+  assert.equal(duplicate.status, 409);
+  assert.equal((await json(duplicate, z.object({ ok: z.literal(false), error: z.string() }))).error, 'Nama iuran sudah dipakai');
   for (const bad of [{ name: ' ' }, { name: 'x'.repeat(101) }, { chargeType: 'Lain' }, { ratePerUnit: '-1' }, { ratePerUnit: '0.001' }])
     assert.equal((await request('/bill-types', 'POST', { ...body, name: 'Baru', ...bad })).status, 400);
 });

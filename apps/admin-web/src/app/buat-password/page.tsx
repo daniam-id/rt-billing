@@ -127,7 +127,7 @@ function BuatPasswordForm() {
         </div>
       </dl>
 
-      <form onSubmit={onSubmit}>
+      <form onSubmit={onSubmit} noValidate>
         <label htmlFor="password" className="block text-sm font-medium text-text-secondary mb-1">Password baru</label>
         <Input
           id="password"

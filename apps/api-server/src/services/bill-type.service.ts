@@ -1,6 +1,8 @@
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { money } from '../lib/money';
+import { HttpError } from '../types';
 
 const ratePerUnitSchema = z.union([z.string().min(1).max(32), z.number().finite()]);
 
@@ -12,10 +14,10 @@ export const billTypeUpdateSchema = z.object({
 });
 
 export const billTypeCreateSchema = z.object({
-  name: z.string().trim().min(1).max(100),
-  chargeType: z.enum(['Flat', 'Variable']),
+  name: z.string().trim().min(1, 'Nama iuran wajib diisi').max(100, 'Nama iuran maksimal 100 karakter'),
+  chargeType: z.enum(['Flat', 'Variable'], { message: 'Jenis iuran tidak valid' }),
   ratePerUnit: ratePerUnitSchema,
-  unit: z.string().trim().min(1).max(20).nullable().optional(),
+  unit: z.string().trim().min(1, 'Satuan wajib diisi').max(20, 'Satuan maksimal 20 karakter').nullable().optional(),
   isActive: z.boolean().default(true),
 }).strict();
 
@@ -31,16 +33,23 @@ export async function listBillTypes(rtId: string) {
 
 export async function createBillType(rtId: string, input: z.infer<typeof billTypeCreateSchema>) {
   const parsed = billTypeCreateSchema.parse(input);
-  return prisma.billType.create({
-    data: {
-      rtId,
-      name: parsed.name,
-      chargeType: parsed.chargeType,
-      ratePerUnit: money(parsed.ratePerUnit),
-      unit: parsed.unit ?? null,
-      isActive: parsed.isActive,
-    },
-  });
+  try {
+    return await prisma.billType.create({
+      data: {
+        rtId,
+        name: parsed.name,
+        chargeType: parsed.chargeType,
+        ratePerUnit: money(parsed.ratePerUnit),
+        unit: parsed.unit ?? null,
+        isActive: parsed.isActive,
+      },
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      throw new HttpError(409, 'Nama iuran sudah dipakai');
+    }
+    throw error;
+  }
 }
 
 export async function updateBillType(rtId: string, id: string, input: z.infer<typeof billTypeUpdateSchema>) {

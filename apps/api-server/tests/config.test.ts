@@ -10,12 +10,18 @@ const script =
 function runEnv(overrides: Record<string, string | undefined>) {
   const env: NodeJS.ProcessEnv = {
     PATH: process.env.PATH,
+    NODE_ENV: 'test',
     DATABASE_URL: 'file:./test.db',
     JWT_SECRET: 'synthetic-test-signing-key-only',
+    REGISTRATION_OPEN: 'false',
+    WEB_URL: 'http://localhost:3000',
+    SMTP_URL: '',
+    MAIL_FROM: '',
+    TRUST_PROXY: '0',
     ...overrides,
   };
   for (const [key, value] of Object.entries(env)) {
-    if (value === undefined) delete env[key];
+    if (value === undefined) env[key] = '';
   }
   return spawnSync(process.execPath, ['--import', 'tsx', '-e', script], {
     cwd: apiRoot,
@@ -45,6 +51,11 @@ test('production with open registration requires SMTP_URL, MAIL_FROM and an expl
     assert.notEqual(runEnv({ ...production, [key]: undefined }).status, 0, key);
   }
   assert.notEqual(runEnv({ ...production, WEB_URL: 'http://app.example.test' }).status, 0);
+});
+
+test('SMTP_URL requires MAIL_FROM even when registration is closed', () => {
+  assert.equal(runEnv({ NODE_ENV: 'production', SMTP_URL: production.SMTP_URL, MAIL_FROM: production.MAIL_FROM }).status, 0);
+  assert.notEqual(runEnv({ NODE_ENV: 'production', SMTP_URL: production.SMTP_URL }).status, 0);
 });
 
 test('registration is closed by default and accepts only true or false', () => {
