@@ -19,6 +19,8 @@ Ini proyek 1 dari 4:
 - RT daftar sendiri dan langsung pakai, tanpa menunggu operator.
 - Gratis selama masa awal. Semua fitur terbuka, tanpa batas paket.
 - Satu database SQLite, data ditandai `rtId` (pendekatan A di bawah).
+- Pengurus bisa mengganti email dengan verifikasi.
+- Pengurus bisa mengubah nama RT.
 
 Keputusan lain di dokumen ini adalah usulan penulis dan bisa dikoreksi.
 
@@ -28,12 +30,13 @@ Keputusan lain di dokumen ini adalah usulan penulis dan bisa dikoreksi.
 - Pengurus RT baru bisa sampai ke tagihan pertama tanpa bantuan operator.
 - Pengurus RT yang mendaftar dengan email bisa memulihkan password sendiri.
 - Data yang sudah ada tetap utuh dan menjadi milik satu RT.
+- RT bisa berganti pengurus tanpa bantuan operator, selama password akun masih diketahui.
 
 ## Bukan sasaran
 
 - Pembayaran langganan, batas paket, masa aktif
 - Lebih dari satu akun per RT, peran ketua/bendahara, undangan
-- Panel operator, hapus akun mandiri, ubah nama RT atau email dari aplikasi
+- Panel operator dan hapus akun mandiri
 - Perbaikan tunggakan, kuitansi, isi landing page (proyek 2 sampai 4)
 - PostgreSQL dan deployment produksi
 - Menerjemahkan layar admin lama. Halaman baru dan panel baru memakai bahasa Indonesia.
@@ -59,21 +62,22 @@ Keputusan lain di dokumen ini adalah usulan penulis dan bisa dikoreksi.
 - Keunikan berubah menjadi `[rtId, houseNumber]` dan `[rtId, name]` untuk jenis iuran.
 - `BillRecord` merujuk warga dan jenis iuran lewat pasangan `(id, rtId)`. Database menolak tagihan yang mencampur dua RT.
 - `User.username` tetap unik di seluruh sistem. Akun baru menyimpan email huruf kecil di kolom ini. Akun lama tetap login dengan username lama.
-- `User.passwordChangedAt` ditambahkan. Akun yang belum membuat password tidak bisa login.
-- Tabel baru `PasswordToken`: hash token, `userId`, waktu kedaluwarsa. Satu token aktif per akun.
+- `User.sessionVersion` (angka) ditambahkan dan ikut disimpan di JWT. Akun yang belum membuat password tidak bisa login.
+- Tabel baru `PasswordToken`: hash token, `userId`, tujuan (buat password atau ganti email), email baru jika ada, waktu kedaluwarsa. Satu token aktif per akun untuk tiap tujuan.
 
 ### Migrasi data lama
 
 - Jika ada data lama, migrasi membuat satu `Rt` bernama "RT Pertama" dan memberikan semua user, warga, jenis iuran, dan tagihan kepadanya.
 - Database kosong tidak mendapat `Rt`.
-- Belum ada instalasi dengan data warga asli (konfirmasi pemilik, 2026-12-25). Akun lama tanpa email tidak bisa memakai lupa password, dan tidak ada alat khusus untuk itu. Batas ini dicatat di `OPERATIONS.md`.
+- Belum ada instalasi dengan data warga asli (konfirmasi pemilik, 2026-12-25). Akun lama tanpa email tidak bisa memakai lupa password sampai memasang email lewat Pengaturan RT. Batas ini dicatat di `OPERATIONS.md`.
 - Semua nilai lama, termasuk jumlah, status, `paidAt`, dan snapshot tarif, tetap sama persis.
 - Versi API lama tidak cocok dengan skema baru. Mundur berarti memulihkan backup sebelum migrasi.
 
 ## Pemisahan data di API
 
 - `requireAuth` memverifikasi JWT, lalu mengambil user dan `rtId` dari database pada setiap request. `rtId` tidak pernah diterima dari URL, body, atau query.
-- Token yang terbit sebelum `passwordChangedAt` ditolak. Ini mengubah pola JWT yang sepenuhnya stateless, dengan imbalan reset password mematikan sesi lama.
+- JWT dengan `sessionVersion` yang tidak sama dengan database ditolak. Angkanya naik setiap password dibuat atau diganti. Pencocokan angka dipakai, bukan waktu, supaya login di detik yang sama tidak salah ditolak atau salah diterima.
+- Ini mengubah pola JWT yang sepenuhnya stateless. Semua pengguna perlu login ulang sekali setelah versi ini dipasang.
 - Setiap fungsi service untuk warga, jenis iuran, tagihan, dan dashboard mewajibkan `rtId` sebagai parameter pertama.
 - ID milik RT lain dijawab 404, sama seperti ID yang tidak ada.
 - Inisialisasi, reset, KPI, dan daftar periode hanya menghitung RT tersebut. Dua RT bisa membuat periode yang sama.
@@ -104,14 +108,43 @@ Satu mekanisme link email dipakai untuk membuat password pertama dan mengganti p
 - `POST /api/v1/auth/forgot-password` mengirim link jika email terdaftar.
 - `POST /api/v1/auth/set-password` menerima token dan password baru.
 - Register dan lupa password selalu memberi jawaban yang sama, sehingga orang luar tidak bisa menebak email terdaftar.
-- Link berlaku 24 jam untuk pendaftaran dan 1 jam untuk lupa password. Link hanya bisa dipakai sekali. Link baru membatalkan link lama.
+- Umur link mengikuti keadaan akun. Akun yang belum pernah membuat password selalu mendapat link 24 jam, termasuk saat meminta ulang lewat lupa password. Akun aktif mendapat link lupa password 1 jam.
+- Link hanya bisa dipakai sekali. Link baru membatalkan link lama dengan tujuan yang sama. Password yang berhasil dibuat membatalkan semua link akun itu, termasuk ganti email yang belum selesai.
 - Password minimal 12 karakter dan maksimal 72 byte, di-hash dengan bcrypt 12 putaran.
 - Gagal kirim email tidak menghapus akun. Pengguna meminta link lagi lewat lupa password.
-- Login, register, lupa password, dan buat password dibatasi per alamat IP. Alamat di belakang reverse proxy harus terbaca benar.
+- Login, register, lupa password, buat password, dan ganti email dibatasi per alamat IP. Alamat di belakang reverse proxy harus terbaca benar.
 - Token dan password tidak pernah masuk log.
 - `REGISTRATION_OPEN` bernilai `false` secara bawaan. Saat tertutup, API menolak pendaftaran dan halaman menampilkan "Pendaftaran segera dibuka". Lupa password tetap berjalan.
 
 Email dikirim lewat SMTP yang diatur dengan environment variable, jadi penyedianya bisa diganti. Saat development, link ditampilkan di konsol. Di produksi, API menolak menyala jika `REGISTRATION_OPEN=true` tetapi SMTP atau alamat web belum diatur.
+
+## Pengaturan RT
+
+Menu baru "Pengaturan RT" di sidebar:
+
+```
+Pengaturan RT
+  Nama RT           [RT 04 RW 09 Sukamaju]   [ Simpan ]
+
+  Email sekarang    lama@contoh.id
+  Email baru        [____________________]
+  Password sekarang [____________________]
+                                 [ Kirim link verifikasi ]
+```
+
+**Ubah nama RT.** Aturan isiannya sama dengan form daftar. Sidebar langsung menampilkan nama baru. Dua RT boleh bernama sama.
+
+**Ganti email.**
+
+1. Pengurus mengisi email baru dan password sekarang. Password salah ditolak tanpa mengirim email.
+2. Link berlaku 24 jam dikirim ke email baru. Email lama tetap dipakai sampai langkah 3 selesai.
+3. Pemegang email baru membuka link dan membuat password baru. Email dan password berganti dalam satu transaksi.
+4. Semua sesi lama mati. Pengurus lama tidak bisa masuk lagi dengan password lama.
+
+- Email lama mendapat pemberitahuan saat permintaan dibuat dan saat pergantian selesai. Pemberitahuan pertama menjelaskan cara membatalkan: pakai lupa password.
+- Jika email baru sudah dipakai akun lain, jawaban di layar tetap sama. Email itu hanya menerima pemberitahuan tanpa link. Keunikan diperiksa lagi saat link dibuka.
+- Akun lama yang memakai username bisa memasang email dengan cara yang sama.
+- Jika email dan password sama-sama hilang, aplikasi tidak bisa membuktikan siapa pemilik RT. `OPERATIONS.md` memuat prosedur manual untuk operator, termasuk mencatat bukti yang diperiksa dan membuat backup lebih dulu.
 
 ## Pengalaman RT baru
 
@@ -128,14 +161,17 @@ Mulai dalam 3 langkah
 
 - Nama RT tampil di sidebar.
 - Halaman login mendapat link "Daftar" dan "Lupa password".
-- Mode demo tetap berjalan tanpa API. Di mode demo, halaman daftar menjelaskan bahwa akun tidak dibuat dan mengarahkan ke login demo.
+- Mode demo tetap berjalan tanpa API. Di mode demo, halaman daftar menjelaskan bahwa akun tidak dibuat dan mengarahkan ke login demo. Nama RT bisa diubah secara lokal, sedangkan ganti email menampilkan penjelasan bahwa fitur ini tidak tersedia di demo.
 
 ## Pembuktian
 
 - Dua RT dengan nomor rumah, nama iuran, dan periode yang sama. Untuk setiap endpoint, RT 1 mencoba membaca, mengubah, dan menghapus data RT 2. Semua gagal dan data RT 2 tidak berubah.
 - Database menolak tagihan yang merujuk warga atau jenis iuran RT lain.
 - Migrasi dari database lama berisi data: jumlah baris dan semua nilai lama sama.
-- Token kedaluwarsa, terpakai, dan tergantikan ditolak. Sesi lama mati setelah ganti password.
+- Token kedaluwarsa, terpakai, dan tergantikan ditolak. Umur link diuji untuk akun baru dan akun aktif.
+- Setelah ganti password, sesi lama ditolak dan login baru di detik yang sama diterima.
+- Ganti email: password salah, email terpakai, pembatalan lewat lupa password, dan email yang direbut akun lain sebelum link dibuka. Email lama tetap berlaku pada semua kegagalan itu.
+- Nama RT 1 berubah tanpa mengubah RT 2.
 - Tes browser: daftar, buat password, isi tarif, tambah warga, buat tagihan pertama.
 - Semua tes, typecheck, lint, dan build yang ada tetap lulus. Seed, skrip acceptance, dan dokumen ikut disesuaikan.
 
