@@ -1,6 +1,6 @@
 # Desain: pemisahan data per RT dan pendaftaran mandiri
 
-Tanggal: 2026-12-25. Status: menunggu persetujuan pemilik.
+Tanggal: 2026-12-25. Status: disetujui pemilik, 2026-12-25.
 
 ## Tujuan dan alasan
 
