@@ -136,6 +136,7 @@ test('invalid link offers Minta link baru', async ({ page }) => {
   await page.goto('/login/');
   await page.goto('/buat-password/#token=expired-token');
   await expect(page.getByText('Link tidak berlaku atau sudah dipakai')).toBeVisible();
+  await expect(page).toHaveURL(/#token=/);
   await page.getByRole('link', { name: 'Minta link baru' }).click();
   await expect(page).toHaveURL(/\/lupa-password\/$/);
 });

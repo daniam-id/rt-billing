@@ -34,6 +34,10 @@ function DaftarForm() {
     e.preventDefault();
     if (submitting.current || register.isPending) return;
     setError(null);
+    if (!name.trim() || !rtName.trim() || !email.trim()) {
+      setError('Nama pengurus, nama RT, dan email wajib diisi');
+      return;
+    }
     submitting.current = true;
     try {
       const result = await register.mutateAsync({

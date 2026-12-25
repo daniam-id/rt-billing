@@ -60,6 +60,13 @@ function BuatPasswordForm() {
   }, []);
 
   const link = usePasswordLink(token ?? '');
+
+  // Keep the token recoverable on a failed inspection (reload retries the link).
+  useEffect(() => {
+    if (link.isError && token && !window.location.hash) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search + '#token=' + encodeURIComponent(token));
+    }
+  }, [link.isError, token]);
   const savePassword = useSetPassword();
 
   async function onSubmit(e: React.FormEvent) {
