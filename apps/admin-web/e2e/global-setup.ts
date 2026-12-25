@@ -28,7 +28,7 @@ export default async function globalSetup(): Promise<void> {
   const apiDir = path.resolve(__dirname, '../../api-server');
   const env = {
     ...process.env,
-    NODE_ENV: 'development',
+    NODE_ENV: 'test',
     PORT: '3413',
     DATABASE_URL: `file:${path.join(directory, 'ledger.db')}`,
     JWT_SECRET: randomBytes(32).toString('hex'),
