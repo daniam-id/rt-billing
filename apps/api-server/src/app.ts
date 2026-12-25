@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import { env } from './config/env';
 import { createAuthRouter } from './routes/auth';
+import { createAccountRouter } from './routes/account';
 import { createRateLimiters, type RateLimits } from './lib/rate-limits';
 import { requireAuth } from './middleware/auth';
 import { errorHandler } from './middleware/errorHandler';
@@ -12,6 +13,7 @@ import householdRoutes from './routes/households';
 import billingRoutes from './routes/billing';
 import dashboardRoutes from './routes/dashboard';
 import billTypeRoutes from './routes/bill-types';
+import rtRoutes from './routes/rt';
 import { prisma } from './lib/prisma';
 
 export function createApp(options: { rateLimits?: Partial<RateLimits> } = {}) {
@@ -51,6 +53,8 @@ export function createApp(options: { rateLimits?: Partial<RateLimits> } = {}) {
   app.use('/api/v1/billing', billingRoutes);
   app.use('/api/v1/dashboard', dashboardRoutes);
   app.use('/api/v1/bill-types', billTypeRoutes);
+  app.use('/api/v1/rt', rtRoutes);
+  app.use('/api/v1/account', createAccountRouter(limiters));
 
   // 404 for unknown routes
   app.use((req: Request, _res: Response, next: NextFunction) => {

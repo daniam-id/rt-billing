@@ -205,6 +205,32 @@ test('database rejects a bill mixing two RTs', async () => {
   );
 });
 
+test('renaming RT 1 leaves RT 2 unchanged and allows equal names', async () => {
+  const before = await snapshot('rt-2');
+  const profileSchema = z.object({
+    ok: z.literal(true),
+    data: z.object({ id: z.string(), name: z.string(), username: z.string() }),
+  });
+  const profile = await json(await as1('/rt'), profileSchema);
+  assert.deepEqual(profile.data, { id: 'rt-1', name: 'RT Satu', username: rt1User });
+
+  const renamed = await as1('/rt', 'PUT', { name: 'RT Dua' });
+  assert.equal(renamed.status, 200);
+  const renamedBody = await json(renamed, profileSchema);
+  assert.deepEqual(renamedBody.data, { id: 'rt-1', name: 'RT Dua', username: rt1User });
+  assert.equal(await snapshot('rt-2'), before);
+
+  const rt2 = await json(await as2('/rt'), profileSchema);
+  assert.deepEqual(rt2.data, { id: 'rt-2', name: 'RT Dua', username: 'rt2-admin' });
+
+  const invalid = await as1('/rt', 'PUT', { name: 'RT https://x.id' });
+  assert.equal(invalid.status, 400);
+  const unchanged = await json(await as1('/rt'), profileSchema);
+  assert.equal(unchanged.data.name, 'RT Dua');
+
+  assert.equal((await request(null, '/rt')).status, 401);
+});
+
 test('stale sessionVersion and tokens without it are rejected', async () => {
   await prisma.user.update({ where: { id: rt1User }, data: { sessionVersion: { increment: 1 } } });
   assert.equal((await as1('/households')).status, 401);

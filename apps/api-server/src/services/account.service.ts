@@ -67,6 +67,10 @@ function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
+function isEmailAddress(value: string): boolean {
+  return emailSchema.safeParse(value).success;
+}
+
 export async function issueLink(
   tx: Prisma.TransactionClient,
   userId: string,
@@ -114,6 +118,57 @@ function sendPasswordMail(
       url,
       '',
       `Link berlaku ${ttlMs / HOUR_MS} jam. Jika Anda tidak merasa meminta ini, abaikan email ini.`,
+    ].join('\n'),
+  });
+}
+
+function sendEmailChangeLinkMail(to: string, rtName: string, url: string): void {
+  sendMail({
+    to,
+    subject: `Verifikasi email baru RT-Billing untuk ${rtName}`,
+    text: [
+      `Kami menerima permintaan untuk mengganti email akun RT-Billing untuk ${rtName} menjadi alamat ini.`,
+      '',
+      'Buka link berikut untuk membuat password baru dan menyelesaikan perubahan email:',
+      url,
+      '',
+      `Link berlaku ${DAY_MS / HOUR_MS} jam. Jika Anda tidak merasa meminta ini, abaikan email ini.`,
+    ].join('\n'),
+  });
+}
+
+function sendEmailChangeRequestNotice(to: string, rtName: string): void {
+  sendMail({
+    to,
+    subject: `Permintaan ganti email RT-Billing untuk ${rtName}`,
+    text: [
+      `Kami menerima permintaan untuk mengganti email akun RT-Billing untuk ${rtName} ke alamat lain.`,
+      '',
+      'Email ini tetap berlaku sampai perubahan selesai. Jika Anda tidak merasa meminta ini, batalkan permintaan dengan menggunakan fitur lupa password di halaman masuk.',
+    ].join('\n'),
+  });
+}
+
+function sendEmailTakenNotice(to: string, rtName: string): void {
+  sendMail({
+    to,
+    subject: 'Pemberitahuan ganti email RT-Billing',
+    text: [
+      `Seseorang mencoba mengganti email akun RT-Billing untuk ${rtName} ke alamat ini, tetapi alamat ini sudah terdaftar di RT-Billing.`,
+      '',
+      'Tidak ada perubahan yang dilakukan pada akun mana pun. Jika ini Anda, gunakan fitur lupa password untuk masuk ke akun yang memakai alamat ini.',
+    ].join('\n'),
+  });
+}
+
+function sendEmailChangedNotice(to: string, rtName: string, newEmail: string): void {
+  sendMail({
+    to,
+    subject: `Email RT-Billing untuk ${rtName} telah diganti`,
+    text: [
+      `Email akun RT-Billing untuk ${rtName} telah diganti menjadi ${newEmail}.`,
+      '',
+      'Semua sesi lama telah diakhiri. Jika Anda tidak merasa melakukan ini, segera hubungi operator.',
     ].join('\n'),
   });
 }
@@ -222,13 +277,53 @@ export async function inspectLink(
   };
 }
 
+export async function requestEmailChange(
+  userId: string,
+  newEmail: string,
+  password: string
+): Promise<void> {
+  const parsedEmail = emailSchema.parse(newEmail);
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    include: { rt: true },
+  });
+  if (!user || !user.passwordHash) {
+    throw new HttpError(400, 'Password sekarang salah');
+  }
+  const matches = await bcrypt.compare(password, user.passwordHash);
+  if (!matches) {
+    throw new HttpError(400, 'Password sekarang salah');
+  }
+  if (parsedEmail === normalizeEmail(user.username)) {
+    throw new HttpError(400, 'Email baru sama dengan email sekarang');
+  }
+  const oldEmail = isEmailAddress(user.username) ? user.username : null;
+  const taken = await prisma.user.findUnique({ where: { username: parsedEmail } });
+  if (taken) {
+    sendEmailTakenNotice(parsedEmail, user.rt.name);
+    if (oldEmail) sendEmailChangeRequestNotice(oldEmail, user.rt.name);
+    return;
+  }
+  const url = await prisma.$transaction((tx) =>
+    issueLink(tx, user.id, 'email', DAY_MS, parsedEmail)
+  );
+  sendEmailChangeLinkMail(parsedEmail, user.rt.name, url);
+  if (oldEmail) sendEmailChangeRequestNotice(oldEmail, user.rt.name);
+}
+
 export async function setPassword(token: string, password: string): Promise<void> {
   const parsed = passwordSchema.parse(password);
   const passwordHash = await bcrypt.hash(parsed, 12);
   const tokenHash = hashToken(token);
-  await prisma.$transaction(async (tx) => {
-    const record = await tx.passwordToken.findUnique({ where: { tokenHash } });
-    if (!record || record.purpose !== 'password') {
+  const completed = await prisma.$transaction(async (tx) => {
+    const record = await tx.passwordToken.findUnique({
+      where: { tokenHash },
+      include: { user: { include: { rt: true } } },
+    });
+    if (!record || (record.purpose !== 'password' && record.purpose !== 'email')) {
+      throw new HttpError(400, 'Link tidak berlaku atau sudah dipakai');
+    }
+    if (record.purpose === 'email' && !record.newEmail) {
       throw new HttpError(400, 'Link tidak berlaku atau sudah dipakai');
     }
     const deleted = await tx.passwordToken.deleteMany({
@@ -237,10 +332,27 @@ export async function setPassword(token: string, password: string): Promise<void
     if (deleted.count !== 1) {
       throw new HttpError(400, 'Link tidak berlaku atau sudah dipakai');
     }
-    await tx.user.update({
-      where: { id: record.userId },
-      data: { passwordHash, sessionVersion: { increment: 1 } },
-    });
+    const oldUsername = record.user.username;
+    const rtName = record.user.rt.name;
+    try {
+      await tx.user.update({
+        where: { id: record.userId },
+        data: record.purpose === 'email'
+          ? { username: record.newEmail!, passwordHash, sessionVersion: { increment: 1 } }
+          : { passwordHash, sessionVersion: { increment: 1 } },
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new HttpError(400, 'Link tidak berlaku atau sudah dipakai');
+      }
+      throw error;
+    }
     await tx.passwordToken.deleteMany({ where: { userId: record.userId } });
+    return record.purpose === 'email'
+      ? { oldUsername, rtName, newEmail: record.newEmail! }
+      : null;
   });
+  if (completed && isEmailAddress(completed.oldUsername)) {
+    sendEmailChangedNotice(completed.oldUsername, completed.rtName, completed.newEmail);
+  }
 }

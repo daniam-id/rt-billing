@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { after, before, beforeEach, test } from 'node:test';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { testDatabase } from './database';
 
@@ -45,6 +46,26 @@ async function request(route: string, method = 'GET', body?: unknown, appBase = 
     headers: { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+}
+
+async function authRequest(
+  token: string,
+  route: string,
+  method = 'GET',
+  body?: unknown,
+  appBase = base
+) {
+  return fetch(`${appBase}${route}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+async function loginToken(username: string, password: string): Promise<string> {
+  const response = await request('/auth/login', 'POST', { username, password });
+  assert.equal(response.status, 200);
+  return (await json(response, tokenResponse)).data.token;
 }
 
 async function registerAndLink(
@@ -557,5 +578,356 @@ test('rate limits answer 429 with the API envelope', async () => {
     assert.deepEqual(await limited.json(), { ok: false, error: 'Terlalu banyak percobaan. Coba lagi nanti.' });
   } finally {
     await new Promise<void>((resolve, reject) => loginLimited.close((error) => error ? reject(error) : resolve()));
+  }
+});
+
+test('wrong current password returns 400, sends no mail and keeps the session', async () => {
+  await createActive('salah-pass@contoh.id', 'password-awal-123', { rtName: 'RT Salah' });
+  const token = await loginToken('salah-pass@contoh.id', 'password-awal-123');
+  mails.length = 0;
+
+  const response = await authRequest(token, '/account/email', 'POST', {
+    newEmail: 'baru-salah@contoh.id',
+    password: 'password-salah-123',
+  });
+  assert.equal(response.status, 400);
+  assert.equal((await json(response, errorEnvelope)).error, 'Password sekarang salah');
+  assert.equal(mails.length, 0);
+
+  assert.equal((await authRequest(token, '/rt')).status, 200);
+  const user = await prisma.user.findUniqueOrThrow({ where: { username: 'salah-pass@contoh.id' } });
+  assert.equal(await prisma.passwordToken.count({ where: { userId: user.id, purpose: 'email' } }), 0);
+});
+
+test('email change keeps the old email until the new owner sets a password', async () => {
+  await createActive('lama@contoh.id', 'password-lama-123', { rtName: 'RT Ganti' });
+  const oldToken = await loginToken('lama@contoh.id', 'password-lama-123');
+  mails.length = 0;
+
+  const requestChange = await authRequest(oldToken, '/account/email', 'POST', {
+    newEmail: ' Baru@Contoh.ID ',
+    password: 'password-lama-123',
+  });
+  assert.equal(requestChange.status, 202);
+  const body = await json(requestChange, z.object({
+    ok: z.literal(true),
+    data: z.object({ message: z.string().min(1) }),
+  }));
+  assert.ok(body.data.message.length > 0);
+
+  const linkMail = mails.find((mail) => mail.to === 'baru@contoh.id');
+  assert.ok(linkMail, 'link sent to new email');
+  const token = linkFrom(linkMail);
+  assert.ok(mails.some((mail) => mail.to === 'lama@contoh.id'), 'old email notified');
+
+  assert.equal((await request('/auth/login', 'POST', {
+    username: 'lama@contoh.id',
+    password: 'password-lama-123',
+  })).status, 200);
+  assert.equal((await request('/auth/login', 'POST', {
+    username: 'baru@contoh.id',
+    password: 'password-lama-123',
+  })).status, 401);
+  assert.equal((await authRequest(oldToken, '/rt')).status, 200);
+
+  const inspect = await request('/auth/password-link', 'POST', { token });
+  assert.equal(inspect.status, 200);
+  const inspected = await json(inspect, z.object({
+    ok: z.literal(true),
+    data: z.object({ rtName: z.string(), email: z.string(), purpose: z.string() }),
+  }));
+  assert.deepEqual(inspected.data, {
+    rtName: 'RT Ganti',
+    email: 'baru@contoh.id',
+    purpose: 'email',
+  });
+
+  const set = await request('/auth/set-password', 'POST', {
+    token,
+    password: 'password-baru-456',
+  });
+  assert.equal(set.status, 204);
+
+  assert.equal((await request('/auth/login', 'POST', {
+    username: 'lama@contoh.id',
+    password: 'password-lama-123',
+  })).status, 401);
+  assert.equal((await request('/auth/login', 'POST', {
+    username: 'lama@contoh.id',
+    password: 'password-baru-456',
+  })).status, 401);
+  assert.equal((await request('/auth/login', 'POST', {
+    username: 'baru@contoh.id',
+    password: 'password-lama-123',
+  })).status, 401);
+  assert.equal((await request('/auth/login', 'POST', {
+    username: 'baru@contoh.id',
+    password: 'password-baru-456',
+  })).status, 200);
+  assert.equal((await authRequest(oldToken, '/rt')).status, 401);
+
+  const newToken = await loginToken('baru@contoh.id', 'password-baru-456');
+  const profile = await json(await authRequest(newToken, '/rt'), z.object({
+    ok: z.literal(true),
+    data: z.object({ id: z.string(), name: z.string(), username: z.string() }),
+  }));
+  assert.equal(profile.data.username, 'baru@contoh.id');
+  assert.equal(profile.data.name, 'RT Ganti');
+
+  const reuse = await request('/auth/set-password', 'POST', {
+    token,
+    password: 'password-lain-789',
+  });
+  assert.equal(reuse.status, 400);
+  assert.equal((await json(reuse, errorEnvelope)).error, 'Link tidak berlaku atau sudah dipakai');
+});
+
+test('old address is notified on request and on completion', async () => {
+  await createActive('notif-lama@contoh.id', 'password-awal-123', { rtName: 'RT Notif' });
+  const token = await loginToken('notif-lama@contoh.id', 'password-awal-123');
+  mails.length = 0;
+
+  assert.equal((await authRequest(token, '/account/email', 'POST', {
+    newEmail: 'notif-baru@contoh.id',
+    password: 'password-awal-123',
+  })).status, 202);
+
+  const requestNotice = mails.find((mail) => mail.to === 'notif-lama@contoh.id');
+  assert.ok(requestNotice, 'old address notified on request');
+  assert.match(requestNotice.text, /RT Notif/);
+  assert.match(requestNotice.text, /lupa password/i);
+  assert.ok(!requestNotice.text.includes('#token='), 'request notice has no link');
+
+  const linkMail = mails.find((mail) => mail.to === 'notif-baru@contoh.id');
+  assert.ok(linkMail, 'new address gets link');
+  const changeToken = linkFrom(linkMail);
+
+  mails.length = 0;
+  assert.equal((await request('/auth/set-password', 'POST', {
+    token: changeToken,
+    password: 'password-baru-456',
+  })).status, 204);
+
+  const completionNotice = mails.find((mail) => mail.to === 'notif-lama@contoh.id');
+  assert.ok(completionNotice, 'old address notified on completion');
+  assert.match(completionNotice.text, /RT Notif/);
+  assert.match(completionNotice.text, /notif-baru@contoh\.id/);
+  assert.ok(!completionNotice.text.includes('#token='), 'completion notice has no link');
+});
+
+test('a used email gets a notice without a link and the same response', async () => {
+  await createActive('pemakai@contoh.id', 'password-awal-123', { rtName: 'RT Pemakai' });
+  await createActive('terpakai@contoh.id', 'password-terpakai-123', { rtName: 'RT Terpakai' });
+  const token = await loginToken('pemakai@contoh.id', 'password-awal-123');
+  const user = await prisma.user.findUniqueOrThrow({ where: { username: 'pemakai@contoh.id' } });
+  mails.length = 0;
+
+  const taken = await authRequest(token, '/account/email', 'POST', {
+    newEmail: 'terpakai@contoh.id',
+    password: 'password-awal-123',
+  });
+  assert.equal(taken.status, 202);
+  const takenBody = await taken.json();
+
+  const takenNotice = mails.find((mail) => mail.to === 'terpakai@contoh.id');
+  assert.ok(takenNotice, 'used address gets a notice');
+  assert.ok(!takenNotice.text.includes('#token='), 'used address notice has no link');
+  assert.ok(!takenNotice.text.includes('http'), 'used address notice has no URL');
+  assert.ok(mails.some((mail) => mail.to === 'pemakai@contoh.id'), 'old address notified');
+  assert.equal(await prisma.passwordToken.count({ where: { userId: user.id, purpose: 'email' } }), 0);
+  assert.equal((await request('/auth/login', 'POST', {
+    username: 'terpakai@contoh.id',
+    password: 'password-terpakai-123',
+  })).status, 200);
+
+  mails.length = 0;
+  const free = await authRequest(token, '/account/email', 'POST', {
+    newEmail: 'gratis@contoh.id',
+    password: 'password-awal-123',
+  });
+  assert.equal(free.status, 202);
+  assert.deepEqual(await free.json(), takenBody);
+  const freeMail = mails.find((mail) => mail.to === 'gratis@contoh.id');
+  assert.ok(freeMail, 'free address gets link');
+  linkFrom(freeMail);
+});
+
+test('email taken before confirmation rejects the link and keeps the old account usable', async () => {
+  await createActive('aman-lama@contoh.id', 'password-awal-123', { rtName: 'RT Aman' });
+  const token = await loginToken('aman-lama@contoh.id', 'password-awal-123');
+  const userBefore = await prisma.user.findUniqueOrThrow({ where: { username: 'aman-lama@contoh.id' } });
+  mails.length = 0;
+
+  assert.equal((await authRequest(token, '/account/email', 'POST', {
+    newEmail: 'rebutan@contoh.id',
+    password: 'password-awal-123',
+  })).status, 202);
+  const changeToken = linkFrom(mails.find((mail) => mail.to === 'rebutan@contoh.id')!);
+
+  await registerAndLink('rebutan@contoh.id', { rtName: 'RT Perebut' });
+  mails.length = 0;
+
+  const rejected = await request('/auth/set-password', 'POST', {
+    token: changeToken,
+    password: 'password-baru-456',
+  });
+  assert.equal(rejected.status, 400);
+  assert.equal((await json(rejected, errorEnvelope)).error, 'Link tidak berlaku atau sudah dipakai');
+
+  const userAfter = await prisma.user.findUniqueOrThrow({ where: { id: userBefore.id } });
+  assert.equal(userAfter.username, 'aman-lama@contoh.id');
+  assert.equal(userAfter.passwordHash, userBefore.passwordHash);
+  assert.equal(userAfter.sessionVersion, userBefore.sessionVersion);
+  assert.ok(
+    await prisma.passwordToken.findUnique({ where: { tokenHash: sha256(changeToken) } }),
+    'token restored by rollback'
+  );
+
+  assert.equal((await request('/auth/login', 'POST', {
+    username: 'aman-lama@contoh.id',
+    password: 'password-awal-123',
+  })).status, 200);
+  assert.equal((await authRequest(token, '/rt')).status, 200);
+  const taken = await prisma.user.findUniqueOrThrow({ where: { username: 'rebutan@contoh.id' } });
+  assert.equal(taken.passwordHash, null);
+});
+
+test('forgot-password on the old email cancels a pending change after completion', async () => {
+  await createActive('batal@contoh.id', 'password-awal-123', { rtName: 'RT Batal' });
+  const token = await loginToken('batal@contoh.id', 'password-awal-123');
+  mails.length = 0;
+
+  assert.equal((await authRequest(token, '/account/email', 'POST', {
+    newEmail: 'batal-baru@contoh.id',
+    password: 'password-awal-123',
+  })).status, 202);
+  const changeToken = linkFrom(mails.find((mail) => mail.to === 'batal-baru@contoh.id')!);
+
+  mails.length = 0;
+  assert.equal((await request('/auth/forgot-password', 'POST', { email: 'batal@contoh.id' })).status, 202);
+  const resetMail = mails.find((mail) => mail.to === 'batal@contoh.id');
+  assert.ok(resetMail, 'reset link sent to old email');
+  const resetToken = linkFrom(resetMail);
+
+  assert.equal((await request('/auth/set-password', 'POST', {
+    token: resetToken,
+    password: 'password-reset-789',
+  })).status, 204);
+
+  const cancelled = await request('/auth/set-password', 'POST', {
+    token: changeToken,
+    password: 'password-baru-456',
+  });
+  assert.equal(cancelled.status, 400);
+  assert.equal((await json(cancelled, errorEnvelope)).error, 'Link tidak berlaku atau sudah dipakai');
+  assert.equal((await request('/auth/password-link', 'POST', { token: changeToken })).status, 400);
+
+  assert.equal((await request('/auth/login', 'POST', {
+    username: 'batal@contoh.id',
+    password: 'password-awal-123',
+  })).status, 401);
+  assert.equal((await request('/auth/login', 'POST', {
+    username: 'batal@contoh.id',
+    password: 'password-reset-789',
+  })).status, 200);
+  assert.equal(await prisma.user.count({ where: { username: 'batal-baru@contoh.id' } }), 0);
+});
+
+test('email change link lives 24h', async () => {
+  await createActive('umur-email@contoh.id', 'password-awal-123');
+  const token = await loginToken('umur-email@contoh.id', 'password-awal-123');
+  mails.length = 0;
+
+  assert.equal((await authRequest(token, '/account/email', 'POST', {
+    newEmail: 'umur-email-baru@contoh.id',
+    password: 'password-awal-123',
+  })).status, 202);
+
+  const user = await prisma.user.findUniqueOrThrow({ where: { username: 'umur-email@contoh.id' } });
+  const stored = await prisma.passwordToken.findUniqueOrThrow({
+    where: { userId_purpose: { userId: user.id, purpose: 'email' } },
+  });
+  assert.equal(stored.newEmail, 'umur-email-baru@contoh.id');
+  assert.equal(stored.expiresAt.getTime() - stored.createdAt.getTime(), 24 * 60 * 60 * 1000);
+  const linkMail = mails.find((mail) => mail.to === 'umur-email-baru@contoh.id');
+  assert.ok(linkMail);
+  assert.match(linkMail.text, /24 jam/);
+});
+
+test('legacy username account can attach an email', async () => {
+  const rt = await prisma.rt.create({ data: { name: 'RT Lama' } });
+  const hash = await bcrypt.hash('password-lama-123', 12);
+  await prisma.user.create({
+    data: { rtId: rt.id, username: 'admin-lama', passwordHash: hash },
+  });
+  const token = await loginToken('admin-lama', 'password-lama-123');
+  mails.length = 0;
+
+  assert.equal((await authRequest(token, '/account/email', 'POST', {
+    newEmail: 'lama-baru@contoh.id',
+    password: 'password-lama-123',
+  })).status, 202);
+
+  assert.equal(mails.length, 1);
+  assert.equal(mails[0].to, 'lama-baru@contoh.id');
+  const changeToken = linkFrom(mails[0]);
+
+  mails.length = 0;
+  assert.equal((await request('/auth/set-password', 'POST', {
+    token: changeToken,
+    password: 'password-baru-456',
+  })).status, 204);
+  assert.equal(mails.length, 0, 'no notice sent to legacy username');
+
+  assert.equal((await request('/auth/login', 'POST', {
+    username: 'admin-lama',
+    password: 'password-lama-123',
+  })).status, 401);
+  assert.equal((await request('/auth/login', 'POST', {
+    username: 'lama-baru@contoh.id',
+    password: 'password-baru-456',
+  })).status, 200);
+  const updated = await prisma.user.findUniqueOrThrow({ where: { username: 'lama-baru@contoh.id' } });
+  assert.equal(updated.rtId, rt.id);
+});
+
+test('requesting the current email returns 400', async () => {
+  await createActive('sama@contoh.id', 'password-awal-123', { rtName: 'RT Sama' });
+  const token = await loginToken('sama@contoh.id', 'password-awal-123');
+  const user = await prisma.user.findUniqueOrThrow({ where: { username: 'sama@contoh.id' } });
+  mails.length = 0;
+
+  const response = await authRequest(token, '/account/email', 'POST', {
+    newEmail: ' SAMA@Contoh.ID ',
+    password: 'password-awal-123',
+  });
+  assert.equal(response.status, 400);
+  assert.equal((await json(response, errorEnvelope)).error, 'Email baru sama dengan email sekarang');
+  assert.equal(mails.length, 0);
+  assert.equal(await prisma.passwordToken.count({ where: { userId: user.id, purpose: 'email' } }), 0);
+});
+
+test('email change endpoint is rate limited by the mail limiter', async () => {
+  await createActive('batas-email@contoh.id', 'password-awal-123');
+  const token = await loginToken('batas-email@contoh.id', 'password-awal-123');
+  const limited = createApp({ rateLimits: { mail: 2 } }).listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => limited.once('listening', resolve));
+  const limitedBase = `http://127.0.0.1:${(limited.address() as AddressInfo).port}/api/v1`;
+  try {
+    for (let i = 0; i < 2; i++) {
+      const response = await authRequest(token, '/account/email', 'POST', {
+        newEmail: `batas-${i}@contoh.id`,
+        password: 'password-awal-123',
+      }, limitedBase);
+      assert.equal(response.status, 202);
+    }
+    const blocked = await authRequest(token, '/account/email', 'POST', {
+      newEmail: 'batas-3@contoh.id',
+      password: 'password-awal-123',
+    }, limitedBase);
+    assert.equal(blocked.status, 429);
+    assert.deepEqual(await blocked.json(), { ok: false, error: 'Terlalu banyak percobaan. Coba lagi nanti.' });
+  } finally {
+    await new Promise<void>((resolve, reject) => limited.close((error) => error ? reject(error) : resolve()));
   }
 });

@@ -24,6 +24,7 @@
 | 2026-12-25 | Multi-RT Task 2 | Added `POST /api/v1/bill-types` with a strict create schema, per-RT unique names and `STARTER_BILL_TYPES` for new RTs. 38 API tests, typecheck, lint and builds pass. |
 | 2026-12-25 | Multi-RT Task 3 | Added registration/mail env config (`REGISTRATION_OPEN`, `WEB_URL`, `SMTP_URL`, `MAIL_FROM`, `TRUST_PROXY`) with production guards, text-only mailer with console fallback and test transport, email normalization helpers, and email-normalized login. 42 API tests, typecheck, lint and builds pass. |
 | 2026-12-25 | Multi-RT Task 4 | Added self-registration, password recovery links and per-IP rate limits: `GET /auth/registration`, `POST /auth/register`, `POST /auth/forgot-password`, `POST /auth/password-link`, `POST /auth/set-password`, account service with hashed one-time tokens and starter bill types, and `createApp({ rateLimits })` with `trust proxy`. 57 API tests, typecheck, lint and builds pass. |
+| 2026-12-25 | Multi-RT Task 5 | Added RT profile read/rename (`GET/PUT /api/v1/rt`) and verified email change (`POST /api/v1/account/email`, 24h link, old-email notices, P2002 rollback). 68 API tests, typecheck, lint and builds pass. |
 
 ---
 
