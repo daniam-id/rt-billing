@@ -23,6 +23,7 @@
 | 2026-12-25 | Multi-RT Task 1 | Added `Rt` and `PasswordToken` models, per-RT `rtId` isolation across schema, migration, services, routes and auth (`sessionVersion` + `rtId` read from DB), seed and tests. Legacy rows migrate to "RT Pertama"; 36 API tests, typecheck, lint and builds pass. |
 | 2026-12-25 | Multi-RT Task 2 | Added `POST /api/v1/bill-types` with a strict create schema, per-RT unique names and `STARTER_BILL_TYPES` for new RTs. 38 API tests, typecheck, lint and builds pass. |
 | 2026-12-25 | Multi-RT Task 3 | Added registration/mail env config (`REGISTRATION_OPEN`, `WEB_URL`, `SMTP_URL`, `MAIL_FROM`, `TRUST_PROXY`) with production guards, text-only mailer with console fallback and test transport, email normalization helpers, and email-normalized login. 42 API tests, typecheck, lint and builds pass. |
+| 2026-12-25 | Multi-RT Task 4 | Added self-registration, password recovery links and per-IP rate limits: `GET /auth/registration`, `POST /auth/register`, `POST /auth/forgot-password`, `POST /auth/password-link`, `POST /auth/set-password`, account service with hashed one-time tokens and starter bill types, and `createApp({ rateLimits })` with `trust proxy`. 57 API tests, typecheck, lint and builds pass. |
 
 ---
 
@@ -201,6 +202,13 @@ After `npm install` and `docker compose up --build`, run:
 ---
 
 ## Notes
+
+### Multi-RT Task 4 (2026-12-25)
+
+- `src/services/account.service.ts` adds `rtNameSchema`, `passwordSchema`, `registerSchema`, `register`, `requestPasswordLink`, `issueLink`, `inspectLink` and `setPassword`. Tokens are 32 random bytes (base64url); only SHA-256 hex is stored. Links point to `${WEB_URL}/buat-password/#token=<token>` and live 24h for accounts without a password (including forgot-password) and 1h for active accounts. Registration creates the RT, user, three inactive zero-rate starter bill types and token in one transaction; a P2002 race retries once through the existing-email path. Re-registering a pending email replaces the manager name, RT name and WhatsApp and invalidates the old link; an active email changes nothing and receives a password link. `setPassword` hashes before the transaction, requires exactly one unexpired matching token, increments `sessionVersion` and deletes all account tokens.
+- `src/lib/rate-limits.ts` builds per-`createApp` limiters (login 10 failures/15m with successful requests skipped, mail 5/hour, password 20/15m) and answers 429 with `{ ok: false, error: 'Terlalu banyak percobaan. Coba lagi nanti.' }`. `createApp` accepts `{ rateLimits?: Partial<RateLimits> }` and sets `trust proxy` from `env.TRUST_PROXY`.
+- `src/routes/auth.ts` adds `GET /auth/registration`, `POST /auth/register` (403 `Pendaftaran segera dibuka` when closed), `POST /auth/forgot-password`, `POST /auth/password-link` and `POST /auth/set-password`. Register and forgot-password always return the same 202 message; inspecting a link does not consume it.
+- `tests/account.test.ts` covers registration, link lifetime/expiry/reuse, active and pending email paths, concurrent registration, session invalidation, closed registration, mail failure logging, RT name/WhatsApp validation and rate limits.
 
 ### Multi-RT Task 3 (2026-12-25)
 
