@@ -25,6 +25,7 @@
 | 2026-12-25 | Multi-RT Task 3 | Added registration/mail env config (`REGISTRATION_OPEN`, `WEB_URL`, `SMTP_URL`, `MAIL_FROM`, `TRUST_PROXY`) with production guards, text-only mailer with console fallback and test transport, email normalization helpers, and email-normalized login. 42 API tests, typecheck, lint and builds pass. |
 | 2026-12-25 | Multi-RT Task 4 | Added self-registration, password recovery links and per-IP rate limits: `GET /auth/registration`, `POST /auth/register`, `POST /auth/forgot-password`, `POST /auth/password-link`, `POST /auth/set-password`, account service with hashed one-time tokens and starter bill types, and `createApp({ rateLimits })` with `trust proxy`. 57 API tests, typecheck, lint and builds pass. |
 | 2026-12-25 | Multi-RT Task 5 | Added RT profile read/rename (`GET/PUT /api/v1/rt`) and verified email change (`POST /api/v1/account/email`, 24h link, old-email notices, P2002 rollback). 68 API tests, typecheck, lint and builds pass. |
+| 2026-12-25 | Multi-RT Task 6 | Added public registration, forgot-password and set-password pages with shared PublicCard and account hooks; login now accepts email or username, links to Daftar/Lupa password, clears the query cache on sign-in, and demo mode explains no account is created. 41 web tests, typecheck, lint and builds pass. |
 
 ---
 
@@ -203,6 +204,12 @@ After `npm install` and `docker compose up --build`, run:
 ---
 
 ## Notes
+
+### Multi-RT Task 6 (2026-12-25)
+
+- Added `/daftar`, `/lupa-password` and `/buat-password` public pages, shared `PublicCard`/`DemoNotice`, and `useAccount` hooks (`useRegistration`, `useRegister`, `useForgotPassword`, `usePasswordLink`, `useSetPassword`). The set-password page reads the token from the URL hash, removes it with `history.replaceState`, shows the RT name and email from `POST /auth/password-link`, validates 12 characters/72 bytes and confirmation before sending, then clears the auth session and query cache before redirecting to `/login`.
+- Login now labels the field `Email or username`, starts empty outside demo mode (`admin` in demo), links to `Daftar` and `Lupa password`, and clears `queryClient` before storing the new session. `isDemo` is exported from `lib/axios`; demo mode renders an explanation that no account is created with a `Coba demo` link to `/login/` on all three public pages, and `demoAdapter` answers the new auth endpoints.
+- `tests/account.spec.ts` covers registration double-submit, closed registration, forgot-password confirmation, set-password session clearing, client password validation, invalid links, 360px layout/labels and login links; `tests/admin.spec.ts` updated for the new login label and second-login username fill.
 
 ### Multi-RT Task 4 (2026-12-25)
 

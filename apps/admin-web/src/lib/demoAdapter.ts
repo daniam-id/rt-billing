@@ -26,6 +26,31 @@ const routes: Route[] = [
       },
     }),
   },
+  {
+    method: 'GET',
+    pattern: /^\/api\/v1\/auth\/registration$/,
+    handle: () => ({ ok: true, data: { open: false } }),
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/v1\/auth\/register$/,
+    handle: () => { throw new HttpErr(403, 'Pendaftaran segera dibuka'); },
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/v1\/auth\/forgot-password$/,
+    handle: () => ({ ok: true, data: { message: 'Cek email Anda untuk membuat password.' } }),
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/v1\/auth\/password-link$/,
+    handle: () => { throw new HttpErr(400, 'Link tidak berlaku atau sudah dipakai'); },
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/v1\/auth\/set-password$/,
+    handle: () => { throw new HttpErr(400, 'Link tidak berlaku atau sudah dipakai'); },
+  },
 
   // Households
   { method: 'GET', pattern: /^\/api\/v1\/households$/, handle: () => ({ ok: true, data: demoDb.listHouseholds() }) },

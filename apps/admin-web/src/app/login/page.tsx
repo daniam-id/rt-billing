@@ -1,8 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage, isDemo } from '@/lib/axios';
+import { queryClient } from '@/lib/queryClient';
 import { useHydratedAuth } from '@/context/useAuthStore';
 import { useLogin } from '@/hooks/useLogin';
 import { Button, Input } from '@/components/ui';
@@ -10,7 +12,7 @@ import { Button, Input } from '@/components/ui';
 export default function LoginPage() {
   const router = useRouter();
   const { ready, token, setSession } = useHydratedAuth();
-  const [username, setUsername] = useState('admin');
+  const [username, setUsername] = useState(isDemo ? 'admin' : '');
   const [password, setPassword] = useState('');
   const login = useLogin();
   const [error, setError] = useState<string | null>(null);
@@ -24,6 +26,7 @@ export default function LoginPage() {
     setError(null);
     try {
       const result = await login.mutateAsync({ username, password });
+      queryClient.clear();
       setSession(result.token, result.user);
       router.replace('/dashboard');
     } catch (err) {
@@ -48,7 +51,7 @@ export default function LoginPage() {
         <h1 className="text-lg font-semibold mb-1 text-text-primary">RT-Billing Admin</h1>
         <p className="text-sm text-text-secondary mb-6">Sign in to manage neighborhood billing</p>
 
-        <label htmlFor="username" className="block text-sm font-medium text-text-secondary mb-1">Username</label>
+        <label htmlFor="username" className="block text-sm font-medium text-text-secondary mb-1">Email or username</label>
         <Input id="username"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
@@ -80,6 +83,11 @@ export default function LoginPage() {
         >
           {login.isPending ? 'Signing in…' : 'Sign in'}
         </Button>
+
+        <div className="mt-4 flex items-center justify-between text-sm">
+          <Link href="/daftar/" className="text-brand hover:underline">Daftar</Link>
+          <Link href="/lupa-password/" className="text-brand hover:underline">Lupa password</Link>
+        </div>
       </form>
     </main>
   );

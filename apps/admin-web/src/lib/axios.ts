@@ -6,7 +6,7 @@ import { demoAdapter } from './demoAdapter';
 import { queryClient } from './queryClient';
 
 const baseURL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
-const isDemo = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
+export const isDemo = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
 
 if (isDemo && typeof window !== 'undefined') {
   // eslint-disable-next-line no-console

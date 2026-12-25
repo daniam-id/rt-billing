@@ -499,7 +499,7 @@ test('login refresh logout and 401 protect the session; non401 keeps it', async 
   const state = await fixture(page, false);
   await page.goto('/dashboard/');
   await expect(page).toHaveURL(/\/login/);
-  await page.getByLabel('Username').fill('fixture-admin');
+  await page.getByLabel('Email or username').fill('fixture-admin');
   await page.getByLabel('Password').fill('synthetic-only');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
@@ -514,6 +514,7 @@ test('login refresh logout and 401 protect the session; non401 keeps it', async 
   await expect(page).toHaveURL(/\/login/);
   expect(await page.evaluate(() => localStorage.getItem('rt-billing-auth'))).toBeNull();
   state.recordsError = 0;
+  await page.getByLabel('Email or username').fill('fixture-admin');
   await page.getByLabel('Password').fill('synthetic-only');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByRole('button', { name: 'Logout' }).click();
