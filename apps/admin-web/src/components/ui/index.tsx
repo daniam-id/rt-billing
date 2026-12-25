@@ -1,55 +1,65 @@
 'use client';
 
 import { clsx } from 'clsx';
-import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, ThHTMLAttributes, TdHTMLAttributes } from 'react';
+import {
+  ButtonHTMLAttributes,
+  InputHTMLAttributes,
+  ReactNode,
+  SelectHTMLAttributes,
+  TdHTMLAttributes,
+  ThHTMLAttributes,
+} from 'react';
+import { IconAlertCircle, IconAlertTriangle, IconCheckCircle, IconInfo, IconLoader } from '@/components/icons';
 
-export function Button({ className, variant = 'primary', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' | 'ghost' }) {
-  const base = 'inline-flex min-h-11 md:min-h-9 items-center justify-center text-sm font-medium px-3 py-1.5 rounded-md border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50 disabled:cursor-not-allowed';
+export function Button({
+  className,
+  variant = 'primary',
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'danger-solid';
+}) {
+  const base =
+    'inline-flex min-h-11 md:min-h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors duration-150 select-none disabled:cursor-not-allowed disabled:opacity-50';
   const variants = {
-    primary: 'bg-brand hover:bg-brand-hover text-white border-brand',
-    secondary: 'bg-canvas text-text-primary border-border hover:bg-surface',
-    danger: 'bg-canvas text-red-700 border-border hover:bg-red-50',
-    ghost: 'bg-transparent text-text-secondary border-transparent hover:bg-surface',
+    primary: 'border-brand bg-brand text-white hover:bg-brand-hover active:bg-brand-active',
+    secondary: 'border-border bg-canvas text-text-primary hover:border-border-strong hover:bg-surface active:bg-slate-100',
+    danger: 'border-border bg-canvas text-danger hover:border-danger-border hover:bg-danger-soft active:bg-red-100',
+    ghost: 'border-transparent bg-transparent text-text-secondary hover:bg-surface hover:text-text-primary active:bg-slate-100',
+    'danger-solid': 'border-danger bg-danger text-white hover:bg-red-800 active:bg-red-900',
   };
   return <button className={clsx(base, variants[variant], className)} {...props} />;
 }
 
+const fieldBase =
+  'w-full min-h-11 md:min-h-9 rounded-lg border border-border bg-canvas px-3 py-2 text-[16px] md:text-sm text-text-primary transition-colors placeholder:text-text-muted hover:border-border-strong focus:border-brand disabled:cursor-not-allowed disabled:bg-surface disabled:text-text-muted aria-[invalid=true]:border-danger aria-[invalid=true]:focus:border-danger';
+
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <input
-      {...props}
-      className={clsx(
-        'w-full min-h-11 md:min-h-9 px-3 py-1.5 text-[16px] md:text-sm border border-border rounded-md bg-canvas text-text-primary placeholder:text-slate-500 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand focus:border-brand',
-        props.className
-      )}
-    />
-  );
+  return <input {...props} className={clsx(fieldBase, props.className)} />;
 }
 
 export function Select(props: SelectHTMLAttributes<HTMLSelectElement> & { children: ReactNode }) {
-  return (
-    <select
-      {...props}
-      className={clsx(
-        'w-full min-h-11 md:min-h-9 px-3 py-1.5 text-[16px] md:text-sm border border-border rounded-md bg-canvas text-text-primary focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand focus:border-brand',
-        props.className
-      )}
-    />
-  );
+  return <select {...props} className={clsx(fieldBase, 'select-chevron cursor-pointer pr-9', props.className)} />;
 }
 
 export type BadgeVariant = 'paid' | 'pending' | 'overdue' | 'active' | 'vacant' | 'neutral';
 export function Badge({ children, variant = 'neutral' }: { children: ReactNode; variant?: BadgeVariant }) {
   const styles: Record<BadgeVariant, string> = {
-    paid: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    pending: 'bg-red-50 text-red-700 border-red-200',
-    overdue: 'bg-red-50 text-red-700 border-red-200',
-    active: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    vacant: 'bg-slate-50 text-slate-600 border-slate-200',
-    neutral: 'bg-slate-50 text-slate-600 border-slate-200',
+    paid: 'border-success-border bg-success-soft text-success',
+    pending: 'border-warning-border bg-warning-soft text-warning',
+    overdue: 'border-danger-border bg-danger-soft text-danger',
+    active: 'border-success-border bg-success-soft text-success',
+    vacant: 'border-border bg-slate-100 text-text-secondary',
+    neutral: 'border-border bg-slate-100 text-text-secondary',
   };
+  const showDot = variant !== 'neutral';
   return (
-    <span className={clsx('inline-flex items-center px-2 py-0.5 text-xs font-medium border rounded-md', styles[variant])}>
+    <span
+      className={clsx(
+        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium sm:px-2.5',
+        styles[variant]
+      )}
+    >
+      {showDot && <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />}
       {children}
     </span>
   );
@@ -60,7 +70,10 @@ export function Th({ children, className, ...props }: ThHTMLAttributes<HTMLTable
     <th
       scope="col"
       {...props}
-      className={clsx(      'text-left text-xs font-semibold text-text-secondary uppercase tracking-wide px-3 py-2 border-b border-border bg-surface', className)}
+      className={clsx(
+        'whitespace-nowrap border-b border-border bg-surface px-2 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-text-secondary sm:px-4 xl:px-3',
+        className
+      )}
     >
       {children}
     </th>
@@ -69,17 +82,100 @@ export function Th({ children, className, ...props }: ThHTMLAttributes<HTMLTable
 
 export function Td({ children, className, ...props }: TdHTMLAttributes<HTMLTableDataCellElement>) {
   return (
-    <td {...props} className={clsx('px-3 py-2 border-b border-border text-text-primary', className)}>
+    <td {...props} className={clsx('border-b border-border px-2 py-3 align-middle text-text-primary sm:px-4 xl:px-3', className)}>
       {children}
     </td>
   );
 }
 
-export function EmptyState({ title, hint }: { title: string; hint?: string }) {
+export function EmptyState({
+  title,
+  hint,
+  icon,
+  action,
+  className,
+}: {
+  title: string;
+  hint?: string;
+  icon?: ReactNode;
+  action?: ReactNode;
+  className?: string;
+}) {
   return (
-    <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
-      <p className="text-sm font-medium text-text-primary">{title}</p>
-      {hint && <p className="text-sm text-text-secondary mt-1">{hint}</p>}
+    <div className={clsx('flex flex-col items-center justify-center px-4 py-12 text-center', className)}>
+      {icon && (
+        <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface text-text-muted">
+          {icon}
+        </div>
+      )}
+      <p className="text-sm font-semibold text-text-primary">{title}</p>
+      {hint && <p className="mt-1 max-w-sm text-sm text-text-secondary">{hint}</p>}
+      {action && <div className="mt-4">{action}</div>}
     </div>
+  );
+}
+
+export type AlertTone = 'error' | 'success' | 'info' | 'warning';
+
+const alertStyles: Record<AlertTone, { box: string; text: string; Icon: typeof IconInfo }> = {
+  error: { box: 'border-danger-border bg-danger-soft text-danger', text: 'text-danger', Icon: IconAlertCircle },
+  success: { box: 'border-success-border bg-success-soft text-success', text: 'text-success', Icon: IconCheckCircle },
+  info: { box: 'border-brand-border bg-brand-soft text-brand-hover', text: 'text-brand-hover', Icon: IconInfo },
+  warning: { box: 'border-warning-border bg-warning-soft text-warning', text: 'text-warning', Icon: IconAlertTriangle },
+};
+
+export function Alert({
+  tone = 'info',
+  children,
+  className,
+  role,
+  inline = false,
+}: {
+  tone?: AlertTone;
+  children: ReactNode;
+  className?: string;
+  role?: 'alert' | 'status';
+  inline?: boolean;
+}) {
+  const style = alertStyles[tone];
+  const Icon = style.Icon;
+  return (
+    <div
+      role={role ?? (tone === 'error' || tone === 'warning' ? 'alert' : 'status')}
+      className={clsx(
+        'flex items-start gap-2.5 text-sm',
+        inline ? style.text : clsx('rounded-lg border px-3.5 py-3', style.box),
+        className
+      )}
+    >
+      <Icon className="mt-0.5 h-4 w-4 shrink-0" />
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}
+
+export function Spinner({ className }: { className?: string }) {
+  return <IconLoader className={clsx('h-4 w-4 motion-safe:animate-spin', className)} />;
+}
+
+export function PageHeader({
+  title,
+  description,
+  actions,
+  className,
+}: {
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <header className={clsx('flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between', className)}>
+      <div className="min-w-0">
+        <h1 className="text-2xl font-semibold tracking-tight text-text-primary">{title}</h1>
+        {description && <p className="mt-1 max-w-2xl text-sm text-text-secondary">{description}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </header>
   );
 }

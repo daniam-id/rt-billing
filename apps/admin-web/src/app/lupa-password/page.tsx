@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { DemoNotice, PublicCard } from '@/components/PublicCard';
-import { Button, Input } from '@/components/ui';
+import { Alert, Button, Input } from '@/components/ui';
 import { useForgotPassword } from '@/hooks/useAccount';
 import { getErrorMessage, isDemo } from '@/lib/axios';
 
@@ -44,8 +44,10 @@ function LupaPasswordForm() {
   if (sent) {
     return (
       <PublicCard title="Lupa password" description="Atur ulang password akun RT-Billing">
-        <p role="status" className="text-sm text-text-primary mb-4">{sent}</p>
-        <Link href="/login/" className="block text-center text-sm text-brand hover:underline">
+        <Alert tone="success" inline className="mb-4">
+          {sent}
+        </Alert>
+        <Link href="/login/" className="inline-flex min-h-9 w-full items-center justify-center text-sm font-medium text-brand hover:underline">
           Kembali ke halaman masuk
         </Link>
       </PublicCard>
@@ -55,11 +57,13 @@ function LupaPasswordForm() {
   return (
     <PublicCard title="Lupa password" description="Atur ulang password akun RT-Billing">
       <form onSubmit={onSubmit}>
-        <p className="text-sm text-text-secondary mb-4">
+        <p className="mb-4 text-sm text-text-secondary">
           Masukkan email akun RT-Billing Anda. Kami akan mengirim link untuk membuat password baru.
         </p>
 
-        <label htmlFor="email" className="block text-sm font-medium text-text-secondary mb-1">Email</label>
+        <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-text-secondary">
+          Email
+        </label>
         <Input
           id="email"
           type="email"
@@ -71,9 +75,9 @@ function LupaPasswordForm() {
         />
 
         {error && (
-          <p className="text-sm text-red-800 mb-3" role="alert">
+          <Alert tone="error" inline className="mb-4">
             {error}
-          </p>
+          </Alert>
         )}
 
         <Button type="submit" disabled={forgot.isPending} className="w-full">
@@ -81,8 +85,10 @@ function LupaPasswordForm() {
         </Button>
       </form>
 
-      <p className="text-sm text-text-secondary mt-4 text-center">
-        <Link href="/login/" className="text-brand hover:underline">Kembali ke halaman masuk</Link>
+      <p className="mt-4 text-center text-sm text-text-secondary">
+        <Link href="/login/" className="font-medium text-brand hover:underline">
+          Kembali ke halaman masuk
+        </Link>
       </p>
     </PublicCard>
   );

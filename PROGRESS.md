@@ -29,6 +29,7 @@
 | 2026-12-25 | Multi-RT Task 7 | Added Pengaturan RT page (rename RT, email change), sidebar RT name and menu, add-bill-type form, zero-rate activation guard, GettingStarted panel, and demo RT/bill-type support without bumping SCHEMA_VERSION. 51 web tests, typecheck, lint and builds pass. |
 | 2026-12-25 | Multi-RT Task 8 | Added Playwright e2e onboarding proof (real API + temp SQLite + console mail on :3412/:3413), updated acceptance snapshot/login label, and documented multi-RT model, DB-checked JWT, migration/recovery and manual account recovery. 2 e2e tests pass; full npm test/typecheck/lint/build pass. Acceptance script syntax verified; `npm run test:acceptance` unverified because Podman is absent. |
 | 2026-12-25 | Multi-RT final review fixes | Fixed Indonesian validation messages (details-first error extraction, Indonesian email/rate/duplicate-name messages), config test isolation and SMTP/MAIL_FROM guard, legacy @-username login fallback, seed RT reuse on migrated DBs, link inspection email uniqueness, registration rate-limit ordering, noValidate forms and stale docs. 71 API, 52 web, 2 e2e and 2 backup tests, typecheck, lint and builds pass. |
+| 2026-12-26 | Impeccable UI/UX polish | Total admin-web polish on `feat/ui-polish`: semantic tokens, icon set, rewritten UI primitives, accessible modals/confirm dialogs, responsive KPI/table layouts, truthful Indonesian landing rewrite, framer-motion removed, demo seed and favicon fixes. 53 web unit + 2 e2e, 72 API, 2 backup tests, typecheck, lint and builds pass; 0 issues across 10 pages × 8 widths. |
 
 ---
 
@@ -207,6 +208,16 @@ After `npm install` and `docker compose up --build`, run:
 ---
 
 ## Notes
+
+### Impeccable UI/UX polish (2026-12-26)
+
+- Scope: `apps/admin-web` only, branch `feat/ui-polish`; API, business logic, data model and routes unchanged. No dark mode exists in the app, so light mode was polished and the limitation recorded.
+- Design system: added semantic Tailwind tokens (success/danger/warning/brand soft and border, `text.muted` #64748B, 12/13/16 type scale, motion keyframes), global focus-visible outline, selection, thin scrollbars, select chevron, dialog backdrop and reduced-motion handling. Added a consistent 1.75-stroke SVG icon set and rewrote `components/ui` primitives (Button variants incl. danger-solid, Input/Select with `aria-invalid`, Badge with dot and amber Pending, Th/Td, EmptyState, Alert with inline variant, Spinner, PageHeader).
+- Components: Modal supports dialog/drawer variants, close icon, `[data-autofocus]`→input→button focus priority, scroll lock and animations; new ConfirmDialog replaces native confirm for household delete and period reset; Sidebar has icons, brand mark, avatar initials, brand-soft active state and mobile drawer; ProtectedShell adds skip link and mobile top bar; KPIGrid uses 1/2/4-column responsive grid with progress bar and id-ID percent; TransactionTable/HouseholdTable add filters, status badges, skeletons, field validation, responsive columns and compact mobile actions; MeterEditor is compact with secondary/primary save and paid read-only state; public pages, error boundary and all app pages were aligned to the new primitives.
+- Landing: rewrote hero, preview tabs, asymmetric features, trust, FAQ accordion, CTA and footer in truthful Indonesian; removed fake claims/stats/testimonial and the AI Agent feature; removed `framer-motion` from code, `package.json` and `package-lock.json`; added `lang="id"`, metadata and `icon.svg` favicon.
+- Fixes: demo seed now gives paid PDAM records final meters and totals; `formatDateTime` added for ledger paid-at; household delete test updated for ConfirmDialog.
+- Verification: `npm test` passed (API 72, backup 2, admin-web 53 unit + 2 e2e), `npm run typecheck`, `npm run lint`, `npm run build` passed. Custom browser audit: 0 issues across 10 pages × 8 widths (320–1920) for overflow, contrast, unnamed controls, touch targets, heading order, duplicate IDs, console errors, focus-visible and reduced motion; 23/23 functional smoke checks passed. Impeccable `detect` (changed/src/layout/type) and URL detect at 390px returned `[]`; `measure align` at 1440px returned 0 findings on all public pages. `npm run test:acceptance` remains unverified because Podman is absent.
+- Evidence: BEFORE/AFTER screenshots under `~/.capy/artifacts/captain-rt-billing/renders/ui-polish/`; full report at `~/.capy/artifacts/captain-rt-billing/reports/ui-polish.md`.
 
 ### Multi-RT final review fixes (2026-12-25)
 

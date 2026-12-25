@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { DemoNotice, PublicCard } from '@/components/PublicCard';
-import { Button, Input } from '@/components/ui';
+import { Alert, Button, Input, Spinner } from '@/components/ui';
 import { useRegister, useRegistration } from '@/hooks/useAccount';
 import { getErrorMessage, isDemo } from '@/lib/axios';
 
@@ -57,7 +57,10 @@ function DaftarForm() {
   if (registration.isPending) {
     return (
       <PublicCard title="Daftar" description="Pendaftaran RT baru">
-        <p role="status" className="text-sm text-text-secondary">Memuat…</p>
+        <p role="status" className="flex items-center gap-2 text-sm text-text-secondary">
+          <Spinner />
+          Memuat…
+        </p>
       </PublicCard>
     );
   }
@@ -65,16 +68,18 @@ function DaftarForm() {
   if (registration.isError) {
     return (
       <PublicCard title="Daftar" description="Pendaftaran RT baru">
-        <p role="alert" className="text-sm text-red-800 mb-3">{getErrorMessage(registration.error)}</p>
+        <Alert tone="error" inline className="mb-4">
+          {getErrorMessage(registration.error)}
+        </Alert>
         <Button
           variant="secondary"
           onClick={() => registration.refetch()}
           disabled={registration.isFetching}
-          className="w-full mb-3"
+          className="mb-3 w-full"
         >
           Coba lagi
         </Button>
-        <Link href="/login/" className="block text-center text-sm text-brand hover:underline">
+        <Link href="/login/" className="inline-flex min-h-9 w-full items-center justify-center text-sm font-medium text-brand hover:underline">
           Kembali ke halaman masuk
         </Link>
       </PublicCard>
@@ -84,8 +89,10 @@ function DaftarForm() {
   if (!registration.data.open) {
     return (
       <PublicCard title="Daftar" description="Pendaftaran RT baru">
-        <p className="text-sm text-text-primary mb-4">Pendaftaran segera dibuka.</p>
-        <Link href="/login/" className="block text-center text-sm text-brand hover:underline">
+        <Alert tone="info" inline className="mb-4">
+          Pendaftaran segera dibuka.
+        </Alert>
+        <Link href="/login/" className="inline-flex min-h-9 w-full items-center justify-center text-sm font-medium text-brand hover:underline">
           Kembali ke halaman masuk
         </Link>
       </PublicCard>
@@ -95,8 +102,10 @@ function DaftarForm() {
   if (sent) {
     return (
       <PublicCard title="Daftar" description="Pendaftaran RT baru">
-        <p role="status" className="text-sm text-text-primary mb-4">{sent}</p>
-        <Link href="/login/" className="block text-center text-sm text-brand hover:underline">
+        <Alert tone="success" inline className="mb-4">
+          {sent}
+        </Alert>
+        <Link href="/login/" className="inline-flex min-h-9 w-full items-center justify-center text-sm font-medium text-brand hover:underline">
           Kembali ke halaman masuk
         </Link>
       </PublicCard>
@@ -106,7 +115,9 @@ function DaftarForm() {
   return (
     <PublicCard title="Daftar" description="Pendaftaran RT baru">
       <form onSubmit={onSubmit} noValidate>
-        <label htmlFor="name" className="block text-sm font-medium text-text-secondary mb-1">Nama pengurus</label>
+        <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-text-secondary">
+          Nama pengurus
+        </label>
         <Input
           id="name"
           value={name}
@@ -116,7 +127,9 @@ function DaftarForm() {
           required
         />
 
-        <label htmlFor="rtName" className="block text-sm font-medium text-text-secondary mb-1">Nama RT</label>
+        <label htmlFor="rtName" className="mb-1.5 block text-sm font-medium text-text-secondary">
+          Nama RT
+        </label>
         <Input
           id="rtName"
           value={rtName}
@@ -127,18 +140,23 @@ function DaftarForm() {
           required
         />
 
-        <label htmlFor="email" className="block text-sm font-medium text-text-secondary mb-1">Email</label>
+        <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-text-secondary">
+          Email
+        </label>
         <Input
           id="email"
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="mb-4"
+          className="mb-1.5"
           autoComplete="email"
           required
         />
+        <p className="mb-4 text-xs text-text-secondary">Kami mengirim link untuk membuat password ke email ini.</p>
 
-        <label htmlFor="whatsapp" className="block text-sm font-medium text-text-secondary mb-1">Nomor WhatsApp</label>
+        <label htmlFor="whatsapp" className="mb-1.5 block text-sm font-medium text-text-secondary">
+          Nomor WhatsApp
+        </label>
         <Input
           id="whatsapp"
           type="tel"
@@ -148,12 +166,12 @@ function DaftarForm() {
           autoComplete="tel"
         />
 
-        <p className="text-sm text-text-secondary mb-4">Gratis selama masa awal.</p>
+        <p className="mb-4 text-sm text-text-secondary">Gratis selama masa awal.</p>
 
         {error && (
-          <p className="text-sm text-red-800 mb-3" role="alert">
+          <Alert tone="error" inline className="mb-4">
             {error}
-          </p>
+          </Alert>
         )}
 
         <Button type="submit" disabled={register.isPending} className="w-full">
@@ -161,9 +179,11 @@ function DaftarForm() {
         </Button>
       </form>
 
-      <p className="text-sm text-text-secondary mt-4 text-center">
+      <p className="mt-4 text-center text-sm text-text-secondary">
         Sudah punya akun?{' '}
-        <Link href="/login/" className="text-brand hover:underline">Masuk</Link>
+        <Link href="/login/" className="font-medium text-brand hover:underline">
+          Masuk
+        </Link>
       </p>
     </PublicCard>
   );
