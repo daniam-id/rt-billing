@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import axios from 'axios';
 import { demoAdapter } from '../src/lib/demoAdapter';
-import { demoDb } from '../src/lib/demoDb';
+import { demoDb, loadDemoDb } from '../src/lib/demoDb';
 
 test.beforeEach(() => demoDb.reset());
 
@@ -26,4 +26,57 @@ test('demo rates keep historical meter snapshots and payment timestamps', async 
   expect(demoDb.computeKpi('2099-01')).toMatchObject({ totalArrears: 0, overdueCount: 0, pendingCount: 11 });
   const { data } = await client.get('/api/v1/bill-types');
   expect(data.data.find((t: { id: string }) => t.id === 'bt-3')).toMatchObject({ ratePerUnit: '9000', isActive: false });
+});
+
+test('demo RT name renames locally and persists to localStorage', async () => {
+  const client = axios.create({ adapter: demoAdapter });
+  const before = await client.get('/api/v1/rt');
+  expect(before.data.data).toMatchObject({ name: 'RT Demo', username: 'admin' });
+  const renamed = await client.put('/api/v1/rt', { name: 'RT 05 RW 10 Sukamaju' });
+  expect(renamed.data.data.name).toBe('RT 05 RW 10 Sukamaju');
+  expect(demoDb.getRtName()).toBe('RT 05 RW 10 Sukamaju');
+  const after = await client.get('/api/v1/rt');
+  expect(after.data.data.name).toBe('RT 05 RW 10 Sukamaju');
+  await expect(client.put('/api/v1/rt', { name: '   ' })).rejects.toMatchObject({ response: { status: 400 } });
+
+  const store = new Map<string, string>();
+  const previous = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = {
+    localStorage: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => store.set(key, value) },
+  };
+  try {
+    demoDb.reset();
+    demoDb.renameRt('RT 06 RW 11 Sukamaju');
+    const saved = JSON.parse(store.get('rt-billing-demo-db')!);
+    expect(saved._v).toBe(2);
+    expect(saved.rtName).toBe('RT 06 RW 11 Sukamaju');
+  } finally {
+    (globalThis as { window?: unknown }).window = previous;
+  }
+});
+
+test('demo old data without an RT name reads as RT Demo', () => {
+  const store = new Map<string, string>();
+  store.set('rt-billing-demo-db', JSON.stringify({ _v: 2, households: [], billTypes: [], records: [] }));
+  const previous = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = {
+    localStorage: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => store.set(key, value) },
+  };
+  try {
+    const loaded = loadDemoDb();
+    expect(loaded.rtName).toBe('RT Demo');
+    expect(loaded.households).toEqual([]);
+  } finally {
+    (globalThis as { window?: unknown }).window = previous;
+  }
+});
+
+test('demo bill type creation lists the new type and rejects duplicates', async () => {
+  const client = axios.create({ adapter: demoAdapter });
+  const created = await client.post('/api/v1/bill-types', { name: 'Iuran Parkir', chargeType: 'Flat', ratePerUnit: 15000, unit: null, isActive: true });
+  expect(created.data.data).toMatchObject({ name: 'Iuran Parkir', chargeType: 'Flat', ratePerUnit: '15000', unit: null, isActive: true });
+  const list = await client.get('/api/v1/bill-types');
+  expect(list.data.data.find((type: { name: string }) => type.name === 'Iuran Parkir')).toBeTruthy();
+  await expect(client.post('/api/v1/bill-types', { name: 'Iuran Parkir', chargeType: 'Flat', ratePerUnit: 1000 })).rejects.toMatchObject({ response: { status: 409 } });
+  await expect(client.post('/api/v1/account/email', { newEmail: 'baru@contoh.id', password: 'password-benar-123' })).rejects.toMatchObject({ response: { status: 400, data: { error: 'Ganti email tidak tersedia di mode demo.' } } });
 });

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { useAuthStore } from '@/context/useAuthStore';
+import { useRt } from '@/hooks/useRt';
 import { Button } from './ui';
 import { Modal } from './ui/Modal';
 import { queryClient } from '@/lib/queryClient';
@@ -13,6 +14,7 @@ const TABS = [
   { href: '/households', label: 'Households' },
   { href: '/invoices', label: 'Invoices & Rates' },
   { href: '/ledger', label: 'Transaction Ledger' },
+  { href: '/pengaturan', label: 'Pengaturan RT' },
 ];
 
 interface SidebarProps {
@@ -25,6 +27,7 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const clear = useAuthStore((s) => s.clear);
+  const rt = useRt();
 
   useEffect(() => {
     onClose();
@@ -45,9 +48,12 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
 
   const sidebarContent = (
     <aside className="h-full min-h-[60dvh] w-64 max-w-full flex flex-col bg-canvas border-r border-border">
-      <div className="h-14 flex items-center gap-2 px-4 border-b border-border">
-        <div className="w-6 h-6 bg-brand rounded-sm" aria-hidden />
-        <span className="text-sm font-semibold text-text-primary">RT-Billing</span>
+      <div className="min-h-14 flex flex-col justify-center gap-0.5 px-4 py-2 border-b border-border">
+        <div className="flex items-center gap-2">
+          <div className="w-6 h-6 bg-brand rounded-sm" aria-hidden />
+          <span className="text-sm font-semibold text-text-primary">RT-Billing</span>
+        </div>
+        {rt.data && <span className="text-xs text-text-secondary truncate pl-8">{rt.data.name}</span>}
       </div>
 
       <nav className="flex-1 overflow-y-auto px-2 py-3" aria-label="Primary">

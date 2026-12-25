@@ -6,6 +6,7 @@ import { useInitializePeriod, useResetPeriod, getErrorMessage } from '@/hooks/us
 import { KPIGrid } from '@/components/KPIGrid';
 import { TransactionTable } from '@/components/TransactionTable';
 import { PeriodSelector } from '@/components/PeriodSelector';
+import { GettingStarted } from '@/components/GettingStarted';
 import { Button } from '@/components/ui';
 import { QueryStatus } from '@/components/QueryStatus';
 
@@ -59,6 +60,8 @@ export default function DashboardPage() {
 
       {actionError && <div role="alert" className="text-sm text-red-800 bg-red-50 border border-red-200 rounded-md px-3 py-2">{actionError}</div>}
       {actionMsg && <div role="status" className="text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2">{actionMsg}</div>}
+
+      <GettingStarted />
 
       <section aria-label="Billing performance" className="space-y-3">
         <QueryStatus label="KPI" query={dashboard} enabled={Boolean(period)} />

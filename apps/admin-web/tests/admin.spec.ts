@@ -42,6 +42,13 @@ async function fixture(page: Page, authenticated = true) {
     const path = url.pathname;
     const method = route.request().method();
     if (path.endsWith('/auth/login')) return fulfill(route, { token: 'synthetic-token', user });
+    if (path.endsWith('/rt')) {
+      if (method === 'PUT') {
+        const body = route.request().postDataJSON() as { name: string };
+        return fulfill(route, { id: 'rt-fixture', name: body.name, username: 'fixture-admin' });
+      }
+      return fulfill(route, { id: 'rt-fixture', name: 'RT Fixture', username: 'fixture-admin' });
+    }
     if (path.endsWith('/dashboard/periods')) return fulfill(route, [period]);
     if (path.endsWith('/billing/records')) {
       state.recordPeriods.push(url.searchParams.get('period'));
@@ -119,7 +126,7 @@ async function dashboard(page: Page) {
 const flatRow = (page: Page) => page.getByRole('row').filter({ hasText: 'TEST-01' }).filter({ hasText: 'Fixture flat' });
 const waterRow = (page: Page) => page.getByRole('row').filter({ hasText: 'TEST-01' }).filter({ hasText: 'Fixture water' });
 
-for (const path of ['/login/', '/dashboard/', '/households/', '/invoices/', '/ledger/']) {
+for (const path of ['/login/', '/dashboard/', '/households/', '/invoices/', '/ledger/', '/pengaturan/']) {
   test(`bundled Inter renders heading glyphs at mobile and desktop sizes on ${path}`, async ({ page }, testInfo) => {
     await fixture(page, path !== '/login/');
     for (const width of [360, 1440]) {
@@ -456,7 +463,7 @@ test('resizing an open mobile menu does not leave the desktop inert', async ({ p
 
 test('admin routes have no page overflow at 360/768/1440px and readable text contrast', async ({ page }) => {
   await fixture(page);
-  for (const path of ['/dashboard/', '/invoices/', '/ledger/', '/households/']) {
+  for (const path of ['/dashboard/', '/invoices/', '/ledger/', '/households/', '/pengaturan/']) {
     await page.goto(path);
     await expect(page.locator('main h1')).toBeVisible();
     await expect(page.getByText(/Loading (transactions|rates|households)/)).toHaveCount(0);

@@ -26,6 +26,7 @@
 | 2026-12-25 | Multi-RT Task 4 | Added self-registration, password recovery links and per-IP rate limits: `GET /auth/registration`, `POST /auth/register`, `POST /auth/forgot-password`, `POST /auth/password-link`, `POST /auth/set-password`, account service with hashed one-time tokens and starter bill types, and `createApp({ rateLimits })` with `trust proxy`. 57 API tests, typecheck, lint and builds pass. |
 | 2026-12-25 | Multi-RT Task 5 | Added RT profile read/rename (`GET/PUT /api/v1/rt`) and verified email change (`POST /api/v1/account/email`, 24h link, old-email notices, P2002 rollback). 68 API tests, typecheck, lint and builds pass. |
 | 2026-12-25 | Multi-RT Task 6 | Added public registration, forgot-password and set-password pages with shared PublicCard and account hooks; login now accepts email or username, links to Daftar/Lupa password, clears the query cache on sign-in, and demo mode explains no account is created. 41 web tests, typecheck, lint and builds pass. |
+| 2026-12-25 | Multi-RT Task 7 | Added Pengaturan RT page (rename RT, email change), sidebar RT name and menu, add-bill-type form, zero-rate activation guard, GettingStarted panel, and demo RT/bill-type support without bumping SCHEMA_VERSION. 51 web tests, typecheck, lint and builds pass. |
 
 ---
 
@@ -204,6 +205,14 @@ After `npm install` and `docker compose up --build`, run:
 ---
 
 ## Notes
+
+### Multi-RT Task 7 (2026-12-25)
+
+- Added `/pengaturan` with `useRt`, `useRenameRt` and `useRequestEmailChange` (`queryKey: ['rt']`). Renaming updates the `['rt']` cache so the sidebar shows the new name without reload; email change shows the API confirmation, keeps the current email visible, and a wrong password leaves the session intact. In demo mode the email section only explains that the feature is unavailable.
+- Sidebar adds `Pengaturan RT` and shows the RT name under the brand. Invoices & Rates adds `Tambah jenis iuran` above the rate list (`useCreateBillType`, duplicate 409 mapped to `Nama iuran sudah dipakai.`), and both edit and add forms block activating a zero rate with `Isi tarif lebih dari 0 sebelum mengaktifkan.` without sending a request.
+- `GettingStarted` uses `usePeriods`, `useBillTypes` and `useHouseholds`: visible only when periods is an empty array, hidden when periods has entries or the query fails, and marks rates/households steps done when an active rate > 0 or an Active household exists.
+- `demoDb` stores `rtName` (default `RT Demo` for old data, `SCHEMA_VERSION` stays 2), adds `renameRt` and `createBillType`; `demoAdapter` answers `GET/PUT /api/v1/rt`, `POST /api/v1/account/email` (unavailable explanation) and `POST /api/v1/bill-types`.
+- `tests/settings.spec.ts` covers rename/sidebar, email-change error and confirmation, bill-type creation/duplicate, zero-rate activation guard and GettingStarted states; `tests/demo.spec.ts` covers local RT rename persistence, old-data default and bill-type creation; `tests/admin.spec.ts` adds `/pengaturan/` to its route loops and `/rt` to its fixture.
 
 ### Multi-RT Task 6 (2026-12-25)
 

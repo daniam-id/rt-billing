@@ -42,6 +42,7 @@ export interface DemoRecord {
 }
 
 export interface DemoDbShape {
+  rtName: string;
   households: DemoHousehold[];
   billTypes: DemoBillType[];
   records: DemoRecord[];
@@ -49,6 +50,7 @@ export interface DemoDbShape {
 
 const KEY = 'rt-billing-demo-db';
 const SCHEMA_VERSION = 2;
+const DEFAULT_RT_NAME = 'RT Demo';
 
 function rid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -103,10 +105,10 @@ function seed(): DemoDbShape {
     }
   }
 
-  return { households, billTypes, records };
+  return { rtName: DEFAULT_RT_NAME, households, billTypes, records };
 }
 
-function load(): DemoDbShape {
+export function loadDemoDb(): DemoDbShape {
   if (typeof window === 'undefined') return seed();
   const raw = window.localStorage.getItem(KEY);
   if (!raw) {
@@ -121,7 +123,7 @@ function load(): DemoDbShape {
       save(fresh);
       return fresh;
     }
-    return parsed;
+    return { ...parsed, rtName: parsed.rtName || DEFAULT_RT_NAME };
   } catch {
     const fresh = seed();
     save(fresh);
@@ -136,7 +138,7 @@ function save(db: DemoDbShape): void {
 
 let _db: DemoDbShape | null = null;
 function db(): DemoDbShape {
-  if (!_db) _db = load();
+  if (!_db) _db = loadDemoDb();
   return _db;
 }
 
@@ -148,6 +150,20 @@ export const demoDb = {
   reset(): void {
     _db = seed();
     commit();
+  },
+  // RT profile
+  getRtName(): string {
+    return db().rtName || DEFAULT_RT_NAME;
+  },
+  renameRt(name: string): string {
+    const trimmed = name.trim();
+    if (!trimmed) throw new Error('Nama RT wajib diisi');
+    if (trimmed.length > 100) throw new Error('Nama RT maksimal 100 karakter');
+    if (/[\u0000-\u001f\u007f]/.test(trimmed)) throw new Error('Nama RT tidak boleh berisi karakter kontrol');
+    if (/:\/\/|www\./i.test(trimmed)) throw new Error('Nama RT tidak boleh berisi tautan');
+    db().rtName = trimmed;
+    commit();
+    return trimmed;
   },
   // Households
   listHouseholds(): DemoHousehold[] {
@@ -181,6 +197,31 @@ export const demoDb = {
   // Bill types
   listBillTypes(): DemoBillType[] {
     return db().billTypes;
+  },
+  createBillType(input: { name: string; chargeType: 'Flat' | 'Variable'; ratePerUnit: number; unit?: string | null; isActive?: boolean }): DemoBillType {
+    const name = typeof input.name === 'string' ? input.name.trim() : '';
+    if (!name) throw new Error('Nama iuran wajib diisi');
+    if (name.length > 100) throw new Error('Nama iuran maksimal 100 karakter');
+    if (input.chargeType !== 'Flat' && input.chargeType !== 'Variable') throw new Error('Jenis iuran tidak valid');
+    if (!Number.isFinite(input.ratePerUnit) || input.ratePerUnit < 0) throw new Error('Tarif tidak valid');
+    const unit = typeof input.unit === 'string' ? input.unit.trim() || null : null;
+    if (unit && unit.length > 20) throw new Error('Satuan maksimal 20 karakter');
+    if (db().billTypes.some((type) => type.name === name)) throw new Error('Nama iuran sudah dipakai.');
+    const t = now();
+    const type: DemoBillType = {
+      id: rid(),
+      name,
+      chargeType: input.chargeType,
+      ratePerUnit: input.ratePerUnit,
+      unit,
+      description: null,
+      isActive: input.isActive ?? true,
+      createdAt: t,
+      updatedAt: t,
+    };
+    db().billTypes.push(type);
+    commit();
+    return type;
   },
   updateBillType(id: string, input: { ratePerUnit: number; isActive: boolean }): DemoBillType {
     const type = db().billTypes.find((item) => item.id === id);
