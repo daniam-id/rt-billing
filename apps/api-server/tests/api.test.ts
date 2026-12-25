@@ -144,6 +144,18 @@ test('tariff API rereads changes, validates bounds and forbids retroactive metad
   assert.equal((await prisma.billRecord.findFirstOrThrow({ where: { billTypeId: 'water', periodMonth: '2027-01' } })).ratePerUnitSnapshot.toString(), '1.25');
 });
 
+test('bill type creation validates and stays unique per RT', async () => {
+  const body = { name: ' Kas RT ', chargeType: 'Flat', ratePerUnit: '10000', unit: null };
+  const created = await request('/bill-types', 'POST', body);
+  assert.equal(created.status, 201);
+  const { data } = await json(created, entityResponse);
+  assert.equal(data.name, 'Kas RT');
+  assert.equal(data.isActive, true);
+  assert.equal((await request('/bill-types', 'POST', body)).status, 409);
+  for (const bad of [{ name: ' ' }, { name: 'x'.repeat(101) }, { chargeType: 'Lain' }, { ratePerUnit: '-1' }, { ratePerUnit: '0.001' }])
+    assert.equal((await request('/bill-types', 'POST', { ...body, name: 'Baru', ...bad })).status, 400);
+});
+
 test('payment response and GET records confirm a lost-response replay without changing ledger', async () => {
   const row = await prisma.billRecord.findFirstOrThrow({ where: { billTypeId: 'water', periodMonth: '2026-12' } });
   assert.equal((await request(`/billing/pay/${row.id}`, 'PUT')).status, 400);

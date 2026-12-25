@@ -173,6 +173,20 @@ test('rtId in body or query is ignored', async () => {
   assert.ok(listed.data.some((row) => row.id === data.id));
 });
 
+test('RT 1 and RT 2 can each create a bill type with the same name', async () => {
+  const body = { name: 'Kas RT', chargeType: 'Flat', ratePerUnit: '10000', unit: null };
+  const first = await as1('/bill-types', 'POST', body);
+  assert.equal(first.status, 201);
+  const second = await as2('/bill-types', 'POST', body);
+  assert.equal(second.status, 201);
+  const rt1 = await json(first, entityResponse);
+  const rt2 = await json(second, entityResponse);
+  assert.equal(rt1.data.rtId, 'rt-1');
+  assert.equal(rt2.data.rtId, 'rt-2');
+  assert.notEqual(rt1.data.id, rt2.data.id);
+  assert.equal((await as1('/bill-types', 'POST', body)).status, 409);
+});
+
 test('database rejects a bill mixing two RTs', async () => {
   const baseData = {
     periodMonth: '2030-01', ratePerUnitSnapshot: '1', chargeTypeSnapshot: 'Flat', totalAmount: '1',

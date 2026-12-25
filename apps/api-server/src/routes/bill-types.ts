@@ -14,6 +14,15 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   }
 });
 
+router.post('/', validate(service.billTypeCreateSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      res.status(201).json(ok(await service.createBillType(req.user!.rtId, req.body)));
+    } catch (error) {
+      next(error);
+    }
+  });
+
 router.put('/:id', validate(z.object({ id: z.string().min(1) }), 'params'),
   validate(service.billTypeUpdateSchema),
   async (req: Request, res: Response, next: NextFunction) => {
