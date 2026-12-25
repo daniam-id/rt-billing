@@ -22,6 +22,7 @@
 | 2026-12-25 | Multi-RT design | Wrote the design for per-RT data separation, self-registration and password recovery in docs/superpowers/specs/2026-12-25-multi-rt-registration-design.md. Revised after review: verified email change, RT rename, link lifetimes and session versioning. Owner approved the design on 2026-12-25. Implementation plan: docs/superpowers/plans/2026-12-25-multi-rt-registration.md. No application code changed yet. |
 | 2026-12-25 | Multi-RT Task 1 | Added `Rt` and `PasswordToken` models, per-RT `rtId` isolation across schema, migration, services, routes and auth (`sessionVersion` + `rtId` read from DB), seed and tests. Legacy rows migrate to "RT Pertama"; 36 API tests, typecheck, lint and builds pass. |
 | 2026-12-25 | Multi-RT Task 2 | Added `POST /api/v1/bill-types` with a strict create schema, per-RT unique names and `STARTER_BILL_TYPES` for new RTs. 38 API tests, typecheck, lint and builds pass. |
+| 2026-12-25 | Multi-RT Task 3 | Added registration/mail env config (`REGISTRATION_OPEN`, `WEB_URL`, `SMTP_URL`, `MAIL_FROM`, `TRUST_PROXY`) with production guards, text-only mailer with console fallback and test transport, email normalization helpers, and email-normalized login. 42 API tests, typecheck, lint and builds pass. |
 
 ---
 
@@ -200,6 +201,13 @@ After `npm install` and `docker compose up --build`, run:
 ---
 
 ## Notes
+
+### Multi-RT Task 3 (2026-12-25)
+
+- `env.ts` adds `REGISTRATION_OPEN` (default `false`, only `true`/`false`), `WEB_URL` (default `http://localhost:3000`, trailing slashes stripped), optional `SMTP_URL`/`MAIL_FROM` (empty treated as unset), and `TRUST_PROXY` (default `0`). Production with open registration refuses to start unless `SMTP_URL`, `MAIL_FROM` and an explicit `https://` `WEB_URL` are set.
+- `src/lib/mailer.ts` sends text-only mail through nodemailer when `SMTP_URL` is set; otherwise non-production logs the message text to the console and production logs `[mail] not configured` without content. Send failures log only the error name, and `sendMail` never throws or blocks. `setMailTransport` lets tests capture mail.
+- `src/lib/identity.ts` exports `normalizeEmail` (trim + lowercase) and `emailSchema` (normalized, max 254). Login normalizes the username only when it contains `@`, so legacy usernames stay unchanged.
+- Added `nodemailer@^8`, `express-rate-limit@^8` and `@types/nodemailer@^8`; documented the five variables in `.env.example` and passed them through `docker-compose.yml`.
 
 ### Multi-RT Task 1 (2026-12-25)
 

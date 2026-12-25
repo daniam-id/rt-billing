@@ -16,14 +16,58 @@ if (process.env.NODE_ENV !== 'test') {
   dotenv.config({ path: apiLocalEnv });
 }
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-  PORT: z.coerce.number().int().positive().default(3001),
-  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
-  JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
-  JWT_EXPIRES_IN: z.string().default('24h'),
-  CORS_ORIGIN: z.string().default('http://localhost:3000'),
-});
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+    PORT: z.coerce.number().int().positive().default(3001),
+    DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+    JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
+    JWT_EXPIRES_IN: z.string().default('24h'),
+    CORS_ORIGIN: z.string().default('http://localhost:3000'),
+    REGISTRATION_OPEN: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    WEB_URL: z
+      .string()
+      .trim()
+      .min(1)
+      .default('http://localhost:3000')
+      .transform((value) => value.replace(/\/+$/, '')),
+    SMTP_URL: z
+      .string()
+      .optional()
+      .transform((value) => value?.trim() || undefined),
+    MAIL_FROM: z
+      .string()
+      .optional()
+      .transform((value) => value?.trim() || undefined),
+    TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  })
+  .superRefine((data, ctx) => {
+    if (data.NODE_ENV !== 'production' || !data.REGISTRATION_OPEN) return;
+    if (!data.SMTP_URL) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['SMTP_URL'],
+        message: 'SMTP_URL is required when registration is open in production',
+      });
+    }
+    if (!data.MAIL_FROM) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['MAIL_FROM'],
+        message: 'MAIL_FROM is required when registration is open in production',
+      });
+    }
+    if (!data.WEB_URL.startsWith('https://')) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['WEB_URL'],
+        message: 'WEB_URL must be an explicit https URL when registration is open in production',
+      });
+    }
+  });
 
 const parsed = envSchema.safeParse(process.env);
 

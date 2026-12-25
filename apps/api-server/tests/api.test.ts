@@ -31,6 +31,7 @@ before(async () => {
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
   await prisma.rt.create({ data: { id: 'rt-test', name: 'RT Test' } });
   await prisma.user.create({ data: { id: 'test-admin', rtId: 'rt-test', username: 'synthetic-admin', passwordHash: await bcrypt.hash('synthetic-password', 12) } });
+  await prisma.user.create({ data: { id: 'email-admin', rtId: 'rt-test', username: 'pengurus@contoh.id', passwordHash: await bcrypt.hash('synthetic-password', 12) } });
   await prisma.user.create({ data: { id: 'no-password', rtId: 'rt-test', username: 'no-password', passwordHash: null } });
   await prisma.billType.createMany({ data: [
     { id: 'flat', rtId: 'rt-test', name: 'Test Flat', chargeType: 'Flat', ratePerUnit: '100.25' },
@@ -83,6 +84,17 @@ test('login validates credentials and protected routes reject missing, expired a
       assert.equal((await json(denied, envelope)).ok, false);
     }
   }
+});
+
+test('login normalizes email usernames and keeps legacy usernames unchanged', async () => {
+  const email = await request('/auth/login', 'POST', { username: ' Pengurus@Contoh.ID ', password: 'synthetic-password' }, null);
+  assert.equal(email.status, 200);
+  const result = await json(email, z.object({ ok: z.literal(true), data: z.object({
+    token: z.string(), user: z.object({ username: z.string() }).passthrough(),
+  }) }));
+  assert.equal(result.data.user.username, 'pengurus@contoh.id');
+  const legacy = await request('/auth/login', 'POST', { username: 'synthetic-admin', password: 'synthetic-password' }, null);
+  assert.equal(legacy.status, 200);
 });
 
 test('household CRUD preserves Restrict and reports conflicts and missing IDs', async () => {

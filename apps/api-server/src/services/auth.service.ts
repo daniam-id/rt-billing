@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../lib/prisma';
+import { normalizeEmail } from '../lib/identity';
 import { env } from '../config/env';
 import { HttpError } from '../types';
 
@@ -17,7 +18,8 @@ export interface LoginResult {
 const DUMMY_PASSWORD_HASH = '$2a$12$9CNHIOsG8Zqv4Ma5UEeyLeTawWs4KxPd7dH/KYQuraflFf8Kxd28G';
 
 export async function login(input: LoginInput): Promise<LoginResult> {
-  const user = await prisma.user.findUnique({ where: { username: input.username } });
+  const username = input.username.includes('@') ? normalizeEmail(input.username) : input.username;
+  const user = await prisma.user.findUnique({ where: { username } });
   const matches = await bcrypt.compare(input.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
   if (!user || !user.passwordHash || !matches) {
     throw new HttpError(401, 'Invalid credentials');
