@@ -20,7 +20,7 @@ router.post(
   validate(periodSchema, 'body'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const data = await service.initializePeriod(req.body.period);
+      const data = await service.initializePeriod(req.user!.rtId, req.body.period);
       res.status(201).json(ok(data));
     } catch (err) {
       next(err);
@@ -34,7 +34,7 @@ router.delete(
   validate(periodSchema.pick({ period: true }), 'params'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const data = await service.resetPeriod(req.params.period);
+      const data = await service.resetPeriod(req.user!.rtId, req.params.period);
       res.json(ok(data));
     } catch (err) {
       next(err);
@@ -49,7 +49,7 @@ router.put(
   validate(meterSchema, 'body'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const data = await service.updateMeter(req.params.id, req.body);
+      const data = await service.updateMeter(req.user!.rtId, req.params.id, req.body);
       res.json(ok(data));
     } catch (err) {
       next(err);
@@ -63,7 +63,7 @@ router.put(
   validate(idParam, 'params'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const data = await service.markPaid(req.params.id);
+      const data = await service.markPaid(req.user!.rtId, req.params.id);
       res.json(ok(data));
     } catch (err) {
       next(err);
@@ -78,7 +78,7 @@ router.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const period = typeof req.query.period === 'string' ? req.query.period : undefined;
-      const data = await service.listRecords(period);
+      const data = await service.listRecords(req.user!.rtId, period);
       res.json(ok(data));
     } catch (err) {
       next(err);

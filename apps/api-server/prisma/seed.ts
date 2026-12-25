@@ -9,12 +9,20 @@ async function main() {
   }
   console.log('Seeding synthetic demo data without updating existing records...');
 
-  // 1. Default admin user
+  // 1. Demo RT
+  const rt = await prisma.rt.upsert({
+    where: { id: 'demo-rt' },
+    update: {},
+    create: { id: 'demo-rt', name: 'RT Demo' },
+  });
+
+  // 2. Default admin user
   const adminPassword = await bcrypt.hash(process.env.DEMO_SEED_PASSWORD, 12);
   const admin = await prisma.user.upsert({
     where: { username: 'demo-admin' },
     update: {},
     create: {
+      rtId: rt.id,
       username: 'demo-admin',
       passwordHash: adminPassword,
       fullName: 'Synthetic Demo Administrator',
@@ -23,7 +31,7 @@ async function main() {
   });
   console.log(`  - Demo user: ${admin.username}`);
 
-  // 2. Bill types
+  // 3. Bill types
   const billTypes = [
     {
       name: 'Iuran Keamanan',
@@ -53,14 +61,14 @@ async function main() {
 
   for (const bt of billTypes) {
     await prisma.billType.upsert({
-      where: { name: bt.name },
+      where: { rtId_name: { rtId: rt.id, name: bt.name } },
       update: {},
-      create: bt,
+      create: { ...bt, rtId: rt.id },
     });
   }
   console.log(`  - ${billTypes.length} bill types seeded`);
 
-  // 3. Sample households
+  // 4. Sample households
   const households = [
     { houseNumber: 'SYN-01', headOfFamily: 'Synthetic Household 1', status: 'Active' },
     { houseNumber: 'SYN-02', headOfFamily: 'Synthetic Household 2', status: 'Active' },
@@ -71,9 +79,9 @@ async function main() {
 
   for (const h of households) {
     await prisma.household.upsert({
-      where: { houseNumber: h.houseNumber },
+      where: { rtId_houseNumber: { rtId: rt.id, houseNumber: h.houseNumber } },
       update: {},
-      create: h,
+      create: { ...h, rtId: rt.id },
     });
   }
   console.log(`  - ${households.length} households seeded`);

@@ -10,19 +10,52 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model Rt {
+  id        String   @id @default(cuid())
+  name      String
+  whatsapp  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users       User[]
+  households  Household[]
+  billTypes   BillType[]
+  billRecords BillRecord[]
+}
+
 model User {
-  id           String   @id @default(cuid())
-  username     String   @unique
-  passwordHash String
-  fullName     String?
-  role         String   @default("admin")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id             String   @id @default(cuid())
+  rtId           String
+  username       String   @unique
+  passwordHash   String?
+  fullName       String?
+  role           String   @default("admin")
+  sessionVersion Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  rt             Rt              @relation(fields: [rtId], references: [id], onDelete: Restrict)
+  passwordTokens PasswordToken[]
+}
+
+model PasswordToken {
+  id        String   @id @default(cuid())
+  userId    String
+  purpose   String // "password" | "email"
+  tokenHash String   @unique
+  newEmail  String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, purpose])
 }
 
 model Household {
   id           String   @id @default(cuid())
-  houseNumber  String   @unique
+  rtId         String
+  houseNumber  String
   headOfFamily String
   phone        String?
   address      String?
@@ -31,14 +64,18 @@ model Household {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  rt          Rt           @relation(fields: [rtId], references: [id], onDelete: Restrict)
   billRecords BillRecord[]
 
-  @@index([status])
+  @@unique([rtId, houseNumber])
+  @@unique([id, rtId])
+  @@index([rtId, status])
 }
 
 model BillType {
   id          String   @id @default(cuid())
-  name        String   @unique
+  rtId        String
+  name        String
   chargeType  String // "Flat" | "Variable"
   ratePerUnit Decimal
   unit        String?
@@ -47,11 +84,16 @@ model BillType {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  rt          Rt           @relation(fields: [rtId], references: [id], onDelete: Restrict)
   billRecords BillRecord[]
+
+  @@unique([rtId, name])
+  @@unique([id, rtId])
 }
 
 model BillRecord {
   id                  String    @id @default(cuid())
+  rtId                String
   householdId         String
   billTypeId          String
   periodMonth         String // "YYYY-MM"
@@ -66,10 +108,12 @@ model BillRecord {
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
-  household Household @relation(fields: [householdId], references: [id], onDelete: Restrict)
-  billType  BillType  @relation(fields: [billTypeId], references: [id], onDelete: Restrict)
+  rt        Rt        @relation(fields: [rtId], references: [id], onDelete: Restrict)
+  household Household @relation(fields: [householdId, rtId], references: [id, rtId], onDelete: Restrict)
+  billType  BillType  @relation(fields: [billTypeId, rtId], references: [id, rtId], onDelete: Restrict)
 
   @@unique([householdId, billTypeId, periodMonth])
+  @@index([rtId, periodMonth])
   @@index([householdId, periodMonth, paymentStat])
   @@index([periodMonth])
 }

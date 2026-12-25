@@ -37,6 +37,7 @@ test('seed refuses implicit execution and production even when demo opt-in is se
     assert.equal(await prisma.user.count(), 0);
     assert.equal(await prisma.household.count(), 0);
     assert.equal(await prisma.billType.count(), 0);
+    assert.equal(await prisma.rt.count(), 0);
   }
 });
 
@@ -45,7 +46,10 @@ test('explicit synthetic seed preserves edited accounts, households and tariffs 
     env: { ...process.env, DEMO_SEED: 'true', DEMO_SEED_PASSWORD: 'synthetic-seed-password' }, stdio: 'pipe',
   });
   seed();
+  const rt = await prisma.rt.findUniqueOrThrow({ where: { id: 'demo-rt' } });
+  assert.equal(rt.name, 'RT Demo');
   const user = await prisma.user.findFirstOrThrow();
+  assert.equal(user.rtId, 'demo-rt');
   const household = await prisma.household.findFirstOrThrow();
   const type = await prisma.billType.findFirstOrThrow();
   assert.match(household.houseNumber, /^SYN-/);

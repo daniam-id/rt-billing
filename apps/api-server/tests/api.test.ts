@@ -29,10 +29,12 @@ before(async () => {
   server = createApp().listen(0, '127.0.0.1');
   await new Promise<void>((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
-  await prisma.user.create({ data: { id: 'test-admin', username: 'synthetic-admin', passwordHash: await bcrypt.hash('synthetic-password', 12) } });
+  await prisma.rt.create({ data: { id: 'rt-test', name: 'RT Test' } });
+  await prisma.user.create({ data: { id: 'test-admin', rtId: 'rt-test', username: 'synthetic-admin', passwordHash: await bcrypt.hash('synthetic-password', 12) } });
+  await prisma.user.create({ data: { id: 'no-password', rtId: 'rt-test', username: 'no-password', passwordHash: null } });
   await prisma.billType.createMany({ data: [
-    { id: 'flat', name: 'Test Flat', chargeType: 'Flat', ratePerUnit: '100.25' },
-    { id: 'water', name: 'Test Water', chargeType: 'Variable', ratePerUnit: '0.1' },
+    { id: 'flat', rtId: 'rt-test', name: 'Test Flat', chargeType: 'Flat', ratePerUnit: '100.25' },
+    { id: 'water', rtId: 'rt-test', name: 'Test Water', chargeType: 'Variable', ratePerUnit: '0.1' },
   ] });
 });
 after(async () => {
@@ -53,6 +55,11 @@ test('login validates credentials and protected routes reject missing, expired a
     assert.equal(response.status, 'username' in body ? 401 : 400);
     assert.equal((await json(response, envelope)).ok, false);
   }
+  const wrong = await request('/auth/login', 'POST', { username: 'synthetic-admin', password: 'wrong' }, null);
+  const wrongBody = await json(wrong, z.object({ ok: z.literal(false), error: z.string() }));
+  const noPassword = await request('/auth/login', 'POST', { username: 'no-password', password: 'synthetic-password' }, null);
+  assert.equal(noPassword.status, 401);
+  assert.deepEqual(await json(noPassword, z.object({ ok: z.literal(false), error: z.string() })), wrongBody);
   const response = await request('/auth/login', 'POST', { username: 'synthetic-admin', password: 'synthetic-password' }, null);
   assert.equal(response.status, 200);
   const result = await json(response, z.object({ ok: z.literal(true), data: z.object({
@@ -62,7 +69,7 @@ test('login validates credentials and protected routes reject missing, expired a
   assert.equal(result.ok, true);
   assert.equal(result.data.user.username, 'synthetic-admin');
   assert.equal(result.data.user.passwordHash, undefined);
-  const expired = jwt.sign({ userId: 'test-admin', username: 'synthetic-admin', role: 'admin' }, process.env.JWT_SECRET!, { expiresIn: -1 });
+  const expired = jwt.sign({ userId: 'test-admin', username: 'synthetic-admin', role: 'admin', sessionVersion: 0 }, process.env.JWT_SECRET!, { expiresIn: -1 });
   const missingClaims = jwt.sign({ role: 'admin' }, process.env.JWT_SECRET!, { expiresIn: '1h' });
   for (const bearer of [null, 'invalid', expired, missingClaims]) {
     for (const [route, method, body] of [

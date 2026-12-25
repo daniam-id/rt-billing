@@ -15,7 +15,7 @@ router.get(
   validate(querySchema, 'query'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const data = await service.getDashboard(req.query.period as string);
+      const data = await service.getDashboard(req.user!.rtId, req.query.period as string);
       res.json(ok(data));
     } catch (err) {
       next(err);
@@ -23,9 +23,9 @@ router.get(
   }
 );
 
-router.get('/periods', async (_req: Request, res: Response, next: NextFunction) => {
+router.get('/periods', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const data = await service.listAvailablePeriods();
+    const data = await service.listAvailablePeriods(req.user!.rtId);
     res.json(ok(data));
   } catch (err) {
     next(err);

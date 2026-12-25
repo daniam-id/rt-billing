@@ -6,9 +6,9 @@ import { ok } from '../types';
 
 const router = Router();
 
-router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
+router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    res.json(ok(await service.listBillTypes()));
+    res.json(ok(await service.listBillTypes(req.user!.rtId)));
   } catch (error) {
     next(error);
   }
@@ -18,7 +18,7 @@ router.put('/:id', validate(z.object({ id: z.string().min(1) }), 'params'),
   validate(service.billTypeUpdateSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      res.json(ok(await service.updateBillType(req.params.id, req.body)));
+      res.json(ok(await service.updateBillType(req.user!.rtId, req.params.id, req.body)));
     } catch (error) {
       next(error);
     }

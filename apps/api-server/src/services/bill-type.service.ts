@@ -9,14 +9,14 @@ export const billTypeUpdateSchema = z.object({
   message: 'Provide ratePerUnit or isActive',
 });
 
-export async function listBillTypes() {
-  return prisma.billType.findMany({ orderBy: { name: 'asc' } });
+export async function listBillTypes(rtId: string) {
+  return prisma.billType.findMany({ where: { rtId }, orderBy: { name: 'asc' } });
 }
 
-export async function updateBillType(id: string, input: z.infer<typeof billTypeUpdateSchema>) {
+export async function updateBillType(rtId: string, id: string, input: z.infer<typeof billTypeUpdateSchema>) {
   const parsed = billTypeUpdateSchema.parse(input);
   return prisma.billType.update({
-    where: { id },
+    where: { id, rtId },
     data: {
       ratePerUnit: parsed.ratePerUnit === undefined ? undefined : money(parsed.ratePerUnit),
       isActive: parsed.isActive,

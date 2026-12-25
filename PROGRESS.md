@@ -20,6 +20,7 @@
 | 2026-12-12 | DAN-52 Cloudflare preparation | Operator cancelled Render in favor of Pages Direct Upload. Documented the build/upload, credential stop and local/public acceptance procedure; retained render.yaml as historical configuration. Clean demo install passed in 11.06s and production export in 23.74s on Node 24.15.0: 51 files, largest 172830 bytes, generated 404.html present without a custom page. Static login/dashboard/households/JS returned 200 and an unknown path 404; Chromium demo login/reloads passed with 93 same-origin requests and no API calls or page errors. Wrangler 4.173.1 whoami failed: expired session, no API-token/key environment variables. Upload stopped before project creation/deploy; no public URL or deployment ID exists. |
 | 2026-12-13 | DAN-52 Pages routing review | Operator authenticated Wrangler; runner confirmed OAuth with pages write access. Reproduced the obsolete catch-all rewrite in the exported artifact: Pages ignored it as an infinite loop while returning 404 for unknown paths. Removed the invalid rule and aligned the frontend Cloudflare README with Direct Upload. Rebuilt demo export in 12.89s: 50 files, largest 172830 bytes, generated 404.html and no stale redirects. Pages emulator returned 200 for login/dashboard/households/JS and 404 for an unknown path; Chromium login, direct navigation, reload and logout passed with 136 same-origin requests, no API calls or browser failures. Public deployment acceptance is recorded on DAN-52. |
 | 2026-12-25 | Multi-RT design | Wrote the design for per-RT data separation, self-registration and password recovery in docs/superpowers/specs/2026-12-25-multi-rt-registration-design.md. Revised after review: verified email change, RT rename, link lifetimes and session versioning. Owner approved the design on 2026-12-25. Implementation plan: docs/superpowers/plans/2026-12-25-multi-rt-registration.md. No application code changed yet. |
+| 2026-12-25 | Multi-RT Task 1 | Added `Rt` and `PasswordToken` models, per-RT `rtId` isolation across schema, migration, services, routes and auth (`sessionVersion` + `rtId` read from DB), seed and tests. Legacy rows migrate to "RT Pertama"; 36 API tests, typecheck, lint and builds pass. |
 
 ---
 
@@ -198,6 +199,13 @@ After `npm install` and `docker compose up --build`, run:
 ---
 
 ## Notes
+
+### Multi-RT Task 1 (2026-12-25)
+
+- Schema and migration `20261225120000_multi_rt`: `Rt`, `PasswordToken`, `rtId` on `User`/`Household`/`BillType`/`BillRecord`, composite uniqueness per RT, and composite `BillRecord` foreign keys to `(id, rtId)` so the database rejects mixed-RT bills. Legacy rows are assigned to one `Rt` (`rt-pertama`, "RT Pertama") without changing legacy column values; an empty database gets no `Rt`.
+- Every data service takes `rtId` as its first parameter; routes pass `req.user!.rtId` from `requireAuth`, which loads the user from the database and rejects missing users or mismatched `sessionVersion`. JWT claims are `{ userId, username, role, sessionVersion }`; `rtId` is never read from URL, body or query.
+- Login rejects missing accounts and null `passwordHash` with the same 401 response while still running a cost-12 bcrypt comparison; non-credential errors propagate to the error handler.
+- Seed creates `demo-rt` ("RT Demo") and upserts bill types/households by their new composite keys without overwriting existing rows. Tests use `rt-test`; worker commands keep their shape and call services with `rt-test`.
 
 ### DAN-40 integrated runtime and recovery (2026-12-11)
 

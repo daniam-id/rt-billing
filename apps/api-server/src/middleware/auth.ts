@@ -2,18 +2,21 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
 import { HttpError } from '../types';
+import { prisma } from '../lib/prisma';
 import { z } from 'zod';
 
 export interface AuthPayload {
   userId: string;
   username: string;
   role: string;
+  rtId: string;
 }
 
 const claimsSchema = z.object({
   userId: z.string().min(1),
   username: z.string().min(1),
   role: z.string().min(1),
+  sessionVersion: z.number().int(),
   exp: z.number().int(),
   iat: z.number().int(),
 });
@@ -27,7 +30,7 @@ declare global {
   }
 }
 
-export function requireAuth(req: Request, _res: Response, next: NextFunction): void {
+export async function requireAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) {
     return next(new HttpError(401, 'Missing or invalid Authorization header'));
@@ -38,13 +41,24 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
     return next(new HttpError(401, 'Empty bearer token'));
   }
 
+  let claims: z.infer<typeof claimsSchema>;
   try {
     const decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
-    const claims = claimsSchema.safeParse(decoded);
-    if (!claims.success) return next(new HttpError(401, 'Invalid or expired token'));
-    req.user = claims.data;
-    next();
+    const parsed = claimsSchema.safeParse(decoded);
+    if (!parsed.success) return next(new HttpError(401, 'Invalid or expired token'));
+    claims = parsed.data;
   } catch {
-    next(new HttpError(401, 'Invalid or expired token'));
+    return next(new HttpError(401, 'Invalid or expired token'));
   }
+
+  try {
+    const user = await prisma.user.findUnique({ where: { id: claims.userId } });
+    if (!user || user.sessionVersion !== claims.sessionVersion) {
+      return next(new HttpError(401, 'Invalid or expired token'));
+    }
+    req.user = { userId: user.id, username: user.username, role: user.role, rtId: user.rtId };
+  } catch (error) {
+    return next(error);
+  }
+  next();
 }

@@ -26,12 +26,12 @@ export interface InitializeResult {
   skipped: number;
 }
 
-export async function initializePeriod(periodMonth: string): Promise<InitializeResult> {
+export async function initializePeriod(rtId: string, periodMonth: string): Promise<InitializeResult> {
   assertPeriod(periodMonth);
 
   return ledgerTransaction(async (tx) => {
     const existing = await tx.billRecord.findFirst({
-      where: { periodMonth },
+      where: { rtId, periodMonth },
       select: { id: true },
     });
     if (existing) {
@@ -39,8 +39,8 @@ export async function initializePeriod(periodMonth: string): Promise<InitializeR
     }
 
     const [households, billTypes] = await Promise.all([
-      tx.household.findMany({ where: { status: 'Active' }, select: { id: true } }),
-      tx.billType.findMany({ where: { isActive: true } }),
+      tx.household.findMany({ where: { rtId, status: 'Active' }, select: { id: true } }),
+      tx.billType.findMany({ where: { rtId, isActive: true } }),
     ]);
 
     if (households.length === 0 || billTypes.length === 0) {
@@ -55,6 +55,7 @@ export async function initializePeriod(periodMonth: string): Promise<InitializeR
     }
     const records = households.flatMap((h) =>
       billTypes.map((bt) => ({
+        rtId,
         householdId: h.id,
         billTypeId: bt.id,
         periodMonth,
@@ -80,12 +81,12 @@ export interface ResetResult {
   deleted: number;
 }
 
-export async function resetPeriod(periodMonth: string): Promise<ResetResult> {
+export async function resetPeriod(rtId: string, periodMonth: string): Promise<ResetResult> {
   assertPeriod(periodMonth);
 
   return ledgerTransaction(async (tx) => {
     const paidCount = await tx.billRecord.count({
-      where: { periodMonth, paymentStat: 'Paid' },
+      where: { rtId, periodMonth, paymentStat: 'Paid' },
     });
     if (paidCount > 0) {
       throw new HttpError(
@@ -94,7 +95,7 @@ export async function resetPeriod(periodMonth: string): Promise<ResetResult> {
       );
     }
 
-    const result = await tx.billRecord.deleteMany({ where: { periodMonth } });
+    const result = await tx.billRecord.deleteMany({ where: { rtId, periodMonth } });
     return { periodMonth, deleted: result.count };
   });
 }
@@ -105,13 +106,13 @@ export interface MeterUpdateInput {
   notes?: string | null;
 }
 
-export async function updateMeter(id: string, input: MeterUpdateInput) {
+export async function updateMeter(rtId: string, id: string, input: MeterUpdateInput) {
   const result = meterSchema.safeParse(input);
   if (!result.success) throw new HttpError(400, 'Invalid meter readings', result.error.flatten());
   const parsed = result.data;
   return ledgerTransaction(async (tx) => {
     const record = await tx.billRecord.findUnique({
-      where: { id },
+      where: { id, rtId },
     });
     if (!record) throw new HttpError(404, 'Bill record not found');
     if (record.paymentStat === 'Paid') throw new HttpError(409, 'Paid bill records cannot be changed');
@@ -122,7 +123,7 @@ export async function updateMeter(id: string, input: MeterUpdateInput) {
     const totalAmount = meterAmount(record.ratePerUnitSnapshot, parsed.initialMeter, parsed.finalMeter);
 
     return tx.billRecord.update({
-      where: { id },
+      where: { id, rtId },
       data: {
         initialMeter: parsed.initialMeter,
         finalMeter: parsed.finalMeter,
@@ -133,9 +134,9 @@ export async function updateMeter(id: string, input: MeterUpdateInput) {
   });
 }
 
-export async function markPaid(id: string) {
+export async function markPaid(rtId: string, id: string) {
   return ledgerTransaction(async (tx) => {
-    const record = await tx.billRecord.findUnique({ where: { id } });
+    const record = await tx.billRecord.findUnique({ where: { id, rtId } });
     if (!record) throw new HttpError(404, 'Bill record not found');
     if (record.paymentStat === 'Paid') {
       return record; // idempotent
@@ -144,7 +145,7 @@ export async function markPaid(id: string) {
     if (record.chargeTypeSnapshot === 'Variable') {
       // Prisma Int reads truncate legacy SQLite REAL values; validate their original storage values.
       const [storedMeters] = await tx.$queryRaw<{ initialMeter: number | null; finalMeter: number | null }[]>`
-        SELECT "initialMeter", "finalMeter" FROM "BillRecord" WHERE "id" = ${id}`;
+        SELECT "initialMeter", "finalMeter" FROM "BillRecord" WHERE "id" = ${id} AND "rtId" = ${rtId}`;
       const meters = meterSchema.safeParse(storedMeters);
       if (!meters.success) throw new HttpError(400, 'Valid initial and final meters are required before payment');
       const expected = meterAmount(record.ratePerUnitSnapshot, meters.data.initialMeter, meters.data.finalMeter);
@@ -154,16 +155,16 @@ export async function markPaid(id: string) {
     }
 
     return tx.billRecord.update({
-      where: { id },
+      where: { id, rtId },
       data: { paymentStat: 'Paid', paidAt: new Date() },
     });
   });
 }
 
-export async function listRecords(periodMonth?: string) {
+export async function listRecords(rtId: string, periodMonth?: string) {
   if (periodMonth !== undefined) assertPeriod(periodMonth);
   return prisma.billRecord.findMany({
-    where: periodMonth ? { periodMonth } : undefined,
+    where: { rtId, ...(periodMonth ? { periodMonth } : {}) },
     include: { household: true, billType: true },
     orderBy: [{ periodMonth: 'desc' }, { household: { houseNumber: 'asc' } }],
   });
