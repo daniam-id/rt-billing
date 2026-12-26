@@ -14,6 +14,7 @@ const config: Config = {
         border: {
           DEFAULT: '#E2E8F0',
           strong: '#CBD5E1',
+          control: '#7C8A9E',
         },
         text: {
           primary: '#0F172A',
@@ -64,16 +65,11 @@ const config: Config = {
           from: { transform: 'translateX(100%)' },
           to: { transform: 'translateX(0)' },
         },
-        'fade-up': {
-          from: { opacity: '0', transform: 'translateY(12px)' },
-          to: { opacity: '1', transform: 'translateY(0)' },
-        },
       },
       animation: {
         'fade-in': 'fade-in 150ms ease-out',
         'dialog-in': 'dialog-in 200ms cubic-bezier(0.16, 1, 0.3, 1)',
-        'drawer-in': 'drawer-in 250ms cubic-bezier(0.16, 1, 0.3, 1)',
-        'fade-up': 'fade-up 500ms cubic-bezier(0.16, 1, 0.3, 1) both',
+        'drawer-in': 'drawer-in 200ms cubic-bezier(0.16, 1, 0.3, 1)',
       },
     },
   },
