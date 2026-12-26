@@ -1,5 +1,3 @@
-// Shared API response helpers
-
 export interface ApiSuccess<T> {
   ok: true;
   data: T;
