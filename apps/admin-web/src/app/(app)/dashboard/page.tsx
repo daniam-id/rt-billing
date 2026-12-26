@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDashboard, useBillingRecords } from '@/hooks/useBilling';
 import { useInitializePeriod, useResetPeriod, getErrorMessage } from '@/hooks/useMutations';
 import { KPIGrid, KPISkeleton } from '@/components/KPIGrid';
@@ -13,6 +13,10 @@ import { QueryStatus } from '@/components/QueryStatus';
 
 export default function DashboardPage() {
   const [period, setPeriod] = useState('');
+  const [periodReady, setPeriodReady] = useState(false);
+  useEffect(() => {
+    setPeriodReady(true);
+  }, []);
   const dashboard = useDashboard(period);
   const records = useBillingRecords(period);
   const initialize = useInitializePeriod();
@@ -102,7 +106,12 @@ export default function DashboardPage() {
       <GettingStarted />
 
       <section aria-label="Billing performance" className="space-y-3">
-        <QueryStatus label="KPI" query={dashboard} enabled={Boolean(period)} skeleton={<KPISkeleton />} />
+        <QueryStatus
+          label="KPI"
+          query={dashboard}
+          enabled={Boolean(period) || !periodReady}
+          skeleton={<KPISkeleton />}
+        />
         {period && dashboard.data !== undefined && <KPIGrid kpi={dashboard.data} />}
       </section>
 
@@ -111,7 +120,12 @@ export default function DashboardPage() {
           <h2 className="text-base font-semibold text-text-primary">Bills and payments</h2>
           <p className="text-sm text-text-secondary">Every bill and payment for the selected period.</p>
         </div>
-        <QueryStatus label="transactions" query={records} enabled={Boolean(period)} skeleton={<TableSkeleton />} />
+        <QueryStatus
+          label="transactions"
+          query={records}
+          enabled={Boolean(period) || !periodReady}
+          skeleton={<TableSkeleton />}
+        />
         {period && records.data !== undefined && (
           <TransactionTable key={period} records={records.data} stale={records.isError} />
         )}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import axios from 'axios';
 import { z } from 'zod';
 import { BillType, useBillTypes, useCreateBillType, useUpdateBillType } from '@/hooks/useBillTypes';
@@ -9,6 +9,8 @@ import { formatIDR } from '@/lib/billing';
 import { QueryStatus } from '@/components/QueryStatus';
 import { TableSkeleton } from '@/components/TransactionTable';
 import { Alert, Badge, Button, EmptyState, Input, PageHeader, Select } from '@/components/ui';
+import { gsap, useGSAP } from '@/lib/gsap';
+import { MOTION, prefersReducedMotion } from '@/lib/motion';
 import { IconPlus, IconReceipt } from '@/components/icons';
 
 const rateSchema = z
@@ -67,6 +69,7 @@ function RateForm({ type, stale }: { type: BillType; stale: boolean }) {
   return (
     <form
       aria-label={type.name}
+      data-rate-card={type.id}
       onSubmit={submit}
       noValidate
       className="space-y-4 rounded-xl border border-border bg-canvas p-5"
@@ -278,6 +281,49 @@ function AddBillTypeForm({ stale }: { stale: boolean }) {
 
 export default function InvoicesPage() {
   const types = useBillTypes();
+  const gridRef = useRef<HTMLDivElement>(null);
+  const seenRef = useRef<Set<string> | null>(null);
+
+  useGSAP(
+    () => {
+      const root = gridRef.current;
+      if (!root) return;
+      const cards = gsap.utils.toArray<HTMLElement>('[data-rate-card]', root);
+      const ids = cards.map((card) => card.dataset.rateCard ?? '');
+      if (prefersReducedMotion()) {
+        seenRef.current = new Set(ids);
+        return;
+      }
+      if (seenRef.current === null) {
+        if (cards.length) {
+          gsap.fromTo(
+            cards,
+            { opacity: 0, y: 8 },
+            {
+              opacity: 1,
+              y: 0,
+              duration: 0.26,
+              ease: MOTION.ease.out,
+              stagger: { amount: Math.min(0.2, Math.max(0, (cards.length - 1) * 0.04)) },
+              clearProps: 'opacity,transform',
+            }
+          );
+        }
+      } else {
+        const fresh = cards.filter((card) => !seenRef.current!.has(card.dataset.rateCard ?? ''));
+        if (fresh.length) {
+          gsap.fromTo(
+            fresh,
+            { opacity: 0, y: 8 },
+            { opacity: 1, y: 0, duration: 0.28, ease: MOTION.ease.out, clearProps: 'opacity,transform' }
+          );
+        }
+      }
+      seenRef.current = new Set(ids);
+    },
+    { dependencies: [types.data], scope: gridRef }
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -301,7 +347,7 @@ export default function InvoicesPage() {
               />
             </div>
           ) : (
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div ref={gridRef} className="grid gap-4 lg:grid-cols-2">
               {types.data.map((type) => (
                 <RateForm key={type.id} type={type} stale={types.isError} />
               ))}

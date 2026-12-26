@@ -27,11 +27,11 @@ export function CTAButton({
   className?: string;
 }) {
   const base =
-    'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-5 py-2.5 text-sm font-medium transition-colors duration-150';
+    'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-5 py-2.5 text-sm font-medium transition-[background-color,border-color,color,transform] duration-150 ease-out motion-safe:active:scale-[0.98]';
   const styles =
     variant === 'primary'
       ? 'border-brand bg-brand text-white hover:bg-brand-hover active:bg-brand-active'
-      : 'border-border-control bg-canvas text-text-primary hover:border-text-secondary hover:bg-surface';
+      : 'border-border-control bg-canvas text-text-primary hover:border-text-secondary hover:bg-surface active:bg-slate-100';
   return (
     <Link href={href} className={`${base} ${styles} ${className}`}>
       {label}

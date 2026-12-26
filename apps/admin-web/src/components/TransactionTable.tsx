@@ -1,15 +1,42 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { BillRecord } from '@/hooks/useBilling';
 import { getErrorMessage, useCheckPayment, useMarkPaid, usePaymentState } from '@/hooks/useMutations';
 import { formatDateTime, formatIDR, metersReady } from '@/lib/billing';
 import { Badge, Button, EmptyState, Input, Select, Spinner, Td, Th } from './ui';
 import { MeterEditor } from './MeterEditor';
+import { FadeIn } from './motion/FadeIn';
+import { gsap, useGSAP } from '@/lib/gsap';
+import { MOTION, prefersReducedMotion } from '@/lib/motion';
 import { IconInbox, IconSearch } from './icons';
 
 function StatusBadge({ stat }: { stat: BillRecord['paymentStat'] }) {
-  return <Badge variant={stat === 'Paid' ? 'paid' : stat === 'Overdue' ? 'overdue' : 'pending'}>{stat}</Badge>;
+  const ref = useRef<HTMLSpanElement>(null);
+  const previous = useRef(stat);
+
+  useGSAP(
+    () => {
+      if (previous.current === stat) return;
+      previous.current = stat;
+      const el = ref.current;
+      if (!el || prefersReducedMotion()) return;
+      gsap.fromTo(
+        el,
+        { scale: 0.9, opacity: 0.5 },
+        { scale: 1, opacity: 1, duration: 0.26, ease: MOTION.ease.out, clearProps: 'opacity,transform' }
+      );
+    },
+    { dependencies: [stat], scope: ref }
+  );
+
+  return (
+    <span ref={ref} className="inline-flex">
+      <Badge variant={stat === 'Paid' ? 'paid' : stat === 'Overdue' ? 'overdue' : 'pending'} className="min-w-[80px] justify-center">
+        {stat}
+      </Badge>
+    </span>
+  );
 }
 
 function PaymentControl({ record, disabled }: { record: BillRecord; disabled: boolean }) {
@@ -32,8 +59,9 @@ function PaymentControl({ record, disabled }: { record: BillRecord; disabled: bo
         : `Payment ${record.id} saved.`
       : null;
 
+  const hasMessage = Boolean(error || notice);
   return (
-    <div className="ml-auto min-w-[140px] max-w-xs space-y-2">
+    <div className="ml-auto flex min-h-11 min-w-[140px] max-w-xs flex-col items-end lg:min-h-9">
       {record.paymentStat !== 'Paid' && (
         <Button
           disabled={disabled || needsCheck || pending}
@@ -55,23 +83,26 @@ function PaymentControl({ record, disabled }: { record: BillRecord; disabled: bo
           variant="secondary"
           onClick={() => check.mutate({ id: record.id, period: record.periodMonth })}
           disabled={pending}
+          className="mt-2"
         >
           {checking ? 'Checking status…' : 'Check payment status'}
         </Button>
       )}
-      <div id={`payment-${record.id}`}>
+      <div id={`payment-${record.id}`} className={hasMessage ? 'mt-2' : undefined}>
         {error && (
-          <p role="alert" className="break-words text-left text-xs text-danger">
+          <FadeIn as="p" role="alert" className="break-words text-left text-xs text-danger">
             {error}
-          </p>
+          </FadeIn>
         )}
         {notice && (
-          <p role="status" className="break-words text-left text-xs text-text-secondary">
+          <FadeIn as="p" role="status" className="break-words text-left text-xs text-text-secondary">
             {notice}
-          </p>
+          </FadeIn>
         )}
         {record.paymentStat === 'Paid' && !notice && (
-          <span className="text-xs text-text-secondary">Payment recorded</span>
+          <span className="inline-flex min-h-11 items-center text-xs text-text-secondary lg:min-h-9">
+            Payment recorded
+          </span>
         )}
       </div>
     </div>
@@ -82,7 +113,7 @@ function TransactionRow({ record: r, readOnly, stale }: { record: BillRecord; re
   const [meterDirty, setMeterDirty] = useState(false);
   const ready = r.billType.chargeType === 'Flat' || metersReady(r);
   return (
-    <tr className="transition-colors hover:bg-surface/70">
+    <tr data-row className="transition-colors duration-100 hover:bg-surface/70">
       {readOnly && <Td className="whitespace-nowrap font-mono text-xs text-text-secondary">{r.periodMonth}</Td>}
       <Td className="whitespace-nowrap font-mono text-xs font-medium sm:text-sm">{r.household.houseNumber}</Td>
       <Td className="min-w-[120px] max-w-xs break-words">{r.household.headOfFamily}</Td>
@@ -132,6 +163,7 @@ export function TransactionTable({
   const [statusFilter, setStatusFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const tableRef = useRef<HTMLDivElement>(null);
   const billTypes = useMemo(
     () => Array.from(new Map(records.map((r) => [r.billType.id, r.billType.name])).entries()),
     [records]
@@ -142,6 +174,31 @@ export function TransactionTable({
       (typeFilter === 'all' || r.billType.id === typeFilter) &&
       `${r.household.houseNumber} ${r.household.headOfFamily}`.toLowerCase().includes(search.trim().toLowerCase())
   );
+  const filterKey = `${statusFilter}|${typeFilter}`;
+  const hasRows = filtered.length > 0;
+
+  useGSAP(
+    () => {
+      const root = tableRef.current;
+      if (!root) return;
+      const rows = gsap.utils.toArray<HTMLElement>('tbody tr[data-row]', root);
+      if (!rows.length || prefersReducedMotion()) return;
+      gsap.fromTo(
+        rows,
+        { opacity: 0, y: 6 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.24,
+          ease: MOTION.ease.out,
+          stagger: { amount: Math.min(0.28, Math.max(0, (rows.length - 1) * 0.025)) },
+          clearProps: 'opacity,transform',
+        }
+      );
+    },
+    { dependencies: [filterKey, hasRows], revertOnUpdate: true, scope: tableRef }
+  );
+
   function clearFilters() {
     setSearch('');
     setTypeFilter('all');
@@ -161,7 +218,7 @@ export function TransactionTable({
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-canvas">
+    <div ref={tableRef} className="overflow-hidden rounded-xl border border-border bg-canvas">
       <div className="flex flex-wrap items-end gap-3 border-b border-border bg-surface p-3 sm:p-4">
         <label className="w-full text-xs font-medium text-text-secondary sm:max-w-xs">
           Search house or family

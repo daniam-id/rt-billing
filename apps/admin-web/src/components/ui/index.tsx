@@ -10,6 +10,7 @@ import {
   ThHTMLAttributes,
 } from 'react';
 import { IconAlertCircle, IconAlertTriangle, IconCheckCircle, IconInfo, IconLoader } from '@/components/icons';
+import { FadeIn } from '@/components/motion/FadeIn';
 
 export function Button({
   className,
@@ -19,7 +20,7 @@ export function Button({
   variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'danger-solid';
 }) {
   const base =
-    'inline-flex min-h-11 lg:min-h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors duration-150 select-none disabled:cursor-not-allowed disabled:opacity-50';
+    'inline-flex min-h-11 lg:min-h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-3.5 py-2 text-sm font-medium transition-[background-color,border-color,color,transform] duration-150 ease-out select-none disabled:cursor-not-allowed disabled:opacity-50 motion-safe:enabled:active:scale-[0.98]';
   const variants = {
     primary: 'border-brand bg-brand text-white hover:bg-brand-hover active:bg-brand-active',
     secondary: 'border-border-control bg-canvas text-text-primary hover:border-text-secondary hover:bg-surface active:bg-slate-100',
@@ -31,7 +32,7 @@ export function Button({
 }
 
 const fieldBase =
-  'w-full min-h-11 lg:min-h-9 rounded-lg border border-border-control bg-canvas px-3 py-2 text-[16px] lg:text-sm text-text-primary transition-colors placeholder:text-text-muted hover:border-text-secondary focus:border-brand disabled:cursor-not-allowed disabled:border-border disabled:bg-surface disabled:text-text-muted aria-[invalid=true]:border-danger aria-[invalid=true]:focus:border-danger';
+  'w-full min-h-11 lg:min-h-9 rounded-lg border border-border-control bg-canvas px-3 py-2 text-[16px] lg:text-sm text-text-primary transition-[border-color,background-color] duration-150 ease-out placeholder:text-text-muted hover:border-text-secondary focus:border-brand disabled:cursor-not-allowed disabled:border-border disabled:bg-surface disabled:text-text-muted aria-[invalid=true]:border-danger aria-[invalid=true]:focus:border-danger';
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={clsx(fieldBase, props.className)} />;
@@ -42,7 +43,15 @@ export function Select(props: SelectHTMLAttributes<HTMLSelectElement> & { childr
 }
 
 export type BadgeVariant = 'paid' | 'pending' | 'overdue' | 'active' | 'vacant' | 'neutral';
-export function Badge({ children, variant = 'neutral' }: { children: ReactNode; variant?: BadgeVariant }) {
+export function Badge({
+  children,
+  variant = 'neutral',
+  className,
+}: {
+  children: ReactNode;
+  variant?: BadgeVariant;
+  className?: string;
+}) {
   const styles: Record<BadgeVariant, string> = {
     paid: 'border-success-border bg-success-soft text-success',
     pending: 'border-warning-border bg-warning-soft text-warning',
@@ -57,7 +66,8 @@ export function Badge({ children, variant = 'neutral' }: { children: ReactNode; 
       className={clsx(
         'inline-flex items-center gap-1.5 whitespace-nowrap border px-2 py-0.5 text-xs font-medium sm:px-2.5',
         variant === 'neutral' ? 'rounded-md' : 'rounded-full',
-        styles[variant]
+        styles[variant],
+        className
       )}
     >
       {showDot && <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />}
@@ -103,7 +113,7 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={clsx('flex flex-col items-center justify-center px-4 py-12 text-center', className)}>
+    <FadeIn className={clsx('flex flex-col items-center justify-center px-4 py-12 text-center', className)}>
       {icon && (
         <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface text-text-muted">
           {icon}
@@ -112,7 +122,7 @@ export function EmptyState({
       <p className="text-sm font-semibold text-text-primary">{title}</p>
       {hint && <p className="mt-1 max-w-sm text-sm text-text-secondary">{hint}</p>}
       {action && <div className="mt-4">{action}</div>}
-    </div>
+    </FadeIn>
   );
 }
 
@@ -141,7 +151,7 @@ export function Alert({
   const style = alertStyles[tone];
   const Icon = style.Icon;
   return (
-    <div
+    <FadeIn
       role={role ?? (tone === 'error' || tone === 'warning' ? 'alert' : 'status')}
       className={clsx(
         'flex items-start gap-2.5 text-sm',
@@ -151,7 +161,7 @@ export function Alert({
     >
       <Icon className="mt-0.5 h-4 w-4 shrink-0" />
       <div className="min-w-0 flex-1">{children}</div>
-    </div>
+    </FadeIn>
   );
 }
 

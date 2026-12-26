@@ -19,7 +19,7 @@ Reading this as: a bookkeeping admin dashboard and public product page for RT/RW
 
 - **ENERGY 1 (calm):** the product is a utility used monthly, often in daylight and often on a phone. The page states what it does and gets out of the way.
 - **RHYTHM 2 (consistent with a few breaks):** the app shell is consistent; landing sections alternate asymmetric copy-and-panel layouts, ruled lists, a centered FAQ, and a closing band instead of repeating one card grid.
-- **MOTION 2 (state transitions only):** 150ms color transitions on hover and focus, 200ms dialog and drawer open, and a loading pulse. No entrance choreography, scroll reveal, parallax, or looping decoration.
+- **MOTION 2 (state transitions and feedback):** GSAP-driven transitions for route changes, dialogs, drawers, tabs, accordions, reveals, and data updates, all between 120ms and 500ms with power2/power3 easing. No decorative loops, parallax, or scroll-jacking.
 
 ## Palette
 
@@ -73,6 +73,60 @@ R-21: light-only. Reason: the product is a paper-ledger replacement read in dayl
 - **Modals:** native `<dialog>`, focus moved inside, Escape closes, backdrop click closes, focus returns to the trigger. Mobile navigation uses a drawer.
 - **States:** every data view has empty, loading, and error states that name the cause and the next action.
 
+## Motion
+
+Motion is feedback, not decoration. Every animation either confirms an action, shows where a change came from, or keeps the eye on the number that changed. The system is built on GSAP 3.15 with `@gsap/react`; tokens live in `apps/admin-web/src/lib/motion.ts` and plugin registration in `apps/admin-web/src/lib/gsap.ts` (defaults: `power2.out`, 0.24s; `ScrollTrigger.config({ ignoreMobileResize: true })`).
+
+### Tokens
+
+| Token | Value | Use |
+|---|---|---|
+| `duration.press` | 0.12s | Button press scale |
+| `duration.fast` | 0.15s | Hover and focus color, icon swap |
+| `duration.base` | 0.2s | Fade-in for notices, empty and error states |
+| `duration.page` | 0.24s | Route transition |
+| `duration.modal` | 0.24s | Dialog open |
+| `duration.drawer` | 0.3s | Mobile navigation drawer |
+| `duration.reveal` | 0.42s | Landing scroll reveal |
+| `duration.count` | 0.5s | KPI count-up |
+| `duration.exit` | 0.14s | Dialog and row exit |
+| `duration.accordion` | 0.28s | FAQ and GettingStarted expand and collapse |
+| `ease.out` | `power2.out` | Default enter and state change |
+| `ease.outStrong` | `power3.out` | Reveals and count-up |
+| `ease.inOut` | `power2.inOut` | Sliding indicators, accordion height |
+| `ease.in` | `power2.in` | Exits |
+| `ease.linear` | `none` | Progress bar scaleX |
+| `distance.micro` | 4px | FadeIn rise |
+| `distance.page` | 8px | Route transition rise |
+| `distance.reveal` | 12px | Scroll reveal rise |
+| `distance.dialog` | 8px | Dialog rise |
+| `scale.press` | 0.98 | Enabled button press |
+| `scale.dialog` | 0.98 | Dialog open start |
+| `scale.dialogExit` | 0.99 | Dialog exit end |
+| `stagger.tight` / `stagger.base` | 0.04s / 0.06s | Table rows / reveal groups |
+
+### What moves and why
+
+- **Route changes:** `PageTransition` fades and rises content 8px over 0.24s on pathname change in `ProtectedShell` and `PublicCard`; the main scroll area resets to top. The shell and sidebar stay still so navigation does not flash.
+- **Press and hover:** enabled buttons scale to 0.98 for 0.12s on press; hover and focus colors transition in 150ms; landing nav links draw a 1px underline with `scaleX`; table rows change background in 100ms.
+- **Dialogs:** native `<dialog>` stays mounted; opening runs a 0.24s timeline (backdrop alpha 0 to 0.4 via `--backdrop-alpha`, panel opacity 0 to 1, y 8 to 0, scale 0.98 to 1); closing runs a 0.14s exit (opacity to 0, scale to 0.99) while snapshot props keep content stable, then closes. Focus moves inside, Escape and backdrop click close, focus returns to the trigger, and body scroll locks while open. Hidden drawers close instantly.
+- **Sidebar and drawer:** the 3px active indicator slides between items with GSAP (x, y, height) instead of jumping; the mobile drawer opens and closes in 0.3s; the RT name line keeps a constant height so renaming does not shift the nav.
+- **Tabs:** the product-tour tab indicator slides in x, y, width, and height over 0.24s `power2.inOut`; the panel fades in.
+- **Accordion:** FAQ answers and the GettingStarted panel animate height with `power2.inOut` (0.28s) and rotate the chevron; collapse finishes before unmount.
+- **Scroll reveals:** landing section groups fade and rise 12px once when they enter the viewport (`ScrollTrigger` `once: true`, 0.42s `power3.out`, 0.06s stagger). Nothing is hidden in CSS: content is visible without JavaScript, and GSAP only sets the start state when it runs.
+- **Numbers and progress:** KPI figures count from the previous value to the new one over 0.5s with `formatMoney` rounding so tabular numerals never jitter; the collection progress bar animates `scaleX` from its previous ratio so the change reads as continuity, not a reset.
+- **Loading, empty, and error states:** skeletons keep the 1.5s pulse; the loading pill sits on the skeleton's top border; background refreshes show a fixed bottom-right pill after a 180ms delay so fast refetches do not flash; notices, empty states, and error states fade in over 0.2s.
+- **Tables and rows:** rows stagger in at 0.04s when the filter or data set changes; a new household row enters; a deleted row fades out before the mutation and restores on error; status badges pop when they change; the payment control reserves its message line so marking paid does not shift the row.
+- **Icon swap:** the password visibility toggle crossfades and scales between eye and eye-off over 0.2s.
+
+### Reduced motion
+
+`prefersReducedMotion()` is checked before every GSAP animation: under `prefers-reduced-motion: reduce`, animations are skipped entirely and the final state is applied immediately (dialogs, accordions, tabs, reveals, count-up, and page transitions are instant). The global CSS rule also collapses animation and transition durations to near zero. Content is never gated on motion.
+
+### Performance and restraint
+
+Only `transform` and `opacity` are animated, except accordion height and the dialog backdrop color variable. `useGSAP` scopes and reverts every tween on unmount. There are no infinite decorative loops, parallax, scroll-jacking, or pinned sections. Reveals fire once and clear their inline styles. `ScrollTrigger.refresh()` runs after fonts load.
+
 ## Icons
 
 Custom 24px stroke icons at 1.75 weight, drawn for the product's objects: house, receipt, ledger, droplet, lock, shield, calendar, wallet, and meter. No sparkles, stars, lightning, robots, or orbs. Icons are paired with text and marked `aria-hidden` when decorative.
@@ -97,3 +151,10 @@ Custom 24px stroke icons at 1.75 weight, drawn for the product's objects: house,
 - **Why a summary panel instead of four stat cards?** The treasurer's first question is "how much is collected?", so one figure leads and three supporting metrics follow.
 - **Why a ruled guarantees list instead of four cards?** The guarantees are rules, not features; rules read better as a list with one shared container.
 - **Why a three-group footer?** The product has a brand block and two real link groups; a four-column template would add empty columns.
+- **Why GSAP?** One timeline and easing system covers React transitions, ScrollTrigger reveals, and `matchMedia` reduced-motion handling with scoped cleanup, without adding a second animation library.
+- **Why MOTION 2 instead of more?** The product is a monthly ledger; motion confirms state changes and never competes with the numbers.
+- **Why no parallax, scroll-jacking, or loops?** They slow a treasurer on a phone and add no information to a ledger.
+- **Why 0.24s route and dialog transitions?** Long enough to read as movement, short enough that a treasurer marking a payment never waits on the interface.
+- **Why a 0.98 press scale?** It is visible on a 44px touch target without looking bouncy; 0.95 reads as a toy.
+- **Why do reveals fire once?** Re-animating content on every scroll back is distraction; the reveal is an entrance, not a loop.
+- **Why instant under reduced motion?** Motion sensitivity is real, and the ledger must remain fully usable with zero animation.

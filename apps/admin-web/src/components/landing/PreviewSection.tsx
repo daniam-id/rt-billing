@@ -1,8 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/ui';
 import { SectionHeading } from './shared';
+import { FadeIn } from '@/components/motion/FadeIn';
+import { useReveal } from '@/components/motion/useReveal';
+import { gsap } from '@/lib/gsap';
+import { MOTION, prefersReducedMotion } from '@/lib/motion';
 import { IconDashboard, IconHouseholds, IconLedger, IconReceipt } from '@/components/icons';
 
 type TabId = 'dashboard' | 'warga' | 'tagihan' | 'buku-besar';
@@ -237,6 +241,63 @@ function BukuBesarPanel() {
 
 export function PreviewSection() {
   const [active, setActive] = useState<TabId>('dashboard');
+  const introRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const tablistRef = useRef<HTMLDivElement>(null);
+  const indicatorRef = useRef<HTMLSpanElement>(null);
+  const firstRun = useRef(true);
+  const tweenRef = useRef<gsap.core.Tween | null>(null);
+
+  useReveal(introRef);
+  useReveal(panelRef);
+
+  function placeIndicator(animate: boolean) {
+    const list = tablistRef.current;
+    const indicator = indicatorRef.current;
+    if (!list || !indicator) return;
+    const button = list.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (!button || !button.offsetWidth) {
+      gsap.set(indicator, { autoAlpha: 0 });
+      return;
+    }
+    const next = {
+      x: button.offsetLeft,
+      y: button.offsetTop,
+      width: button.offsetWidth,
+      height: button.offsetHeight,
+    };
+    gsap.set(indicator, { autoAlpha: 1 });
+    if (!animate || prefersReducedMotion()) {
+      tweenRef.current?.kill();
+      gsap.set(indicator, next);
+      return;
+    }
+    tweenRef.current?.kill();
+    tweenRef.current = gsap.to(indicator, {
+      ...next,
+      duration: 0.28,
+      ease: MOTION.ease.outStrong,
+      overwrite: 'auto',
+    });
+  }
+
+  useEffect(() => {
+    placeIndicator(!firstRun.current);
+    firstRun.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
+
+  useEffect(() => {
+    const list = tablistRef.current;
+    if (!list) return;
+    const observer = new ResizeObserver(() => placeIndicator(false));
+    observer.observe(list);
+    return () => {
+      observer.disconnect();
+      tweenRef.current?.kill();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function onTabKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, index: number) {
     let next = index;
@@ -254,7 +315,7 @@ export function PreviewSection() {
   return (
     <section id="dashboard" className="scroll-mt-16 border-b border-border bg-surface py-16 md:py-24">
       <div className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:gap-12 lg:px-8">
-        <div className="min-w-0">
+        <div ref={introRef} className="min-w-0">
           <SectionHeading
             size="md"
             title="Dashboard, warga, tagihan, dan buku besar"
@@ -266,7 +327,7 @@ export function PreviewSection() {
           </p>
         </div>
 
-        <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-canvas">
+        <div ref={panelRef} className="min-w-0 overflow-hidden rounded-xl border border-border bg-canvas">
           <div className="flex items-center justify-between gap-2 border-b border-border bg-surface px-4 py-2.5">
             <p className="text-xs font-medium text-text-secondary">Pratinjau antarmuka</p>
             <span className="rounded-md border border-border bg-canvas px-2 py-0.5 text-[11px] text-text-muted">
@@ -276,10 +337,16 @@ export function PreviewSection() {
 
           <div className="flex flex-col md:flex-row">
             <div
+              ref={tablistRef}
               role="tablist"
               aria-label="Pratinjau halaman"
-              className="flex gap-1 overflow-x-auto border-b border-border bg-surface p-2 md:w-48 md:shrink-0 md:flex-col md:border-b-0 md:border-r md:p-3"
+              className="relative flex gap-1 overflow-x-auto border-b border-border bg-surface p-2 md:w-48 md:shrink-0 md:flex-col md:border-b-0 md:border-r md:p-3"
             >
+              <span
+                ref={indicatorRef}
+                aria-hidden="true"
+                className="pointer-events-none absolute left-0 top-0 rounded-lg bg-brand-soft opacity-0"
+              />
               {TABS.map(({ id, label, Icon }, index) => {
                 const selected = active === id;
                 return (
@@ -293,9 +360,9 @@ export function PreviewSection() {
                     tabIndex={selected ? 0 : -1}
                     onClick={() => setActive(id)}
                     onKeyDown={(e) => onTabKeyDown(e, index)}
-                    className={`flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors ${
+                    className={`relative z-10 flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors duration-150 ${
                       selected
-                        ? 'bg-brand-soft font-semibold text-brand'
+                        ? 'font-semibold text-brand'
                         : 'text-text-secondary hover:bg-canvas hover:text-text-primary'
                     }`}
                   >
@@ -310,14 +377,14 @@ export function PreviewSection() {
               id="preview-panel"
               role="tabpanel"
               aria-labelledby={`preview-tab-${active}`}
-              className="min-h-[360px] min-w-0 flex-1 overflow-x-auto p-4 md:min-h-[420px] md:p-6"
+              className="min-h-[360px] min-w-0 flex-1 overflow-x-auto p-4 md:min-h-[440px] md:p-6"
             >
-              <div key={active} className="motion-safe:animate-fade-in">
+              <FadeIn key={active} y={6} duration={0.22}>
                 {active === 'dashboard' && <DashboardPanel />}
                 {active === 'warga' && <WargaPanel />}
                 {active === 'tagihan' && <TagihanPanel />}
                 {active === 'buku-besar' && <BukuBesarPanel />}
-              </div>
+              </FadeIn>
             </div>
           </div>
         </div>

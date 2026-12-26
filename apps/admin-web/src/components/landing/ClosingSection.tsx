@@ -1,8 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { BrandMark, CTAButton, SectionHeading } from './shared';
+import { useReveal, useRevealGroup } from '@/components/motion/useReveal';
+import { gsap, useGSAP } from '@/lib/gsap';
+import { MOTION, prefersReducedMotion } from '@/lib/motion';
 import { IconPlus } from '@/components/icons';
 
 const faqs: [string, string][] = [
@@ -41,18 +44,69 @@ function FaqItem({
   onToggle: () => void;
   id: string;
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const first = useRef(true);
+  const tweenRef = useRef<gsap.core.Timeline | null>(null);
+  const initialHeight = useRef(open ? 'auto' : 0).current;
+  const initialOpacity = useRef(open ? 1 : 0).current;
+
+  useGSAP(
+    () => {
+      const panel = panelRef.current;
+      const inner = innerRef.current;
+      if (!panel || !inner) return;
+      if (first.current) {
+        first.current = false;
+        return;
+      }
+      tweenRef.current?.kill();
+      if (prefersReducedMotion()) {
+        gsap.set(panel, { height: open ? 'auto' : 0 });
+        gsap.set(inner, { opacity: open ? 1 : 0 });
+        return;
+      }
+      const current = panel.getBoundingClientRect().height;
+      const target = open ? inner.offsetHeight : 0;
+      const tl = gsap.timeline();
+      tl.fromTo(
+        panel,
+        { height: current },
+        {
+          height: target,
+          duration: MOTION.duration.accordion,
+          ease: MOTION.ease.inOut,
+          onComplete: () => {
+            if (open) gsap.set(panel, { height: 'auto' });
+          },
+        },
+        0
+      );
+      tl.to(inner, { opacity: open ? 1 : 0, duration: MOTION.duration.base, ease: MOTION.ease.out }, 0);
+      tweenRef.current = tl;
+    },
+    { dependencies: [open], scope: panelRef }
+  );
+
+  useEffect(
+    () => () => {
+      tweenRef.current?.kill();
+    },
+    []
+  );
+
   return (
-    <div>
+    <div data-reveal-item>
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={`${id}-panel`}
-        className="flex min-h-11 w-full items-center justify-between gap-4 px-1 py-4 text-left sm:px-2"
+        className="group flex min-h-11 w-full items-center justify-between gap-4 px-1 py-4 text-left sm:px-2"
       >
         <span className="text-sm font-medium text-text-primary">{q}</span>
         <span
-          className={`shrink-0 text-text-muted motion-safe:transition-transform motion-safe:duration-200 ${
+          className={`shrink-0 text-text-muted transition-[color,transform] duration-200 ease-out group-hover:text-text-primary motion-reduce:transition-none ${
             open ? 'rotate-45' : ''
           }`}
           aria-hidden="true"
@@ -62,12 +116,11 @@ function FaqItem({
       </button>
       <div
         id={`${id}-panel`}
+        ref={panelRef}
         aria-hidden={!open}
-        className={`grid motion-safe:transition-[grid-template-rows] motion-safe:duration-200 motion-safe:ease-out ${
-          open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
-        }`}
+        style={{ height: initialHeight, overflow: 'hidden' }}
       >
-        <div className="overflow-hidden">
+        <div ref={innerRef} style={{ opacity: initialOpacity }}>
           <p className="px-1 pb-4 text-sm leading-relaxed text-text-secondary sm:px-2">{a}</p>
         </div>
       </div>
@@ -77,13 +130,22 @@ function FaqItem({
 
 export function ClosingSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const faqHeadingRef = useRef<HTMLDivElement>(null);
+  const faqListRef = useRef<HTMLDivElement>(null);
+  const closingRef = useRef<HTMLDivElement>(null);
+
+  useReveal(faqHeadingRef);
+  useRevealGroup(faqListRef, { stagger: 0.04 });
+  useReveal(closingRef);
 
   return (
     <>
       <section id="faq" className="scroll-mt-16 border-b border-border bg-surface py-16 md:py-24">
         <div className="mx-auto max-w-3xl px-5 sm:px-6 lg:px-8">
-          <SectionHeading title="Pertanyaan seputar iuran dan akun" align="center" />
-          <div className="mt-8 divide-y divide-border border-y border-border">
+          <div ref={faqHeadingRef}>
+            <SectionHeading title="Pertanyaan seputar iuran dan akun" align="center" />
+          </div>
+          <div ref={faqListRef} className="mt-8 divide-y divide-border border-y border-border">
             {faqs.map(([q, a], i) => (
               <FaqItem
                 key={q}
@@ -99,7 +161,10 @@ export function ClosingSection() {
       </section>
 
       <section className="border-b border-border bg-canvas py-16 md:py-24">
-        <div className="mx-auto grid max-w-7xl gap-8 px-5 sm:px-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-12 lg:px-8">
+        <div
+          ref={closingRef}
+          className="mx-auto grid max-w-7xl gap-8 px-5 sm:px-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-12 lg:px-8"
+        >
           <div className="min-w-0">
             <h2 className="text-balance text-3xl font-semibold tracking-tight text-text-primary md:text-4xl">
               Siap merapikan tagihan warga?
@@ -138,7 +203,7 @@ export function ClosingSection() {
                   <li key={href}>
                     <a
                       href={href}
-                      className="inline-flex min-h-11 min-w-11 items-center text-sm text-text-secondary transition-colors hover:text-text-primary"
+                      className="inline-flex min-h-11 min-w-11 items-center text-sm text-text-secondary transition-colors duration-150 hover:text-text-primary"
                     >
                       {label}
                     </a>
@@ -157,7 +222,7 @@ export function ClosingSection() {
                   <li key={href}>
                     <Link
                       href={href}
-                      className="inline-flex min-h-11 min-w-11 items-center text-sm text-text-secondary transition-colors hover:text-text-primary"
+                      className="inline-flex min-h-11 min-w-11 items-center text-sm text-text-secondary transition-colors duration-150 hover:text-text-primary"
                     >
                       {label}
                     </Link>
