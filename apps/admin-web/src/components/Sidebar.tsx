@@ -2,12 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useAuthStore } from '@/context/useAuthStore';
 import { useRt } from '@/hooks/useRt';
 import { Button } from './ui';
 import { Modal } from './ui/Modal';
 import { queryClient } from '@/lib/queryClient';
+import { gsap, useGSAP } from '@/lib/gsap';
+import { MOTION, prefersReducedMotion } from '@/lib/motion';
 import {
   IconDashboard,
   IconHouseholds,
@@ -25,6 +27,8 @@ const TABS = [
   { href: '/pengaturan', label: 'Pengaturan RT', Icon: IconSettings },
 ];
 
+const BAR_HEIGHT = 20;
+
 interface SidebarProps {
   mobileOpen: boolean;
   onClose: () => void;
@@ -34,6 +38,93 @@ function initials(name: string): string {
   const parts = name.replace(/[^A-Za-z0-9\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return '?';
   return (parts[0]![0]! + (parts.length > 1 ? parts[parts.length - 1]![0]! : '')).toUpperCase();
+}
+
+function SidebarNav({ pathname }: { pathname: string }) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const barRef = useRef<HTMLSpanElement>(null);
+  const firstRun = useRef(true);
+  const tweenRef = useRef<gsap.core.Tween | null>(null);
+
+  function place(animate: boolean) {
+    const list = listRef.current;
+    const bar = barRef.current;
+    if (!list || !bar) return;
+    const link = list.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!link || !link.offsetHeight) {
+      gsap.set(bar, { autoAlpha: 0 });
+      return;
+    }
+    const y = link.offsetTop + (link.offsetHeight - BAR_HEIGHT) / 2;
+    gsap.set(bar, { autoAlpha: 1 });
+    if (!animate || prefersReducedMotion()) {
+      tweenRef.current?.kill();
+      gsap.set(bar, { y });
+      return;
+    }
+    tweenRef.current?.kill();
+    tweenRef.current = gsap.to(bar, {
+      y,
+      duration: MOTION.duration.base + 0.06,
+      ease: MOTION.ease.outStrong,
+      overwrite: 'auto',
+    });
+  }
+
+  useGSAP(
+    () => {
+      place(!firstRun.current);
+      firstRun.current = false;
+    },
+    { dependencies: [pathname], scope: listRef }
+  );
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const observer = new ResizeObserver(() => place(false));
+    observer.observe(list);
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Primary">
+      <ul ref={listRef} className="relative space-y-1">
+        <span
+          ref={barRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute left-0 top-0 w-[3px] rounded-full bg-brand opacity-0"
+          style={{ height: BAR_HEIGHT }}
+        />
+        {TABS.map(({ href, label, Icon }) => {
+          const active = href === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(href);
+          return (
+            <li key={href}>
+              <Link
+                href={href}
+                aria-current={active ? 'page' : undefined}
+                className={
+                  'group flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ' +
+                  (active
+                    ? 'bg-brand-soft font-semibold text-brand'
+                    : 'text-text-secondary hover:bg-surface hover:text-text-primary')
+                }
+              >
+                <Icon
+                  className={
+                    'h-[18px] w-[18px] shrink-0 transition-colors duration-150 ' +
+                    (active ? 'text-brand' : 'text-text-muted group-hover:text-text-secondary')
+                  }
+                />
+                {label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
 }
 
 export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
@@ -73,38 +164,10 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
           </div>
           <span className="text-[15px] font-semibold tracking-tight text-text-primary">RT-Billing</span>
         </div>
-        {rt.data && <span className="truncate pl-[42px] text-xs text-text-secondary">{rt.data.name}</span>}
+        <span className="h-4 truncate pl-[42px] text-xs leading-4 text-text-secondary">{rt.data?.name ?? ''}</span>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Primary">
-        <ul className="space-y-1">
-          {TABS.map(({ href, label, Icon }) => {
-            const active = href === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(href);
-            return (
-              <li key={href}>
-                <Link
-                  href={href}
-                  aria-current={active ? 'page' : undefined}
-                  className={
-                    'group flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ' +
-                    (active
-                      ? 'bg-brand-soft font-semibold text-brand'
-                      : 'text-text-secondary hover:bg-surface hover:text-text-primary')
-                  }
-                >
-                  <Icon
-                    className={
-                      'h-[18px] w-[18px] shrink-0 ' +
-                      (active ? 'text-brand' : 'text-text-muted group-hover:text-text-secondary')
-                    }
-                  />
-                  {label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      <SidebarNav pathname={pathname} />
 
       <div className="border-t border-border px-3 py-3">
         <div className="flex items-center gap-2.5 px-1 pb-2.5">

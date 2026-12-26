@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import { Providers } from './providers';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { MotionRoot } from '@/components/motion/MotionRoot';
 import '@/styles/globals.css';
 
 const inter = Inter({
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="bg-canvas font-sans text-text-primary antialiased">
         <Providers>
           <ErrorBoundary>{children}</ErrorBoundary>
+          <MotionRoot />
         </Providers>
       </body>
     </html>

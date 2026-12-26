@@ -5,6 +5,7 @@ import { BillRecord } from '@/hooks/useBilling';
 import { getErrorMessage, useUpdateMeter } from '@/hooks/useMutations';
 import { formatIDR, meterSchema, meterTotal } from '@/lib/billing';
 import { Button, Input } from './ui';
+import { FadeIn } from './motion/FadeIn';
 
 export function MeterEditor({
   record,
@@ -99,19 +100,19 @@ export function MeterEditor({
         </Button>
       </div>
       {dirty && complete && values.success && hasSnapshot && (
-        <p className="text-xs text-text-secondary">
+        <FadeIn as="p" className="text-xs text-text-secondary">
           Preview: <span className="font-medium text-text-primary">{formatIDR(meterTotal(record.ratePerUnitSnapshot, values.data.finalMeter - values.data.initialMeter))}</span> · saved rate{' '}
           {formatIDR(record.ratePerUnitSnapshot)}/{record.billType.unit ?? 'unit'}
-        </p>
+        </FadeIn>
       )}
       {!hasSnapshot && (
-        <p className="text-xs text-danger">Saved rate unavailable. Refresh transactions before calculating a preview.</p>
+        <FadeIn as="p" className="text-xs text-danger">Saved rate unavailable. Refresh transactions before calculating a preview.</FadeIn>
       )}
-      {dirty && <p className="text-xs text-text-secondary">Save meters before marking payment.</p>}
+      {dirty && <FadeIn as="p" className="text-xs text-text-secondary">Save meters before marking payment.</FadeIn>}
       {error && (
-        <p id={errorId} role="alert" className="text-xs text-danger">
+        <FadeIn as="p" id={errorId} role="alert" className="text-xs text-danger">
           {error}
-        </p>
+        </FadeIn>
       )}
     </div>
   );

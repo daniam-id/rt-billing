@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { useRef } from 'react';
 import { CheckItem, SectionHeading } from './shared';
+import { useReveal, useRevealGroup } from '@/components/motion/useReveal';
 import { IconDroplet, IconLock, IconReceipt } from '@/components/icons';
 
 const steps = [
@@ -23,17 +25,29 @@ const steps = [
 ];
 
 export function FeaturesSection() {
+  const headingRef = useRef<HTMLDivElement>(null);
+  const cardsRef = useRef<HTMLDivElement>(null);
+  const workflowHeadingRef = useRef<HTMLDivElement>(null);
+  const stepsRef = useRef<HTMLOListElement>(null);
+
+  useReveal(headingRef);
+  useRevealGroup(cardsRef, { stagger: 0.06 });
+  useReveal(workflowHeadingRef);
+  useRevealGroup(stepsRef, { stagger: 0.05 });
+
   return (
     <>
       <section id="fitur" className="scroll-mt-16 border-b border-border bg-canvas py-16 md:py-24">
         <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
-          <SectionHeading
-            title="Semua iuran warga dalam satu alur"
-            subtitle="Dari tarif, meter air, sampai pembayaran, semuanya tercatat di satu tempat dan bisa ditelusuri kembali."
-          />
+          <div ref={headingRef}>
+            <SectionHeading
+              title="Semua iuran warga dalam satu alur"
+              subtitle="Dari tarif, meter air, sampai pembayaran, semuanya tercatat di satu tempat dan bisa ditelusuri kembali."
+            />
+          </div>
 
-          <div className="mt-10 grid gap-4 lg:grid-cols-3">
-            <article className="rounded-xl border border-border bg-canvas p-6 sm:p-8 lg:col-span-2">
+          <div ref={cardsRef} className="mt-10 grid gap-4 lg:grid-cols-3">
+            <article data-reveal-item className="rounded-xl border border-border bg-canvas p-6 sm:p-8 lg:col-span-2">
               <div className="flex gap-4 sm:gap-5">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
                   <IconDroplet className="h-5 w-5" />
@@ -78,7 +92,7 @@ export function FeaturesSection() {
             </article>
 
             <div className="grid gap-4">
-              <article className="rounded-xl border border-border bg-canvas p-6">
+              <article data-reveal-item className="rounded-xl border border-border bg-canvas p-6">
                 <div className="flex gap-4">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-success-soft text-success">
                     <IconReceipt className="h-5 w-5" />
@@ -98,7 +112,7 @@ export function FeaturesSection() {
                 </div>
               </article>
 
-              <article className="rounded-xl border border-border bg-canvas p-6">
+              <article data-reveal-item className="rounded-xl border border-border bg-canvas p-6">
                 <div className="flex gap-4">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface text-text-secondary">
                     <IconLock className="h-5 w-5" />
@@ -122,7 +136,7 @@ export function FeaturesSection() {
 
       <section id="cara-kerja" className="scroll-mt-16 border-b border-border bg-surface py-16 md:py-24">
         <div className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:gap-12 lg:px-8">
-          <div className="min-w-0">
+          <div ref={workflowHeadingRef} className="min-w-0">
             <SectionHeading
               size="md"
               title="Dari pendaftaran sampai pembayaran pertama"
@@ -136,9 +150,9 @@ export function FeaturesSection() {
             </Link>
           </div>
 
-          <ol className="divide-y divide-border border-y border-border">
+          <ol ref={stepsRef} className="divide-y divide-border border-y border-border">
             {steps.map(({ title, body, outcome }, i) => (
-              <li key={title} className="grid gap-2 py-5 sm:grid-cols-[3rem_minmax(0,1fr)] sm:gap-4">
+              <li key={title} data-reveal-item className="grid gap-2 py-5 sm:grid-cols-[3rem_minmax(0,1fr)] sm:gap-4">
                 <span className="font-mono text-xs font-medium text-text-muted">{String(i + 1).padStart(2, '0')}</span>
                 <div>
                   <h3 className="text-base font-semibold text-text-primary">{title}</h3>

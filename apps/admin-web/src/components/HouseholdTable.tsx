@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
   getErrorMessage,
   Household,
@@ -12,6 +12,8 @@ import {
 import { Alert, Badge, Button, EmptyState, Input, Select, Td, Th } from './ui';
 import { Modal } from './ui/Modal';
 import { ConfirmDialog } from './ui/ConfirmDialog';
+import { gsap, useGSAP } from '@/lib/gsap';
+import { MOTION, prefersReducedMotion } from '@/lib/motion';
 import { z } from 'zod';
 import { IconHouseholds, IconPencil, IconTrash } from './icons';
 
@@ -208,6 +210,48 @@ export function HouseholdTable({ households, stale }: Props) {
   const create = useCreateHousehold();
   const update = useUpdateHousehold();
   const remove = useDeleteHousehold();
+  const tableRef = useRef<HTMLDivElement>(null);
+  const seenRef = useRef<Set<string> | null>(null);
+
+  useGSAP(
+    () => {
+      const root = tableRef.current;
+      if (!root) return;
+      const rows = gsap.utils.toArray<HTMLElement>('tbody tr[data-household-id]', root);
+      const ids = rows.map((row) => row.dataset.householdId ?? '');
+      if (prefersReducedMotion()) {
+        seenRef.current = new Set(ids);
+        return;
+      }
+      if (seenRef.current === null) {
+        if (rows.length) {
+          gsap.fromTo(
+            rows,
+            { opacity: 0, y: 6 },
+            {
+              opacity: 1,
+              y: 0,
+              duration: 0.24,
+              ease: MOTION.ease.out,
+              stagger: { amount: Math.min(0.24, Math.max(0, (rows.length - 1) * 0.03)) },
+              clearProps: 'opacity,transform',
+            }
+          );
+        }
+      } else {
+        const fresh = rows.filter((row) => !seenRef.current!.has(row.dataset.householdId ?? ''));
+        if (fresh.length) {
+          gsap.fromTo(
+            fresh,
+            { opacity: 0, y: -6 },
+            { opacity: 1, y: 0, duration: 0.28, ease: MOTION.ease.out, clearProps: 'opacity,transform' }
+          );
+        }
+      }
+      seenRef.current = new Set(ids);
+    },
+    { dependencies: [households], scope: tableRef }
+  );
 
   function handleCreate(input: HouseholdInput) {
     setFormError(null);
@@ -234,12 +278,29 @@ export function HouseholdTable({ households, stale }: Props) {
     if (!target) return;
     setDeleting(null);
     setDeleteError(null);
-    remove.mutate(target.id, {
-      onError: (e) =>
-        setDeleteError(
-          `Could not confirm deletion of household ${target.houseNumber}. ${getErrorMessage(e)} Refresh households before trying again.`
-        ),
-    });
+    const row = tableRef.current?.querySelector<HTMLElement>(`tr[data-household-id="${target.id}"]`) ?? null;
+    const run = () =>
+      remove.mutate(target.id, {
+        onError: (e) => {
+          setDeleteError(
+            `Could not confirm deletion of household ${target.houseNumber}. ${getErrorMessage(e)} Refresh households before trying again.`
+          );
+          if (row?.isConnected) {
+            gsap.to(row, {
+              opacity: 1,
+              x: 0,
+              duration: MOTION.duration.base,
+              ease: MOTION.ease.out,
+              clearProps: 'opacity,transform',
+            });
+          }
+        },
+      });
+    if (row && !prefersReducedMotion()) {
+      gsap.to(row, { opacity: 0, x: 8, duration: 0.16, ease: MOTION.ease.in, onComplete: run });
+    } else {
+      run();
+    }
   }
 
   return (
@@ -261,7 +322,7 @@ export function HouseholdTable({ households, stale }: Props) {
       </div>
       {deleteError && <Alert tone="error">{deleteError}</Alert>}
 
-      <div className="overflow-hidden rounded-xl border border-border bg-canvas">
+      <div ref={tableRef} className="overflow-hidden rounded-xl border border-border bg-canvas">
         <div
           className="overflow-x-auto focus-visible:outline-offset-[-2px]"
           role="region"
@@ -292,7 +353,7 @@ export function HouseholdTable({ households, stale }: Props) {
                 </tr>
               )}
               {households.map((h) => (
-                <tr key={h.id} className="transition-colors hover:bg-surface/70">
+                <tr key={h.id} data-household-id={h.id} className="transition-colors duration-100 hover:bg-surface/70">
                   <Td className="hidden whitespace-nowrap font-mono text-xs font-medium lg:table-cell lg:text-sm">
                     {h.houseNumber}
                   </Td>
@@ -306,7 +367,11 @@ export function HouseholdTable({ households, stale }: Props) {
                     {h.phone ?? 'Not provided'}
                   </Td>
                   <Td>
-                    {h.status === 'Active' ? <Badge variant="active">Active</Badge> : <Badge variant="vacant">Vacant</Badge>}
+                    {h.status === 'Active' ? (
+                      <Badge variant="active" className="min-w-[76px] justify-center">Active</Badge>
+                    ) : (
+                      <Badge variant="vacant" className="min-w-[76px] justify-center">Vacant</Badge>
+                    )}
                   </Td>
                   <Td className="text-right">
                     <div className="inline-flex items-center justify-end gap-1 sm:gap-1.5">

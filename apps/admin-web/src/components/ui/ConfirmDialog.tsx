@@ -1,7 +1,7 @@
 'use client';
 
 import { ReactNode } from 'react';
-import { Button } from './index';
+import { Button, Spinner } from './index';
 import { Modal } from './Modal';
 
 interface Props {
@@ -45,6 +45,7 @@ export function ConfirmDialog({
             onClick={onConfirm}
             disabled={pending}
           >
+            {pending && <Spinner />}
             {pending ? pendingLabel : confirmLabel}
           </Button>
         </>

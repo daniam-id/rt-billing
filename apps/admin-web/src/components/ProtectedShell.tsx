@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useHydratedAuth } from '@/context/useAuthStore';
 import { Sidebar } from './Sidebar';
+import { PageTransition } from './motion/PageTransition';
 import { Spinner } from './ui';
 import { IconHouseholds, IconMenu } from './icons';
 
@@ -21,11 +22,16 @@ export function ProtectedShell({ children }: { children: React.ReactNode }) {
   const { ready, token } = useHydratedAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const closeMenu = useCallback(() => setMobileOpen(false), []);
+  const mainRef = useRef<HTMLElement>(null);
   const pageTitle = PAGE_TITLES.find(([prefix]) => pathname.startsWith(prefix))?.[1] ?? '';
 
   useEffect(() => {
     if (ready && !token) router.replace('/login');
   }, [ready, token, router]);
+
+  useEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [pathname]);
 
   if (!ready) {
     return (
@@ -55,7 +61,7 @@ export function ProtectedShell({ children }: { children: React.ReactNode }) {
             aria-label="Open menu"
             aria-expanded={mobileOpen}
             aria-haspopup="dialog"
-            className="-ml-2 inline-flex h-11 w-11 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
+            className="-ml-2 inline-flex h-11 w-11 items-center justify-center rounded-lg text-text-secondary transition-[background-color,color,transform] duration-150 ease-out hover:bg-surface hover:text-text-primary motion-safe:active:scale-[0.98]"
           >
             <IconMenu className="h-5 w-5" />
           </button>
@@ -73,8 +79,10 @@ export function ProtectedShell({ children }: { children: React.ReactNode }) {
           )}
         </header>
 
-        <main id="admin-content" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</div>
+        <main id="admin-content" ref={mainRef} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+            <PageTransition>{children}</PageTransition>
+          </div>
         </main>
       </div>
     </div>

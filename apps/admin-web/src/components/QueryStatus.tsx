@@ -1,8 +1,10 @@
 'use client';
 
-import { ReactNode } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { getErrorMessage } from '@/lib/axios';
 import { Alert, Button, Spinner } from './ui';
+import { FadeIn } from './motion/FadeIn';
 import { IconRefresh } from './icons';
 
 interface Props {
@@ -13,11 +15,22 @@ interface Props {
 }
 
 export function QueryStatus({ label, query, enabled = true, skeleton }: Props) {
+  const [showRefreshing, setShowRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (!enabled || !query.isFetching || query.isPending || query.isError) {
+      setShowRefreshing(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShowRefreshing(true), 180);
+    return () => window.clearTimeout(timer);
+  }, [enabled, query.isFetching, query.isPending, query.isError]);
+
   if (!enabled) {
     return (
-      <p role="status" className="py-6 text-sm text-text-secondary">
+      <FadeIn as="p" role="status" className="py-6 text-sm text-text-secondary">
         Select a period to load {label}.
-      </p>
+      </FadeIn>
     );
   }
   if (query.isError) {
@@ -47,22 +60,33 @@ export function QueryStatus({ label, query, enabled = true, skeleton }: Props) {
   }
   if (query.isPending) {
     return (
-      <div className="space-y-3">
-        <p role="status" className="flex items-center gap-2 py-1 text-sm text-text-secondary">
-          <Spinner />
+      <div className="relative">
+        <p
+          role="status"
+          className="absolute left-1/2 top-0 z-10 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-canvas px-3 py-1 text-xs text-text-secondary"
+        >
+          <Spinner className="h-3.5 w-3.5" />
           <span>Loading {label}…</span>
         </p>
         {skeleton}
       </div>
     );
   }
-  if (query.isFetching) {
-    return (
-      <p role="status" className="flex items-center gap-2 text-sm text-text-secondary">
-        <Spinner />
-        <span>Refreshing {label}…</span>
-      </p>
-    );
+  if (showRefreshing && typeof document !== 'undefined') {
+    const region = document.getElementById('query-status-region');
+    if (region) {
+      return createPortal(
+        <FadeIn
+          role="status"
+          y={4}
+          className="flex items-center gap-2 rounded-full border border-border bg-canvas px-3 py-1.5 text-xs text-text-secondary"
+        >
+          <Spinner className="h-3.5 w-3.5" />
+          <span>Refreshing {label}…</span>
+        </FadeIn>,
+        region
+      );
+    }
   }
   return null;
 }

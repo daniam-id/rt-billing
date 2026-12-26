@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { usePeriods } from '@/hooks/useBilling';
 import { Alert, Button, Input, Select } from './ui';
+import { FadeIn } from './motion/FadeIn';
 import { getErrorMessage } from '@/lib/axios';
 
 interface Props {
@@ -39,21 +40,25 @@ export function PeriodSelector({ value, onChange }: Props) {
             Period
           </label>
           {!manual ? (
-            <Select id={inputId} value={value} onChange={(e) => onChange(e.target.value)} className="w-40">
-              {all.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </Select>
+            <FadeIn key="list" y={4}>
+              <Select id={inputId} value={value} onChange={(e) => onChange(e.target.value)} className="w-44">
+                {all.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </Select>
+            </FadeIn>
           ) : (
-            <Input
-              id={inputId}
-              type="month"
-              value={value}
-              onChange={(e) => onChange(/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value) ? e.target.value : '')}
-              className="w-44"
-            />
+            <FadeIn key="manual" y={4}>
+              <Input
+                id={inputId}
+                type="month"
+                value={value}
+                onChange={(e) => onChange(/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value) ? e.target.value : '')}
+                className="w-44"
+              />
+            </FadeIn>
           )}
         </div>
         <Button variant="ghost" type="button" onClick={() => setManual((m) => !m)} className="px-2.5 text-xs">

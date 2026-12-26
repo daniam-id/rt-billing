@@ -9,6 +9,7 @@ import { useHydratedAuth } from '@/context/useAuthStore';
 import { useLogin } from '@/hooks/useLogin';
 import { Alert, Button, Input, Spinner } from '@/components/ui';
 import { PublicCard } from '@/components/PublicCard';
+import { IconSwap } from '@/components/motion/IconSwap';
 import { IconEye, IconEyeOff } from '@/components/icons';
 
 export default function LoginPage() {
@@ -79,9 +80,9 @@ export default function LoginPage() {
             onClick={() => setShowPassword((v) => !v)}
             aria-label={showPassword ? 'Sembunyikan karakter' : 'Tampilkan karakter'}
             aria-pressed={showPassword}
-            className="absolute right-1 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
+            className="absolute right-1 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-text-secondary transition-[background-color,color,transform] duration-150 ease-out hover:bg-surface hover:text-text-primary motion-safe:active:scale-[0.98]"
           >
-            {showPassword ? <IconEyeOff className="h-4 w-4" /> : <IconEye className="h-4 w-4" />}
+            <IconSwap show={showPassword} on={<IconEyeOff className="h-4 w-4" />} off={<IconEye className="h-4 w-4" />} />
           </button>
         </div>
 

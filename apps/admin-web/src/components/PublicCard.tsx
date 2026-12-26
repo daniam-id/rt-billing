@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Alert } from './ui';
 import { IconHouseholds } from './icons';
+import { PageTransition } from './motion/PageTransition';
 
 export function PublicCard({
   title,
@@ -16,7 +17,7 @@ export function PublicCard({
 }) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-surface px-4 py-10">
-      <div className="w-full max-w-[420px]">
+      <PageTransition className="w-full max-w-[420px]">
         <header>
           <Link
             href="/"
@@ -38,7 +39,7 @@ export function PublicCard({
         <footer>
           <p className="mt-6 text-center text-xs text-text-muted">Administrasi iuran warga RT/RW</p>
         </footer>
-      </div>
+      </PageTransition>
     </div>
   );
 }
@@ -51,7 +52,7 @@ export function DemoNotice() {
       </Alert>
       <Link
         href="/login/"
-        className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-brand bg-brand px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-hover"
+        className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-brand bg-brand px-3.5 py-2 text-sm font-medium text-white transition-[background-color,border-color,color,transform] duration-150 ease-out hover:bg-brand-hover motion-safe:active:scale-[0.98]"
       >
         Coba demo
       </Link>
