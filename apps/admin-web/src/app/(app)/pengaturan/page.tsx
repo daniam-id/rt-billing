@@ -20,7 +20,7 @@ export default function PengaturanPage() {
         <Alert tone="error">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="break-words">{getErrorMessage(rt.error)}</p>
-            <Button variant="secondary" onClick={() => rt.refetch()} disabled={rt.isFetching} className="min-h-9 px-3 py-1.5 text-xs">
+            <Button variant="secondary" onClick={() => rt.refetch()} disabled={rt.isFetching} className="px-3 py-1.5 text-xs">
               Coba lagi
             </Button>
           </div>

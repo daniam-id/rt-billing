@@ -11,7 +11,7 @@ const faqs: [string, string][] = [
     'Masukkan meter awal dan akhir. Sistem menghitung selisihnya dikali tarif per meter kubik yang tersimpan untuk periode tersebut, lalu menampilkan pratinjau sebelum disimpan.',
   ],
   [
-    'Apakah iuran tetap seperti sampah dan keamanan bisa diatur?',
+    'Apakah iuran tetap seperti kebersihan dan keamanan bisa diatur?',
     'Ya. Setiap jenis iuran memiliki tarif tetap dan status aktif. Iuran aktif ditagihkan ke semua warga berstatus Aktif saat periode diinisialisasi.',
   ],
   [
@@ -42,13 +42,13 @@ function FaqItem({
   id: string;
 }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-canvas">
+    <div>
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={`${id}-panel`}
-        className="flex min-h-11 w-full items-center justify-between gap-4 px-5 py-4 text-left"
+        className="flex min-h-11 w-full items-center justify-between gap-4 px-1 py-4 text-left sm:px-2"
       >
         <span className="text-sm font-medium text-text-primary">{q}</span>
         <span
@@ -68,7 +68,7 @@ function FaqItem({
         }`}
       >
         <div className="overflow-hidden">
-          <p className="px-5 pb-4 text-sm leading-relaxed text-text-secondary">{a}</p>
+          <p className="px-1 pb-4 text-sm leading-relaxed text-text-secondary sm:px-2">{a}</p>
         </div>
       </div>
     </div>
@@ -82,8 +82,8 @@ export function ClosingSection() {
     <>
       <section id="faq" className="scroll-mt-16 border-b border-border bg-surface py-16 md:py-24">
         <div className="mx-auto max-w-3xl px-5 sm:px-6 lg:px-8">
-          <SectionHeading title="Pertanyaan yang sering diajukan" />
-          <div className="mt-8 space-y-3">
+          <SectionHeading title="Pertanyaan seputar iuran dan akun" align="center" />
+          <div className="mt-8 divide-y divide-border border-y border-border">
             {faqs.map(([q, a], i) => (
               <FaqItem
                 key={q}
@@ -99,18 +99,18 @@ export function ClosingSection() {
       </section>
 
       <section className="border-b border-border bg-canvas py-16 md:py-24">
-        <div className="mx-auto max-w-4xl px-5 sm:px-6 lg:px-8">
-          <div className="rounded-xl border border-border bg-surface px-6 py-12 text-center sm:px-10">
+        <div className="mx-auto grid max-w-7xl gap-8 px-5 sm:px-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-12 lg:px-8">
+          <div className="min-w-0">
             <h2 className="text-balance text-3xl font-semibold tracking-tight text-text-primary md:text-4xl">
               Siap merapikan tagihan warga?
             </h2>
-            <p className="mx-auto mt-3 max-w-xl text-pretty text-base leading-relaxed text-text-secondary">
+            <p className="mt-3 max-w-xl text-pretty text-base leading-relaxed text-text-secondary">
               Kelola warga, inisialisasi periode tagihan, dan lacak setiap pembayaran dari satu dashboard.
             </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <CTAButton label="Masuk ke Dashboard" href="/login" />
-              <CTAButton label="Daftar RT" href="/daftar" variant="secondary" icon={false} />
-            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <CTAButton label="Masuk ke Dashboard" href="/login" />
+            <CTAButton label="Daftar RT" href="/daftar" variant="secondary" />
           </div>
         </div>
       </section>
@@ -119,7 +119,7 @@ export function ClosingSection() {
         <div className="mx-auto max-w-7xl px-5 py-12 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
             <div className="col-span-2">
-              <Link href="/" className="inline-flex rounded-lg" aria-label="RT-Billing — beranda">
+              <Link href="/" className="inline-flex min-h-11 items-center rounded-lg" aria-label="Beranda RT-Billing">
                 <BrandMark />
               </Link>
               <p className="mt-3 max-w-xs text-sm leading-relaxed text-text-secondary">
@@ -127,18 +127,18 @@ export function ClosingSection() {
               </p>
             </div>
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-text-primary">Produk</h3>
-              <ul className="mt-3 space-y-2">
+              <h3 className="text-xs font-semibold text-text-primary">Produk</h3>
+              <ul className="mt-2 space-y-1">
                 {[
                   ['Fitur', '#fitur'],
-                  ['Cara Kerja', '#cara-kerja'],
+                  ['Cara kerja', '#cara-kerja'],
                   ['Keamanan', '#keamanan'],
                   ['FAQ', '#faq'],
                 ].map(([label, href]) => (
                   <li key={href}>
                     <a
                       href={href}
-                      className="inline-flex min-h-8 items-center text-sm text-text-secondary transition-colors hover:text-text-primary"
+                      className="inline-flex min-h-11 min-w-11 items-center text-sm text-text-secondary transition-colors hover:text-text-primary"
                     >
                       {label}
                     </a>
@@ -147,8 +147,8 @@ export function ClosingSection() {
               </ul>
             </div>
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-text-primary">Akun</h3>
-              <ul className="mt-3 space-y-2">
+              <h3 className="text-xs font-semibold text-text-primary">Akun</h3>
+              <ul className="mt-2 space-y-1">
                 {[
                   ['Masuk', '/login/'],
                   ['Daftar RT', '/daftar/'],
@@ -157,7 +157,7 @@ export function ClosingSection() {
                   <li key={href}>
                     <Link
                       href={href}
-                      className="inline-flex min-h-8 items-center text-sm text-text-secondary transition-colors hover:text-text-primary"
+                      className="inline-flex min-h-11 min-w-11 items-center text-sm text-text-secondary transition-colors hover:text-text-primary"
                     >
                       {label}
                     </Link>
@@ -168,7 +168,7 @@ export function ClosingSection() {
           </div>
           <div className="mt-10 flex flex-col items-start justify-between gap-2 border-t border-border pt-6 sm:flex-row sm:items-center">
             <p className="text-xs text-text-muted">© {new Date().getFullYear()} RT-Billing. Semua hak dilindungi.</p>
-            <p className="text-xs text-text-muted">Dibuat untuk pengurus RT/RW.</p>
+            <p className="text-xs text-text-muted">Data dan tarif tersimpan per RT.</p>
           </div>
         </div>
       </footer>

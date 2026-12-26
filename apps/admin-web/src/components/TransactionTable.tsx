@@ -102,7 +102,9 @@ function TransactionRow({ record: r, readOnly, stale }: { record: BillRecord; re
         <StatusBadge stat={r.paymentStat} />
       </Td>
       {readOnly ? (
-        <Td className="whitespace-nowrap text-right text-xs text-text-secondary">{formatDateTime(r.paidAt)}</Td>
+        <Td className="whitespace-nowrap text-right text-xs text-text-secondary">
+          {r.paidAt ? formatDateTime(r.paidAt) : 'Not paid'}
+        </Td>
       ) : (
         <Td className="text-right">
           <PaymentControl record={r} disabled={!ready || meterDirty || stale} />
@@ -223,13 +225,13 @@ export function TransactionTable({
             <thead>
               <tr>
                 {readOnly && <Th>Period</Th>}
-                <Th>House No.</Th>
-                <Th>Head of Family</Th>
-                <Th>Bill Type</Th>
+                <Th>House no.</Th>
+                <Th>Head of family</Th>
+                <Th>Bill type</Th>
                 {!readOnly && <Th>Meter</Th>}
                 <Th className="text-right">Amount</Th>
                 <Th>Status</Th>
-                <Th className="text-right">{readOnly ? 'Paid At' : 'Action'}</Th>
+                <Th className="text-right">{readOnly ? 'Paid at' : 'Action'}</Th>
               </tr>
             </thead>
             <tbody>

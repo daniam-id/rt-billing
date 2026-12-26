@@ -63,11 +63,11 @@ function now(): string {
 function seed(): DemoDbShape {
   const t = now();
   const households: DemoHousehold[] = [
-    { id: 'h-1', houseNumber: 'A-01', headOfFamily: 'Budi Santoso', phone: '081234567001', address: 'Jl. Mawar No. 1', status: 'Active', notes: null, createdAt: t, updatedAt: t },
-    { id: 'h-2', houseNumber: 'A-02', headOfFamily: 'Siti Aminah', phone: '081234567002', address: 'Jl. Mawar No. 2', status: 'Active', notes: null, createdAt: t, updatedAt: t },
-    { id: 'h-3', houseNumber: 'A-03', headOfFamily: 'Joko Widodo', phone: '081234567003', address: 'Jl. Mawar No. 3', status: 'Active', notes: null, createdAt: t, updatedAt: t },
-    { id: 'h-4', houseNumber: 'B-01', headOfFamily: 'Dewi Lestari', phone: '081234567004', address: 'Jl. Melati No. 1', status: 'Active', notes: null, createdAt: t, updatedAt: t },
-    { id: 'h-5', houseNumber: 'B-02', headOfFamily: 'Ahmad Fauzi', phone: '081234567005', address: 'Jl. Melati No. 2', status: 'Vacant', notes: 'Sedang renovasi', createdAt: t, updatedAt: t },
+    { id: 'h-1', houseNumber: 'A-01', headOfFamily: 'Warga A-01', phone: '0812-0000-0001', address: 'Jl. Contoh No. 1', status: 'Active', notes: null, createdAt: t, updatedAt: t },
+    { id: 'h-2', houseNumber: 'A-02', headOfFamily: 'Warga A-02', phone: '0812-0000-0002', address: 'Jl. Contoh No. 2', status: 'Active', notes: null, createdAt: t, updatedAt: t },
+    { id: 'h-3', houseNumber: 'A-03', headOfFamily: 'Warga A-03', phone: '0812-0000-0003', address: 'Jl. Contoh No. 3', status: 'Active', notes: null, createdAt: t, updatedAt: t },
+    { id: 'h-4', houseNumber: 'B-01', headOfFamily: 'Warga B-01', phone: '0812-0000-0004', address: 'Jl. Contoh No. 4', status: 'Active', notes: null, createdAt: t, updatedAt: t },
+    { id: 'h-5', houseNumber: 'B-02', headOfFamily: 'Warga B-02', phone: '0812-0000-0005', address: 'Jl. Contoh No. 5', status: 'Vacant', notes: 'Sedang renovasi', createdAt: t, updatedAt: t },
   ];
 
   const billTypes: DemoBillType[] = [
@@ -76,8 +76,8 @@ function seed(): DemoDbShape {
     { id: 'bt-3', name: 'PDAM', chargeType: 'Variable', ratePerUnit: 3500, unit: 'm3', description: 'Tagihan air PDAM (variable, per meter kubik)', isActive: true, createdAt: t, updatedAt: t },
   ];
 
-  // 2026-06 already initialized with 12 records (4 active × 3 types), some paid, some pending.
-  // PDAM records start at amount 0 — fill via meter editor in UI.
+  // 2026-06 starts with 12 records (4 active × 3 types), some paid and some pending.
+  // PDAM records start at amount 0; fill them through the meter editor.
   const period = '2026-06';
   const active = households.filter((h) => h.status === 'Active');
   const records: DemoRecord[] = [];
@@ -153,7 +153,6 @@ export const demoDb = {
     _db = seed();
     commit();
   },
-  // RT profile
   getRtName(): string {
     return db().rtName || DEFAULT_RT_NAME;
   },
@@ -167,7 +166,6 @@ export const demoDb = {
     commit();
     return trimmed;
   },
-  // Households
   listHouseholds(): DemoHousehold[] {
     return [...db().households].sort((a, b) => a.houseNumber.localeCompare(b.houseNumber));
   },
@@ -196,7 +194,6 @@ export const demoDb = {
     return ok;
   },
 
-  // Bill types
   listBillTypes(): DemoBillType[] {
     return db().billTypes;
   },
@@ -234,7 +231,6 @@ export const demoDb = {
     return type;
   },
 
-  // Records
   listRecords(period?: string): DemoRecord[] {
     return db()
       .records.filter((r) => (period ? r.periodMonth === period : true))

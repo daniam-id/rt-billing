@@ -19,11 +19,11 @@ export function Button({
   variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'danger-solid';
 }) {
   const base =
-    'inline-flex min-h-11 md:min-h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors duration-150 select-none disabled:cursor-not-allowed disabled:opacity-50';
+    'inline-flex min-h-11 lg:min-h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors duration-150 select-none disabled:cursor-not-allowed disabled:opacity-50';
   const variants = {
     primary: 'border-brand bg-brand text-white hover:bg-brand-hover active:bg-brand-active',
-    secondary: 'border-border bg-canvas text-text-primary hover:border-border-strong hover:bg-surface active:bg-slate-100',
-    danger: 'border-border bg-canvas text-danger hover:border-danger-border hover:bg-danger-soft active:bg-red-100',
+    secondary: 'border-border-control bg-canvas text-text-primary hover:border-text-secondary hover:bg-surface active:bg-slate-100',
+    danger: 'border-border-control bg-canvas text-danger hover:border-danger hover:bg-danger-soft active:bg-red-100',
     ghost: 'border-transparent bg-transparent text-text-secondary hover:bg-surface hover:text-text-primary active:bg-slate-100',
     'danger-solid': 'border-danger bg-danger text-white hover:bg-red-800 active:bg-red-900',
   };
@@ -31,7 +31,7 @@ export function Button({
 }
 
 const fieldBase =
-  'w-full min-h-11 md:min-h-9 rounded-lg border border-border bg-canvas px-3 py-2 text-[16px] md:text-sm text-text-primary transition-colors placeholder:text-text-muted hover:border-border-strong focus:border-brand disabled:cursor-not-allowed disabled:bg-surface disabled:text-text-muted aria-[invalid=true]:border-danger aria-[invalid=true]:focus:border-danger';
+  'w-full min-h-11 lg:min-h-9 rounded-lg border border-border-control bg-canvas px-3 py-2 text-[16px] lg:text-sm text-text-primary transition-colors placeholder:text-text-muted hover:border-text-secondary focus:border-brand disabled:cursor-not-allowed disabled:border-border disabled:bg-surface disabled:text-text-muted aria-[invalid=true]:border-danger aria-[invalid=true]:focus:border-danger';
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={clsx(fieldBase, props.className)} />;
@@ -55,7 +55,8 @@ export function Badge({ children, variant = 'neutral' }: { children: ReactNode; 
   return (
     <span
       className={clsx(
-        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium sm:px-2.5',
+        'inline-flex items-center gap-1.5 whitespace-nowrap border px-2 py-0.5 text-xs font-medium sm:px-2.5',
+        variant === 'neutral' ? 'rounded-md' : 'rounded-full',
         styles[variant]
       )}
     >
@@ -71,7 +72,7 @@ export function Th({ children, className, ...props }: ThHTMLAttributes<HTMLTable
       scope="col"
       {...props}
       className={clsx(
-        'whitespace-nowrap border-b border-border bg-surface px-2 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-text-secondary sm:px-4 xl:px-3',
+        'whitespace-nowrap border-b border-border bg-surface px-2 py-2.5 text-left text-xs font-semibold text-text-secondary sm:px-4 xl:px-3',
         className
       )}
     >

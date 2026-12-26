@@ -41,14 +41,8 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 }));
 
-/**
- * Hook used by protected pages and the login page to:
- *  - Read persisted auth from localStorage on first mount.
- *  - Signal when the initial hydration is done via `ready`.
- *
- * Standard `useState + useEffect` pattern; bypasses Zustand subscription
- * quirks that can leave pages stuck on a loading state.
- */
+// Reads persisted auth on mount and exposes `ready` once hydration finishes.
+// The local state avoids a Zustand subscription that can leave pages stuck loading.
 export function useHydratedAuth() {
   const { token, user, setSession, clear } = useAuthStore();
   const [ready, setReady] = React.useState(false);

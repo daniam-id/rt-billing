@@ -11,7 +11,10 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'RT-Billing — Administrasi Iuran RT',
+  title: {
+    default: 'RT-Billing: Administrasi Iuran RT',
+    template: '%s | RT-Billing',
+  },
   description: 'Kelola iuran tetap, tagihan air per meter, dan pembayaran warga RT/RW dari satu dashboard.',
 };
 

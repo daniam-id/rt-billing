@@ -43,7 +43,7 @@ export function GettingStarted() {
           </span>
           <span className="flex items-center gap-2">
             {ratesDone && <Badge variant="active">Selesai</Badge>}
-            <Link href="/invoices/" className="inline-flex min-h-9 items-center text-sm font-medium text-brand hover:underline">
+            <Link href="/invoices/" className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline">
               Buka tarif
             </Link>
           </span>
@@ -57,7 +57,7 @@ export function GettingStarted() {
           </span>
           <span className="flex items-center gap-2">
             {householdsDone && <Badge variant="active">Selesai</Badge>}
-            <Link href="/households/" className="inline-flex min-h-9 items-center text-sm font-medium text-brand hover:underline">
+            <Link href="/households/" className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline">
               Buka warga
             </Link>
           </span>

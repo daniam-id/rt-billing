@@ -76,8 +76,8 @@ export function Modal({ open, onClose, title, description, children, footer, pan
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
-            className="-mr-1.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
+            aria-label="Close dialog"
+            className="-mr-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface hover:text-text-primary lg:h-9 lg:w-9"
           >
             <IconX className="h-4 w-4" />
           </button>

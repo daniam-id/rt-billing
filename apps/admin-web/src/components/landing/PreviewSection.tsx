@@ -11,30 +11,23 @@ const TABS: { id: TabId; label: string; Icon: typeof IconDashboard }[] = [
   { id: 'dashboard', label: 'Dashboard', Icon: IconDashboard },
   { id: 'warga', label: 'Warga', Icon: IconHouseholds },
   { id: 'tagihan', label: 'Tagihan', Icon: IconReceipt },
-  { id: 'buku-besar', label: 'Buku Besar', Icon: IconLedger },
-];
-
-const kpis = [
-  { label: 'Total ditagih', value: 'Rp 4.250.000,00', sub: '17 warga · Juni 2026' },
-  { label: 'Terkumpul', value: 'Rp 3.800.000,00', sub: '89,4% rasio koleksi' },
-  { label: 'Tertunggak', value: 'Rp 450.000,00', sub: '2 warga terlambat' },
-  { label: 'Rasio koleksi', value: '89,4%', sub: 'Naik 3,2% dari Mei' },
+  { id: 'buku-besar', label: 'Buku besar', Icon: IconLedger },
 ];
 
 const transactions = [
-  ['A-01', 'Budi Santoso', 'PDAM', 'Rp 87.500,00', 'Lunas'],
-  ['A-01', 'Budi Santoso', 'Keamanan', 'Rp 50.000,00', 'Lunas'],
-  ['A-02', 'Siti Aminah', 'Kebersihan', 'Rp 25.000,00', 'Menunggu'],
-  ['A-03', 'Joko Widodo', 'PDAM', 'Rp 52.500,00', 'Terlambat'],
-  ['B-01', 'Dewi Lestari', 'Keamanan', 'Rp 50.000,00', 'Lunas'],
+  ['A-01', 'Warga A-01', 'PDAM', 'Rp 87.500,00', 'Lunas'],
+  ['A-01', 'Warga A-01', 'Keamanan', 'Rp 50.000,00', 'Lunas'],
+  ['A-02', 'Warga A-02', 'Kebersihan', 'Rp 25.000,00', 'Menunggu'],
+  ['A-03', 'Warga A-03', 'PDAM', 'Rp 52.500,00', 'Terlambat'],
+  ['B-01', 'Warga B-01', 'Keamanan', 'Rp 50.000,00', 'Lunas'],
 ];
 
 const households = [
-  ['A-01', 'Budi Santoso', '0812-3456-7001', 'Active'],
-  ['A-02', 'Siti Aminah', '0812-3456-7002', 'Active'],
-  ['A-03', 'Joko Widodo', '0812-3456-7003', 'Active'],
-  ['B-01', 'Dewi Lestari', '0812-3456-7004', 'Active'],
-  ['B-02', 'Ahmad Fauzi', '0812-3456-7005', 'Vacant'],
+  ['A-01', 'Warga A-01', '0812-0000-0001', 'Active'],
+  ['A-02', 'Warga A-02', '0812-0000-0002', 'Active'],
+  ['A-03', 'Warga A-03', '0812-0000-0003', 'Active'],
+  ['B-01', 'Warga B-01', '0812-0000-0004', 'Active'],
+  ['B-02', 'Warga B-02', '0812-0000-0005', 'Vacant'],
 ];
 
 const billTypes = [
@@ -46,8 +39,8 @@ const billTypes = [
 const ledger = [
   ['A-01', 'PDAM', 'Rp 87.500,00', 'Lunas', '15 Jun 2026, 10.00'],
   ['A-01', 'Keamanan', 'Rp 50.000,00', 'Lunas', '15 Jun 2026, 10.00'],
-  ['A-02', 'Kebersihan', 'Rp 25.000,00', 'Menunggu', '—'],
-  ['A-03', 'PDAM', 'Rp 52.500,00', 'Terlambat', '—'],
+  ['A-02', 'Kebersihan', 'Rp 25.000,00', 'Menunggu', 'Belum dibayar'],
+  ['A-03', 'PDAM', 'Rp 52.500,00', 'Terlambat', 'Belum dibayar'],
   ['B-01', 'Keamanan', 'Rp 50.000,00', 'Lunas', '16 Jun 2026, 09.15'],
 ];
 
@@ -74,18 +67,44 @@ function DashboardPanel() {
   return (
     <>
       <PanelHeader title="Dashboard" meta="Juni 2026" />
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        {kpis.map(({ label, value, sub }) => (
-          <div key={label} className="rounded-md bg-surface p-3">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-text-muted">{label}</p>
-            <p className="mt-1 text-sm font-semibold tabular-nums text-text-primary">{value}</p>
-            <p className="mt-0.5 text-[11px] text-text-muted">{sub}</p>
+      <div className="overflow-hidden rounded-lg border border-border">
+        <div className="grid sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+          <div className="p-4">
+            <p className="text-[11px] font-medium text-text-muted">Terkumpul</p>
+            <p className="mt-1 text-xl font-semibold tabular-nums text-success">Rp 3.800.000,00</p>
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+              <div className="h-full w-[89%] rounded-full bg-brand" />
+            </div>
+            <p className="mt-1.5 text-[11px] text-text-muted">12 dari 17 tagihan lunas</p>
           </div>
-        ))}
+          <div className="grid border-t border-border sm:border-l sm:border-t-0">
+            <div className="flex items-baseline justify-between gap-2 border-b border-border px-4 py-2.5">
+              <div>
+                <p className="text-[11px] text-text-muted">Total ditagih</p>
+                <p className="text-xs font-semibold tabular-nums text-text-primary">Rp 4.250.000,00</p>
+              </div>
+              <p className="text-[10px] text-text-muted">Juni 2026</p>
+            </div>
+            <div className="flex items-baseline justify-between gap-2 border-b border-border px-4 py-2.5">
+              <div>
+                <p className="text-[11px] text-text-muted">Tertunggak</p>
+                <p className="text-xs font-semibold tabular-nums text-danger">Rp 450.000,00</p>
+              </div>
+              <p className="text-[10px] text-text-muted">2 warga terlambat</p>
+            </div>
+            <div className="flex items-baseline justify-between gap-2 px-4 py-2.5">
+              <div>
+                <p className="text-[11px] text-text-muted">Rasio koleksi</p>
+                <p className="text-xs font-semibold tabular-nums text-text-primary">89,4%</p>
+              </div>
+              <p className="text-[10px] text-text-muted">Bagian dari total</p>
+            </div>
+          </div>
+        </div>
       </div>
       <div className="mt-4 overflow-hidden border-t border-border">
         <div className="flex items-center justify-between border-b border-border bg-surface px-3 py-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-text-secondary">Matriks transaksi</span>
+          <span className="text-[11px] font-semibold text-text-secondary">Transaksi</span>
           <span className="text-[11px] text-text-muted">5 dari 17</span>
         </div>
         <div className="overflow-x-auto">
@@ -234,18 +253,25 @@ export function PreviewSection() {
 
   return (
     <section id="dashboard" className="scroll-mt-16 border-b border-border bg-surface py-16 md:py-24">
-      <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
-        <SectionHeading
-          title="Antarmuka admin yang benar-benar dipakai"
-          subtitle="Pilih menu untuk melihat tampilan Dashboard, Warga, Tagihan, dan Buku Besar. Semua data di bawah adalah ilustrasi."
-        />
+      <div className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:gap-12 lg:px-8">
+        <div className="min-w-0">
+          <SectionHeading
+            size="md"
+            title="Dashboard, warga, tagihan, dan buku besar"
+            subtitle="Pilih halaman untuk melihat tampilannya. Semua angka dan nama di bawah adalah data ilustrasi."
+          />
+          <p className="mt-4 max-w-sm text-sm leading-relaxed text-text-secondary">
+            Halaman ini tidak memuat data warga nyata. Setelah mendaftar, dashboard Anda hanya menampilkan data RT
+            sendiri.
+          </p>
+        </div>
 
-        <div className="mt-10 overflow-hidden rounded-xl border border-border bg-canvas">
-          <div className="flex items-center gap-2 border-b border-border bg-surface px-4 py-2.5">
-            <span className="h-3 w-3 rounded-full bg-danger/40" />
-            <span className="h-3 w-3 rounded-full bg-warning/40" />
-            <span className="h-3 w-3 rounded-full bg-success/40" />
-            <span className="ml-3 truncate font-mono text-xs text-text-muted">app.rt-billing.id/dashboard</span>
+        <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-canvas">
+          <div className="flex items-center justify-between gap-2 border-b border-border bg-surface px-4 py-2.5">
+            <p className="text-xs font-medium text-text-secondary">Pratinjau antarmuka</p>
+            <span className="rounded-md border border-border bg-canvas px-2 py-0.5 text-[11px] text-text-muted">
+              Data ilustrasi
+            </span>
           </div>
 
           <div className="flex flex-col md:flex-row">
@@ -267,7 +293,7 @@ export function PreviewSection() {
                     tabIndex={selected ? 0 : -1}
                     onClick={() => setActive(id)}
                     onKeyDown={(e) => onTabKeyDown(e, index)}
-                    className={`flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors ${
+                    className={`flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors ${
                       selected
                         ? 'bg-brand-soft font-semibold text-brand'
                         : 'text-text-secondary hover:bg-canvas hover:text-text-primary'
@@ -284,7 +310,7 @@ export function PreviewSection() {
               id="preview-panel"
               role="tabpanel"
               aria-labelledby={`preview-tab-${active}`}
-              className="min-h-[420px] min-w-0 flex-1 overflow-x-auto p-4 md:p-6"
+              className="min-h-[360px] min-w-0 flex-1 overflow-x-auto p-4 md:min-h-[420px] md:p-6"
             >
               <div key={active} className="motion-safe:animate-fade-in">
                 {active === 'dashboard' && <DashboardPanel />}

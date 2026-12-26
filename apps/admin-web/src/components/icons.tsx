@@ -118,12 +118,6 @@ export const IconSearch = (p: IconProps) => (
   </Icon>
 );
 
-export const IconArrowRight = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M5 12h14M13 6l6 6-6 6" />
-  </Icon>
-);
-
 export const IconDroplet = (p: IconProps) => (
   <Icon {...p}>
     <path d="M12 3.5c3 3.5 6 6.5 6 10a6 6 0 0 1-12 0c0-3.5 3-6.5 6-10Z" />
@@ -219,14 +213,6 @@ export const IconTrendingUp = (p: IconProps) => (
   <Icon {...p}>
     <path d="m4 16 5-5 3.5 3.5L20 7" />
     <path d="M15 7h5v5" />
-  </Icon>
-);
-
-export const IconPercent = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="m6 18 12-12" />
-    <circle cx="7.5" cy="7.5" r="2" />
-    <circle cx="16.5" cy="16.5" r="2" />
   </Icon>
 );
 

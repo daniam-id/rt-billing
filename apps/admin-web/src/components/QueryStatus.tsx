@@ -36,7 +36,7 @@ export function QueryStatus({ label, query, enabled = true, skeleton }: Props) {
             variant="secondary"
             onClick={() => query.refetch()}
             disabled={query.isFetching}
-            className="min-h-9 px-3 py-1.5 text-xs"
+            className="px-3 py-1.5 text-xs"
           >
             <IconRefresh className="h-3.5 w-3.5" />
             Retry {label}

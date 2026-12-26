@@ -52,7 +52,6 @@ const routes: Route[] = [
     handle: () => { throw new HttpErr(400, 'Link tidak berlaku atau sudah dipakai'); },
   },
 
-  // RT profile
   {
     method: 'GET',
     pattern: /^\/api\/v1\/rt$/,
@@ -75,7 +74,6 @@ const routes: Route[] = [
     handle: () => { throw new HttpErr(400, 'Ganti email tidak tersedia di mode demo.'); },
   },
 
-  // Households
   { method: 'GET', pattern: /^\/api\/v1\/households$/, handle: () => ({ ok: true, data: demoDb.listHouseholds() }) },
   {
     method: 'POST',
@@ -100,7 +98,6 @@ const routes: Route[] = [
     },
   },
 
-  // Billing
   {
     method: 'POST',
     pattern: /^\/api\/v1\/billing\/initialize$/,
@@ -160,7 +157,6 @@ const routes: Route[] = [
     },
   },
 
-  // Dashboard
   {
     method: 'GET', pattern: /^\/api\/v1\/bill-types$/,
     handle: () => ({ ok: true, data: demoDb.listBillTypes().map((type) => ({ ...type, ratePerUnit: String(type.ratePerUnit) })) }),
@@ -217,7 +213,7 @@ function paramsFromUrl(url: string): { path: string; query: Record<string, strin
 }
 
 export const demoAdapter: AxiosAdapter = async (config: InternalAxiosRequestConfig) => {
-  // Simulate small network latency for realism
+  // Small delay so loading states are visible in demo mode.
   await new Promise((r) => setTimeout(r, 80 + Math.random() * 120));
 
   const method = (config.method ?? 'get').toUpperCase();

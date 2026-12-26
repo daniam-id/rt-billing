@@ -15,25 +15,31 @@ export function PublicCard({
   children: ReactNode;
 }) {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-surface px-4 py-10">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-surface px-4 py-10">
       <div className="w-full max-w-[420px]">
-        <Link
-          href="/"
-          className="mb-6 flex items-center justify-center gap-2.5 rounded-lg py-1 text-text-primary"
-        >
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-white" aria-hidden="true">
-            <IconHouseholds className="h-[18px] w-[18px]" />
-          </span>
-          <span className="text-base font-semibold tracking-tight">RT-Billing</span>
-        </Link>
-        <div className="rounded-xl border border-border bg-canvas p-6 sm:p-8">
-          <h1 className="text-2xl font-semibold tracking-tight text-text-primary">{title}</h1>
-          {description && <p className="mt-1.5 text-sm text-text-secondary">{description}</p>}
-          <div className="mt-6">{children}</div>
-        </div>
-        <p className="mt-6 text-center text-xs text-text-muted">Administrasi iuran warga RT/RW</p>
+        <header>
+          <Link
+            href="/"
+            className="mb-6 flex min-h-11 items-center justify-center gap-2.5 rounded-lg py-1 text-text-primary"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-white" aria-hidden="true">
+              <IconHouseholds className="h-[18px] w-[18px]" />
+            </span>
+            <span className="text-base font-semibold tracking-tight">RT-Billing</span>
+          </Link>
+        </header>
+        <main>
+          <div className="rounded-xl border border-border bg-canvas p-6 sm:p-8">
+            <h1 className="text-2xl font-semibold tracking-tight text-text-primary">{title}</h1>
+            {description && <p className="mt-1.5 text-sm text-text-secondary">{description}</p>}
+            <div className="mt-6">{children}</div>
+          </div>
+        </main>
+        <footer>
+          <p className="mt-6 text-center text-xs text-text-muted">Administrasi iuran warga RT/RW</p>
+        </footer>
       </div>
-    </main>
+    </div>
   );
 }
 

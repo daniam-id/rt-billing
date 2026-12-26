@@ -29,25 +29,24 @@ const guarantees = [
 export function TrustSection() {
   return (
     <section id="keamanan" className="scroll-mt-16 border-b border-border bg-canvas py-16 md:py-24">
-      <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+      <div className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:gap-12 lg:px-8">
         <SectionHeading
+          size="md"
           title="Dibangun untuk data iuran yang bisa diaudit"
-          subtitle="Integritas data bukan fitur tambahan — ini aturan yang dijaga sistem di setiap periode."
+          subtitle="Integritas data bukan fitur tambahan. Ini aturan yang dijaga sistem di setiap periode."
         />
 
-        <div className="mt-10 grid gap-4 sm:grid-cols-2">
+        <ul className="divide-y divide-border border-y border-border">
           {guarantees.map(({ Icon, title, body }) => (
-            <article key={title} className="flex gap-4 rounded-xl border border-border bg-canvas p-5 sm:p-6">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-brand">
-                <Icon className="h-5 w-5" />
-              </div>
+            <li key={title} className="grid gap-3 py-5 sm:grid-cols-[2rem_minmax(0,1fr)] sm:gap-4">
+              <Icon className="mt-0.5 h-5 w-5 text-text-secondary" />
               <div>
                 <h3 className="text-base font-semibold text-text-primary">{title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-text-secondary">{body}</p>
+                <p className="mt-1.5 max-w-xl text-pretty text-sm leading-relaxed text-text-secondary">{body}</p>
               </div>
-            </article>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     </section>
   );

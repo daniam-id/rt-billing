@@ -24,12 +24,12 @@ export function MeterEditor({
     onDirtyChange(dirty || update.isPending);
   }, [dirty, update.isPending, onDirtyChange]);
 
-  if (record.billType.chargeType !== 'Variable') return <span className="text-text-muted">—</span>;
+  if (record.billType.chargeType !== 'Variable') return <span className="text-text-muted">-</span>;
   if (record.paymentStat === 'Paid') {
     const unit = record.billType.unit ? ` ${record.billType.unit}` : '';
     return (
       <span className="whitespace-nowrap text-sm text-text-secondary">
-        {record.initialMeter ?? '—'} → {record.finalMeter ?? '—'}
+        {record.initialMeter ?? '-'} → {record.finalMeter ?? '-'}
         {unit}
       </span>
     );

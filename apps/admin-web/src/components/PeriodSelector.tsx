@@ -70,7 +70,7 @@ export function PeriodSelector({ value, onChange }: Props) {
               variant="secondary"
               onClick={() => periodsQuery.refetch()}
               disabled={periodsQuery.isFetching}
-              className="min-h-8 px-2.5 py-1 text-xs"
+              className="px-2.5 py-1 text-xs"
             >
               Retry periods
             </Button>
