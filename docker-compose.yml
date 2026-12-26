@@ -12,6 +12,11 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET to a private signing key of at least 16 characters}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-24h}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      REGISTRATION_OPEN: ${REGISTRATION_OPEN:-false}
+      WEB_URL: ${WEB_URL:-http://localhost:3000}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
     volumes:
       - sqlite-data:/data
     ports:

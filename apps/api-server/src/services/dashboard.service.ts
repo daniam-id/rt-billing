@@ -15,11 +15,11 @@ export interface DashboardKPI {
   totalCount: number;
 }
 
-export async function getDashboard(period: string): Promise<DashboardKPI> {
+export async function getDashboard(rtId: string, period: string): Promise<DashboardKPI> {
   assertPeriod(period);
 
   const records = await prisma.billRecord.findMany({
-    where: { periodMonth: period },
+    where: { rtId, periodMonth: period },
     select: { totalAmount: true, paymentStat: true },
   });
 
@@ -67,8 +67,9 @@ function numericTotal(amount: Prisma.Decimal): number {
   return amount.toDecimalPlaces(2).toNumber();
 }
 
-export async function listAvailablePeriods(): Promise<string[]> {
+export async function listAvailablePeriods(rtId: string): Promise<string[]> {
   const rows = await prisma.billRecord.findMany({
+    where: { rtId },
     distinct: ['periodMonth'],
     select: { periodMonth: true },
     orderBy: { periodMonth: 'desc' },

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { usePeriods } from '@/hooks/useBilling';
-import { Button, Input, Select } from './ui';
+import { Alert, Button, Input, Select } from './ui';
 import { getErrorMessage } from '@/lib/axios';
 
 interface Props {
@@ -32,33 +32,51 @@ export function PeriodSelector({ value, onChange }: Props) {
   const all = Array.from(new Set([currentPeriod(), ...(value ? [value] : []), ...periods])).sort().reverse();
 
   return (
-    <div className="space-y-1 max-w-full">
-      <div className="flex flex-wrap items-center gap-2">
-      <label htmlFor={inputId} className="text-xs font-medium text-text-secondary">Period</label>
-      {!manual ? (
-        <Select id={inputId} value={value} onChange={(e) => onChange(e.target.value)} className="w-40">
-          {all.map((p) => (
-            <option key={p} value={p}>{p}</option>
-          ))}
-        </Select>
-      ) : (
-        <Input
-          id={inputId}
-          type="month"
-          value={value}
-          onChange={(e) => onChange(/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value) ? e.target.value : '')}
-          className="w-44"
-        />
-      )}
-      <Button variant="ghost"
-        type="button"
-        onClick={() => setManual((m) => !m)}
-        className="text-xs"
-      >
-        {manual ? 'Pick from list' : 'Custom…'}
-      </Button>
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="flex flex-col gap-1">
+          <label htmlFor={inputId} className="text-xs font-medium text-text-secondary">
+            Period
+          </label>
+          {!manual ? (
+            <Select id={inputId} value={value} onChange={(e) => onChange(e.target.value)} className="w-40">
+              {all.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </Select>
+          ) : (
+            <Input
+              id={inputId}
+              type="month"
+              value={value}
+              onChange={(e) => onChange(/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value) ? e.target.value : '')}
+              className="w-44"
+            />
+          )}
+        </div>
+        <Button variant="ghost" type="button" onClick={() => setManual((m) => !m)} className="px-2.5 text-xs">
+          {manual ? 'Pick from list' : 'Custom…'}
+        </Button>
       </div>
-      {periodsQuery.isError && <div role="alert" className="text-sm text-red-800">Period list unavailable: {getErrorMessage(periodsQuery.error)} <Button variant="ghost" onClick={() => periodsQuery.refetch()} disabled={periodsQuery.isFetching}>Retry periods</Button> You can still choose a custom period.</div>}
+      {periodsQuery.isError && (
+        <Alert tone="error" className="max-w-xl">
+          <div className="flex flex-wrap items-center gap-2">
+            <span>
+              Period list unavailable: {getErrorMessage(periodsQuery.error)} You can still choose a custom period.
+            </span>
+            <Button
+              variant="secondary"
+              onClick={() => periodsQuery.refetch()}
+              disabled={periodsQuery.isFetching}
+              className="min-h-8 px-2.5 py-1 text-xs"
+            >
+              Retry periods
+            </Button>
+          </div>
+        </Alert>
+      )}
     </div>
   );
 }

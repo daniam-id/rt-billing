@@ -9,25 +9,26 @@ export interface HouseholdInput {
   notes?: string | null;
 }
 
-export async function listHouseholds() {
+export async function listHouseholds(rtId: string) {
   return prisma.household.findMany({
+    where: { rtId },
     orderBy: { houseNumber: 'asc' },
   });
 }
 
-export async function getHousehold(id: string) {
-  return prisma.household.findUnique({ where: { id } });
+export async function getHousehold(rtId: string, id: string) {
+  return prisma.household.findUnique({ where: { id, rtId } });
 }
 
-export async function createHousehold(input: HouseholdInput) {
-  return prisma.household.create({ data: input });
+export async function createHousehold(rtId: string, input: HouseholdInput) {
+  return prisma.household.create({ data: { ...input, rtId } });
 }
 
-export async function updateHousehold(id: string, input: Partial<HouseholdInput>) {
-  return prisma.household.update({ where: { id }, data: input });
+export async function updateHousehold(rtId: string, id: string, input: Partial<HouseholdInput>) {
+  return prisma.household.update({ where: { id, rtId }, data: input });
 }
 
-export async function deleteHousehold(id: string) {
+export async function deleteHousehold(rtId: string, id: string) {
   // BillRecord FK is onDelete: Restrict, so prisma will throw P2003 if records exist.
-  return prisma.household.delete({ where: { id } });
+  return prisma.household.delete({ where: { id, rtId } });
 }

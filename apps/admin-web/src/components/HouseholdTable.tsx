@@ -1,10 +1,19 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { getErrorMessage, Household, HouseholdInput, useCreateHousehold, useDeleteHousehold, useUpdateHousehold } from '@/hooks/useHouseholds';
-import { Badge, Button, Input, Select, Td, Th } from './ui';
+import {
+  getErrorMessage,
+  Household,
+  HouseholdInput,
+  useCreateHousehold,
+  useDeleteHousehold,
+  useUpdateHousehold,
+} from '@/hooks/useHouseholds';
+import { Alert, Badge, Button, EmptyState, Input, Select, Td, Th } from './ui';
 import { Modal } from './ui/Modal';
+import { ConfirmDialog } from './ui/ConfirmDialog';
 import { z } from 'zod';
+import { IconHouseholds, IconPencil, IconTrash } from './icons';
 
 const householdSchema = z.object({
   houseNumber: z.string().trim().min(1, 'Enter a house number.'),
@@ -49,13 +58,21 @@ function HouseholdForm({
 }) {
   const [form, setForm] = useState<FormState>(initial);
   const id = useId();
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{ houseNumber?: string; headOfFamily?: string }>({});
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const parsed = householdSchema.safeParse(form);
-    if (!parsed.success) { setValidationError(parsed.error.issues[0]?.message ?? 'Complete the required fields.'); return; }
-    setValidationError(null);
+    if (!parsed.success) {
+      const next: { houseNumber?: string; headOfFamily?: string } = {};
+      for (const issue of parsed.error.issues) {
+        if (issue.path[0] === 'houseNumber') next.houseNumber = issue.message;
+        if (issue.path[0] === 'headOfFamily') next.headOfFamily = issue.message;
+      }
+      setFieldErrors(next);
+      return;
+    }
+    setFieldErrors({});
     onSubmit({
       ...parsed.data,
       phone: form.phone.trim() || null,
@@ -66,40 +83,116 @@ function HouseholdForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
-      <div className="grid grid-cols-2 gap-3">
+    <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label htmlFor={`${id}-house`} className="block text-xs font-medium text-text-secondary mb-1">House Number</label>
-          <Input id={`${id}-house`} value={form.houseNumber} onChange={(e) => setForm({ ...form, houseNumber: e.target.value })} required />
+          <label htmlFor={`${id}-house`} className="mb-1.5 block text-xs font-medium text-text-secondary">
+            House Number <span aria-hidden="true" className="text-danger">*</span>
+          </label>
+          <Input
+            id={`${id}-house`}
+            value={form.houseNumber}
+            onChange={(e) => {
+              setForm({ ...form, houseNumber: e.target.value });
+              if (fieldErrors.houseNumber) setFieldErrors({ ...fieldErrors, houseNumber: undefined });
+            }}
+            placeholder="mis. A-01"
+            autoComplete="off"
+            aria-invalid={Boolean(fieldErrors.houseNumber)}
+            aria-describedby={fieldErrors.houseNumber ? `${id}-house-error` : undefined}
+            required
+          />
+          {fieldErrors.houseNumber && (
+            <p id={`${id}-house-error`} className="mt-1 text-xs text-danger">
+              {fieldErrors.houseNumber}
+            </p>
+          )}
         </div>
         <div>
-          <label htmlFor={`${id}-status`} className="block text-xs font-medium text-text-secondary mb-1">Status</label>
-          <Select id={`${id}-status`} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as 'Active' | 'Vacant' })}>
+          <label htmlFor={`${id}-status`} className="mb-1.5 block text-xs font-medium text-text-secondary">
+            Status
+          </label>
+          <Select
+            id={`${id}-status`}
+            value={form.status}
+            onChange={(e) => setForm({ ...form, status: e.target.value as 'Active' | 'Vacant' })}
+          >
             <option value="Active">Active</option>
             <option value="Vacant">Vacant</option>
           </Select>
         </div>
       </div>
       <div>
-        <label htmlFor={`${id}-family`} className="block text-xs font-medium text-text-secondary mb-1">Head of Family</label>
-        <Input id={`${id}-family`} value={form.headOfFamily} onChange={(e) => setForm({ ...form, headOfFamily: e.target.value })} required />
+        <label htmlFor={`${id}-family`} className="mb-1.5 block text-xs font-medium text-text-secondary">
+          Head of Family <span aria-hidden="true" className="text-danger">*</span>
+        </label>
+        <Input
+          id={`${id}-family`}
+          value={form.headOfFamily}
+          onChange={(e) => {
+            setForm({ ...form, headOfFamily: e.target.value });
+            if (fieldErrors.headOfFamily) setFieldErrors({ ...fieldErrors, headOfFamily: undefined });
+          }}
+          placeholder="mis. Budi Santoso"
+          autoComplete="name"
+          aria-invalid={Boolean(fieldErrors.headOfFamily)}
+          aria-describedby={fieldErrors.headOfFamily ? `${id}-family-error` : undefined}
+          required
+        />
+        {fieldErrors.headOfFamily && (
+          <p id={`${id}-family-error`} className="mt-1 text-xs text-danger">
+            {fieldErrors.headOfFamily}
+          </p>
+        )}
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor={`${id}-phone`} className="mb-1.5 block text-xs font-medium text-text-secondary">
+            Phone
+          </label>
+          <Input
+            id={`${id}-phone`}
+            type="tel"
+            value={form.phone}
+            onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            placeholder="0812…"
+            autoComplete="tel"
+          />
+        </div>
+        <div>
+          <label htmlFor={`${id}-address`} className="mb-1.5 block text-xs font-medium text-text-secondary">
+            Address
+          </label>
+          <Input
+            id={`${id}-address`}
+            value={form.address}
+            onChange={(e) => setForm({ ...form, address: e.target.value })}
+            placeholder="Jl. Mawar No. 1"
+            autoComplete="street-address"
+          />
+        </div>
       </div>
       <div>
-        <label htmlFor={`${id}-phone`} className="block text-xs font-medium text-text-secondary mb-1">Phone</label>
-        <Input id={`${id}-phone`} type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+        <label htmlFor={`${id}-notes`} className="mb-1.5 block text-xs font-medium text-text-secondary">
+          Notes
+        </label>
+        <Input
+          id={`${id}-notes`}
+          value={form.notes}
+          onChange={(e) => setForm({ ...form, notes: e.target.value })}
+          placeholder="Catatan tambahan"
+        />
       </div>
-      <div>
-        <label htmlFor={`${id}-address`} className="block text-xs font-medium text-text-secondary mb-1">Address</label>
-        <Input id={`${id}-address`} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
-      </div>
-      <div>
-        <label htmlFor={`${id}-notes`} className="block text-xs font-medium text-text-secondary mb-1">Notes</label>
-        <Input id={`${id}-notes`} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-      </div>
-      {(validationError || error) && <p role="alert" className="text-sm text-red-800">{validationError || error}</p>}
-      <div className="flex justify-end gap-2 pt-2">
-        <Button type="button" variant="secondary" onClick={onCancel} disabled={submitting}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={submitting}>{submitting ? 'Saving…' : 'Save'}</Button>
+      {(error || fieldErrors.houseNumber || fieldErrors.headOfFamily) && (
+        <Alert tone="error" inline>{error || fieldErrors.houseNumber || fieldErrors.headOfFamily}</Alert>
+      )}
+      <div className="flex justify-end gap-2 border-t border-border pt-4">
+        <Button type="button" variant="secondary" onClick={onCancel} disabled={submitting}>
+          Cancel
+        </Button>
+        <Button type="submit" variant="primary" disabled={submitting}>
+          {submitting ? 'Saving…' : 'Save'}
+        </Button>
       </div>
     </form>
   );
@@ -108,6 +201,7 @@ function HouseholdForm({
 export function HouseholdTable({ households, stale }: Props) {
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<Household | null>(null);
+  const [deleting, setDeleting] = useState<Household | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -135,51 +229,111 @@ export function HouseholdTable({ households, stale }: Props) {
     );
   }
 
-  function handleDelete(h: Household) {
-    if (!confirm(`Delete household ${h.houseNumber} (${h.headOfFamily})? This will fail if any bill records exist.`)) return;
+  function confirmDelete() {
+    const target = deleting;
+    if (!target) return;
+    setDeleting(null);
     setDeleteError(null);
-    remove.mutate(h.id, { onError: (e) => setDeleteError(`Could not confirm deletion of household ${h.houseNumber}. ${getErrorMessage(e)} Refresh households before trying again.`) });
+    remove.mutate(target.id, {
+      onError: (e) =>
+        setDeleteError(
+          `Could not confirm deletion of household ${target.houseNumber}. ${getErrorMessage(e)} Refresh households before trying again.`
+        ),
+    });
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="text-xs text-text-secondary">{households.length} household(s) registered</p>
-        <Button variant="primary" onClick={() => { setFormError(null); setCreateOpen(true); }} disabled={stale}>+ Add Household</Button>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-text-secondary">{households.length} household(s) registered</p>
+        <Button
+          variant="primary"
+          onClick={() => {
+            setFormError(null);
+            setCreateOpen(true);
+          }}
+          disabled={stale}
+        >
+          + Add Household
+        </Button>
       </div>
-      {deleteError && <p role="alert" className="text-sm text-red-800">{deleteError}</p>}
+      {deleteError && <Alert tone="error">{deleteError}</Alert>}
 
-      <div className="bg-canvas border border-border rounded-md overflow-hidden">
-        <div className="overflow-x-auto" role="region" aria-label="Households" tabIndex={0}>
+      <div className="overflow-hidden rounded-xl border border-border bg-canvas">
+        <div
+          className="overflow-x-auto focus-visible:outline-offset-[-2px]"
+          role="region"
+          aria-label="Households"
+          tabIndex={0}
+        >
           <table>
             <caption className="sr-only">Registered households</caption>
             <thead>
               <tr>
-                <Th>House No.</Th>
+                <Th className="hidden lg:table-cell">House No.</Th>
                 <Th>Head of Family</Th>
-                <Th>Phone</Th>
+                <Th className="hidden lg:table-cell">Phone</Th>
                 <Th>Status</Th>
                 <Th className="text-right">Actions</Th>
               </tr>
             </thead>
             <tbody>
               {households.length === 0 && (
-                <tr><Td colSpan={5} className="text-center text-text-secondary py-8">No households yet. Choose Add Household to start.</Td></tr>
+                <tr>
+                  <Td colSpan={5} className="p-0">
+                    <EmptyState
+                      icon={<IconHouseholds className="h-5 w-5" />}
+                      title="No households yet."
+                      hint="Add your first household to start billing."
+                    />
+                  </Td>
+                </tr>
               )}
               {households.map((h) => (
-                <tr key={h.id} className="hover:bg-surface">
-                  <Td className="font-mono">{h.houseNumber}</Td>
-                  <Td>{h.headOfFamily}</Td>
-                  <Td className="font-mono text-xs text-text-secondary">{h.phone ?? '—'}</Td>
+                <tr key={h.id} className="transition-colors hover:bg-surface/70">
+                  <Td className="hidden whitespace-nowrap font-mono text-xs font-medium lg:table-cell lg:text-sm">
+                    {h.houseNumber}
+                  </Td>
+                  <Td className="min-w-0 break-words sm:min-w-[120px]">
+                    <span className="mb-0.5 block font-mono text-xs font-medium text-text-secondary lg:hidden">
+                      {h.houseNumber}
+                    </span>
+                    {h.headOfFamily}
+                  </Td>
+                  <Td className="hidden whitespace-nowrap font-mono text-xs text-text-secondary lg:table-cell">
+                    {h.phone ?? '—'}
+                  </Td>
                   <Td>
-                    {h.status === 'Active'
-                      ? <Badge variant="active">Active</Badge>
-                      : <Badge variant="vacant">Vacant</Badge>}
+                    {h.status === 'Active' ? <Badge variant="active">Active</Badge> : <Badge variant="vacant">Vacant</Badge>}
                   </Td>
                   <Td className="text-right">
-                    <div className="inline-flex gap-2">
-                      <Button variant="secondary" onClick={() => { setFormError(null); setEditing(h); }} disabled={stale}>Edit</Button>
-                      <Button variant="danger" onClick={() => handleDelete(h)} disabled={stale || remove.isPending}>Delete</Button>
+                    <div className="inline-flex items-center justify-end gap-1 sm:gap-1.5">
+                      <Button
+                        variant="secondary"
+                        onClick={() => {
+                          setFormError(null);
+                          setEditing(h);
+                        }}
+                        disabled={stale}
+                        aria-label="Edit"
+                        className="!px-1 sm:!px-2.5"
+                      >
+                        <IconPencil className="h-4 w-4" />
+                        <span className="hidden lg:inline">Edit</span>
+                      </Button>
+                      <Button
+                        variant="danger"
+                        onClick={() => {
+                          setDeleteError(null);
+                          setDeleting(h);
+                        }}
+                        disabled={stale || remove.isPending}
+                        aria-label="Delete"
+                        className="!px-1 sm:!px-2.5"
+                      >
+                        <IconTrash className="h-4 w-4" />
+                        <span className="hidden lg:inline">Delete</span>
+                      </Button>
                     </div>
                   </Td>
                 </tr>
@@ -189,7 +343,7 @@ export function HouseholdTable({ households, stale }: Props) {
         </div>
       </div>
 
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Add Household">
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Add Household" panelClassName="max-w-lg">
         <HouseholdForm
           initial={emptyForm}
           onSubmit={handleCreate}
@@ -199,7 +353,12 @@ export function HouseholdTable({ households, stale }: Props) {
         />
       </Modal>
 
-      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title="Edit Household">
+      <Modal
+        open={Boolean(editing)}
+        onClose={() => setEditing(null)}
+        title="Edit Household"
+        panelClassName="max-w-lg"
+      >
         {editing && (
           <HouseholdForm
             initial={{
@@ -217,6 +376,22 @@ export function HouseholdTable({ households, stale }: Props) {
           />
         )}
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleting)}
+        title={`Delete household ${deleting?.houseNumber ?? ''}?`}
+        description={
+          <>
+            <strong className="font-medium text-text-primary">{deleting?.headOfFamily}</strong> will be removed from the
+            household list. This cannot be undone. Households with existing bill records cannot be deleted.
+          </>
+        }
+        confirmLabel="Delete household"
+        pendingLabel="Deleting…"
+        pending={remove.isPending}
+        onConfirm={confirmDelete}
+        onClose={() => setDeleting(null)}
+      />
     </div>
   );
 }

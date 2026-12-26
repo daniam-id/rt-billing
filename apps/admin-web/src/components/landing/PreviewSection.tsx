@@ -1,163 +1,299 @@
 'use client';
 
-import { useRef, useState, useEffect } from 'react';
-import { motion, useInView, AnimatePresence, LayoutGroup } from 'framer-motion';
-import { EASE, DUR, SectionHeading } from './shared';
+import { useState } from 'react';
+import { Badge } from '@/components/ui';
+import { SectionHeading } from './shared';
+import { IconDashboard, IconHouseholds, IconLedger, IconReceipt } from '@/components/icons';
+
+type TabId = 'dashboard' | 'warga' | 'tagihan' | 'buku-besar';
+
+const TABS: { id: TabId; label: string; Icon: typeof IconDashboard }[] = [
+  { id: 'dashboard', label: 'Dashboard', Icon: IconDashboard },
+  { id: 'warga', label: 'Warga', Icon: IconHouseholds },
+  { id: 'tagihan', label: 'Tagihan', Icon: IconReceipt },
+  { id: 'buku-besar', label: 'Buku Besar', Icon: IconLedger },
+];
 
 const kpis = [
-  { label: 'Total Ditagih', value: 'Rp 4.250.000', sub: 'Jun 2025 · 17 warga' },
-  { label: 'Terkumpul', value: 'Rp 3.800.000', sub: '89,4% rasio koleksi' },
-  { label: 'Tertunggak', value: 'Rp 450.000', sub: '2 warga belum bayar' },
-  { label: 'Rasio Koleksi', value: '89,4%', sub: '+3,2% vs periode lalu' },
+  { label: 'Total ditagih', value: 'Rp 4.250.000,00', sub: '17 warga · Juni 2026' },
+  { label: 'Terkumpul', value: 'Rp 3.800.000,00', sub: '89,4% rasio koleksi' },
+  { label: 'Tertunggak', value: 'Rp 450.000,00', sub: '2 warga terlambat' },
+  { label: 'Rasio koleksi', value: '89,4%', sub: 'Naik 3,2% dari Mei' },
 ];
-const rows = [
-  ['RT-01 / Budi S.', 'Jun 2025', 'PDAM + Sampah', 'Rp 185.000', 'LUNAS'],
-  ['RT-02 / Ani W.', 'Jun 2025', 'PDAM + Keamanan', 'Rp 220.000', 'LUNAS'],
-  ['RT-03 / Cahyo P.', 'Jun 2025', 'Paket Lengkap', 'Rp 310.000', 'BELUM'],
-  ['RT-04 / Dewi R.', 'Jun 2025', 'Sampah + Keamanan', 'Rp 140.000', 'LUNAS'],
-  ['RT-05 / Eko M.', 'Jun 2025', 'PDAM Saja', 'Rp 95.000', 'BELUM'],
+
+const transactions = [
+  ['A-01', 'Budi Santoso', 'PDAM', 'Rp 87.500,00', 'Lunas'],
+  ['A-01', 'Budi Santoso', 'Keamanan', 'Rp 50.000,00', 'Lunas'],
+  ['A-02', 'Siti Aminah', 'Kebersihan', 'Rp 25.000,00', 'Menunggu'],
+  ['A-03', 'Joko Widodo', 'PDAM', 'Rp 52.500,00', 'Terlambat'],
+  ['B-01', 'Dewi Lestari', 'Keamanan', 'Rp 50.000,00', 'Lunas'],
 ];
-const NAV_ITEMS = ['Dashboard', 'Warga', 'Tagihan', 'Buku Besar'];
-const HEADERS = ['Warga', 'Periode', 'Layanan', 'Jumlah', 'Status'];
+
+const households = [
+  ['A-01', 'Budi Santoso', '0812-3456-7001', 'Active'],
+  ['A-02', 'Siti Aminah', '0812-3456-7002', 'Active'],
+  ['A-03', 'Joko Widodo', '0812-3456-7003', 'Active'],
+  ['B-01', 'Dewi Lestari', '0812-3456-7004', 'Active'],
+  ['B-02', 'Ahmad Fauzi', '0812-3456-7005', 'Vacant'],
+];
+
+const billTypes = [
+  { name: 'Iuran Keamanan', type: 'Flat', rate: 'Rp 50.000,00', unit: 'per warga / bulan' },
+  { name: 'Iuran Kebersihan', type: 'Flat', rate: 'Rp 25.000,00', unit: 'per warga / bulan' },
+  { name: 'PDAM', type: 'Variable', rate: 'Rp 3.500,00', unit: 'per m³' },
+];
+
+const ledger = [
+  ['A-01', 'PDAM', 'Rp 87.500,00', 'Lunas', '15 Jun 2026, 10.00'],
+  ['A-01', 'Keamanan', 'Rp 50.000,00', 'Lunas', '15 Jun 2026, 10.00'],
+  ['A-02', 'Kebersihan', 'Rp 25.000,00', 'Menunggu', '—'],
+  ['A-03', 'PDAM', 'Rp 52.500,00', 'Terlambat', '—'],
+  ['B-01', 'Keamanan', 'Rp 50.000,00', 'Lunas', '16 Jun 2026, 09.15'],
+];
+
+function statusVariant(status: string): 'paid' | 'pending' | 'overdue' | 'active' | 'vacant' {
+  if (status === 'Lunas') return 'paid';
+  if (status === 'Menunggu') return 'pending';
+  if (status === 'Terlambat') return 'overdue';
+  if (status === 'Active') return 'active';
+  return 'vacant';
+}
+
+function PanelHeader({ title, meta }: { title: string; meta: string }) {
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <h3 className="text-sm font-semibold text-text-primary">{title}</h3>
+      <span className="rounded-md border border-border bg-surface px-2 py-1 text-[11px] font-medium text-text-secondary">
+        {meta}
+      </span>
+    </div>
+  );
+}
+
+function DashboardPanel() {
+  return (
+    <>
+      <PanelHeader title="Dashboard" meta="Juni 2026" />
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        {kpis.map(({ label, value, sub }) => (
+          <div key={label} className="rounded-md bg-surface p-3">
+            <p className="text-[11px] font-medium uppercase tracking-wide text-text-muted">{label}</p>
+            <p className="mt-1 text-sm font-semibold tabular-nums text-text-primary">{value}</p>
+            <p className="mt-0.5 text-[11px] text-text-muted">{sub}</p>
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 overflow-hidden border-t border-border">
+        <div className="flex items-center justify-between border-b border-border bg-surface px-3 py-2">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-text-secondary">Matriks transaksi</span>
+          <span className="text-[11px] text-text-muted">5 dari 17</span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-border bg-surface">
+                <th className="px-3 py-2 text-left font-medium text-text-muted">Rumah</th>
+                <th className="px-3 py-2 text-left font-medium text-text-muted">Warga</th>
+                <th className="px-3 py-2 text-left font-medium text-text-muted">Layanan</th>
+                <th className="px-3 py-2 text-right font-medium text-text-muted">Jumlah</th>
+                <th className="px-3 py-2 text-left font-medium text-text-muted">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {transactions.map(([house, name, service, amount, status]) => (
+                <tr key={`${house}-${service}`} className="border-b border-border last:border-0">
+                  <td className="whitespace-nowrap px-3 py-2 font-mono font-medium text-text-primary">{house}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-text-secondary">{name}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-text-secondary">{service}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right font-mono text-text-primary">{amount}</td>
+                  <td className="px-3 py-2">
+                    <Badge variant={statusVariant(status)}>{status}</Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function WargaPanel() {
+  return (
+    <>
+      <PanelHeader title="Warga" meta="5 rumah terdaftar" />
+      <div className="overflow-hidden border-t border-border">
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-border bg-surface">
+                <th className="px-3 py-2 text-left font-medium text-text-muted">No. rumah</th>
+                <th className="px-3 py-2 text-left font-medium text-text-muted">Kepala keluarga</th>
+                <th className="px-3 py-2 text-left font-medium text-text-muted">Telepon</th>
+                <th className="px-3 py-2 text-left font-medium text-text-muted">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {households.map(([house, name, phone, status]) => (
+                <tr key={house} className="border-b border-border last:border-0">
+                  <td className="whitespace-nowrap px-3 py-2 font-mono font-medium text-text-primary">{house}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-text-secondary">{name}</td>
+                  <td className="whitespace-nowrap px-3 py-2 font-mono text-text-secondary">{phone}</td>
+                  <td className="px-3 py-2">
+                    <Badge variant={statusVariant(status)}>{status}</Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function TagihanPanel() {
+  return (
+    <>
+      <PanelHeader title="Jenis iuran" meta="3 jenis aktif" />
+      <div className="grid gap-3 sm:grid-cols-3">
+        {billTypes.map(({ name, type, rate, unit }) => (
+          <div key={name} className="rounded-md bg-surface p-3.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <p className="text-sm font-semibold text-text-primary">{name}</p>
+              <Badge>{type}</Badge>
+            </div>
+            <p className="mt-2 text-base font-semibold tabular-nums text-text-primary">{rate}</p>
+            <p className="text-[11px] text-text-muted">{unit}</p>
+            <div className="mt-3 flex items-center gap-2">
+              <Badge variant="active">Active</Badge>
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 rounded-lg bg-surface px-3.5 py-3 text-xs leading-relaxed text-text-secondary">
+        Perubahan tarif berlaku untuk periode berikutnya. Tagihan yang sudah dibuat tetap memakai tarif saat periode
+        tersebut diinisialisasi.
+      </p>
+    </>
+  );
+}
+
+function BukuBesarPanel() {
+  return (
+    <>
+      <PanelHeader title="Buku besar" meta="Juni 2026" />
+      <div className="overflow-hidden border-t border-border">
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-border bg-surface">
+                <th className="px-3 py-2 text-left font-medium text-text-muted">Rumah</th>
+                <th className="px-3 py-2 text-left font-medium text-text-muted">Layanan</th>
+                <th className="px-3 py-2 text-right font-medium text-text-muted">Jumlah</th>
+                <th className="px-3 py-2 text-left font-medium text-text-muted">Status</th>
+                <th className="px-3 py-2 text-right font-medium text-text-muted">Dibayar</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ledger.map(([house, service, amount, status, paidAt]) => (
+                <tr key={`${house}-${service}`} className="border-b border-border last:border-0">
+                  <td className="whitespace-nowrap px-3 py-2 font-mono font-medium text-text-primary">{house}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-text-secondary">{service}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right font-mono text-text-primary">{amount}</td>
+                  <td className="px-3 py-2">
+                    <Badge variant={statusVariant(status)}>{status}</Badge>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right text-text-secondary">{paidAt}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </>
+  );
+}
 
 export function PreviewSection() {
-  const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref, { once: true, margin: '-80px' });
-  const [activeNav, setActiveNav] = useState('Dashboard');
-  const [tableLoaded, setTableLoaded] = useState(false);
+  const [active, setActive] = useState<TabId>('dashboard');
 
-  useEffect(() => {
-    if (inView) {
-      const t = setTimeout(() => setTableLoaded(true), 850);
-      return () => clearTimeout(t);
-    }
-  }, [inView]);
+  function onTabKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    let next = index;
+    if (e.key === 'ArrowRight') next = (index + 1) % TABS.length;
+    else if (e.key === 'ArrowLeft') next = (index - 1 + TABS.length) % TABS.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = TABS.length - 1;
+    else return;
+    e.preventDefault();
+    const tab = TABS[next]!;
+    setActive(tab.id);
+    document.getElementById(`preview-tab-${tab.id}`)?.focus();
+  }
 
   return (
-    <section id="preview" className="bg-surface border-b border-border py-20 md:py-24">
-      <div className="max-w-7xl mx-auto px-6 md:px-8">
+    <section id="dashboard" className="scroll-mt-16 border-b border-border bg-surface py-16 md:py-24">
+      <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
         <SectionHeading
-          eyebrow="Pratinjau Langsung"
-          title="Antarmuka admin yang sebenarnya"
-          subtitle="Tampilan read-only dari dashboard yang akan Anda kelola setiap hari."
+          title="Antarmuka admin yang benar-benar dipakai"
+          subtitle="Pilih menu untuk melihat tampilan Dashboard, Warga, Tagihan, dan Buku Besar. Semua data di bawah adalah ilustrasi."
         />
 
-        <div ref={ref} className="mt-12" style={{ perspective: 1400 }}>
-          <motion.div
-            initial={{ opacity: 0, rotateX: 8, scale: 0.96, y: 32 }}
-            animate={inView ? { opacity: 1, rotateX: 0, scale: 1, y: 0 } : {}}
-            transition={{ duration: 0.7, ease: EASE }}
-            style={{ transformStyle: 'preserve-3d' }}
-            className="border border-border rounded-2xl bg-canvas overflow-hidden ring-1 ring-border/40"
-          >
-            {/* Title bar */}
-            <div className="border-b border-border bg-surface px-4 py-2.5 flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full bg-danger/50" />
-              <span className="w-3 h-3 rounded-full bg-warning/50" />
-              <span className="w-3 h-3 rounded-full bg-success/50" />
-              <span className="ml-4 text-xs text-text-muted font-mono">app.rt-billing.id/dashboard</span>
+        <div className="mt-10 overflow-hidden rounded-xl border border-border bg-canvas">
+          <div className="flex items-center gap-2 border-b border-border bg-surface px-4 py-2.5">
+            <span className="h-3 w-3 rounded-full bg-danger/40" />
+            <span className="h-3 w-3 rounded-full bg-warning/40" />
+            <span className="h-3 w-3 rounded-full bg-success/40" />
+            <span className="ml-3 truncate font-mono text-xs text-text-muted">app.rt-billing.id/dashboard</span>
+          </div>
+
+          <div className="flex flex-col md:flex-row">
+            <div
+              role="tablist"
+              aria-label="Pratinjau halaman"
+              className="flex gap-1 overflow-x-auto border-b border-border bg-surface p-2 md:w-48 md:shrink-0 md:flex-col md:border-b-0 md:border-r md:p-3"
+            >
+              {TABS.map(({ id, label, Icon }, index) => {
+                const selected = active === id;
+                return (
+                  <button
+                    key={id}
+                    id={`preview-tab-${id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    aria-controls="preview-panel"
+                    tabIndex={selected ? 0 : -1}
+                    onClick={() => setActive(id)}
+                    onKeyDown={(e) => onTabKeyDown(e, index)}
+                    className={`flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors ${
+                      selected
+                        ? 'bg-brand-soft font-semibold text-brand'
+                        : 'text-text-secondary hover:bg-canvas hover:text-text-primary'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {label}
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="flex h-[460px] md:h-[500px]">
-              {/* Sidebar with shared layout active morph */}
-              <LayoutGroup>
-                <div className="w-44 md:w-52 border-r border-border bg-surface p-4 shrink-0">
-                  <div className="text-xs font-bold text-text-primary mb-4 tracking-widest uppercase">RT-Billing</div>
-                  {NAV_ITEMS.map((item) => (
-                    <button
-                      key={item}
-                      onClick={() => setActiveNav(item)}
-                      className="relative w-full flex items-center gap-2 px-3 py-2 rounded-md mb-1 text-xs font-medium text-left"
-                    >
-                      {activeNav === item && (
-                        <motion.span
-                          layoutId="preview-nav-active"
-                          className="absolute inset-0 rounded-md bg-brand"
-                          transition={{ duration: DUR.micro * 1.6, ease: EASE }}
-                        />
-                      )}
-                      <span className={`relative z-10 w-3 h-3 rounded shrink-0 ${activeNav === item ? 'bg-white/40' : 'bg-border'}`} />
-                      <span className={`relative z-10 ${activeNav === item ? 'text-white' : 'text-text-secondary'}`}>{item}</span>
-                    </button>
-                  ))}
-                </div>
-              </LayoutGroup>
-
-              {/* Main */}
-              <div className="flex-1 p-5 md:p-6 overflow-auto space-y-5">
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-                  {kpis.map(({ label, value, sub }, i) => (
-                    <motion.div
-                      key={label}
-                      initial={{ opacity: 0, x: -12 }}
-                      animate={inView ? { opacity: 1, x: 0 } : {}}
-                      transition={{ duration: DUR.entry, ease: EASE, delay: 0.3 + i * 0.08 }}
-                      className="border border-border rounded-lg p-3.5 bg-canvas"
-                    >
-                      <div className="text-xs text-text-muted mb-1">{label}</div>
-                      <div className="text-sm md:text-base font-bold text-text-primary">{value}</div>
-                      <div className="text-[11px] text-text-muted mt-0.5">{sub}</div>
-                    </motion.div>
-                  ))}
-                </div>
-
-                <div className="border border-border rounded-lg overflow-hidden">
-                  <div className="bg-surface px-4 py-2 border-b border-border flex items-center justify-between">
-                    <span className="text-xs font-semibold text-text-primary uppercase tracking-wider">Matriks Transaksi</span>
-                    <AnimatePresence>
-                      {tableLoaded && (
-                        <motion.span
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          className="text-[11px] text-success font-medium"
-                        >
-                          ● Live
-                        </motion.span>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="border-b border-border bg-surface">
-                        {HEADERS.map((h) => (
-                          <th key={h} className="px-4 py-2 text-left text-text-muted font-medium">{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map(([hh, period, svc, amt, status], i) => (
-                        <tr key={hh} className="border-b border-border last:border-0 hover:bg-surface transition-colors">
-                          {tableLoaded ? (
-                            <>
-                              <motion.td initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.06 }} className="px-4 py-2.5 font-medium text-text-primary">{hh}</motion.td>
-                              <motion.td initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.06 + 0.03 }} className="px-4 py-2.5 text-text-secondary">{period}</motion.td>
-                              <motion.td initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.06 + 0.04 }} className="px-4 py-2.5 text-text-secondary">{svc}</motion.td>
-                              <motion.td initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.06 + 0.05 }} className="px-4 py-2.5 font-mono text-text-primary">{amt}</motion.td>
-                              <motion.td initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.06 + 0.06 }} className="px-4 py-2.5">
-                                <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${status === 'LUNAS' ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'}`}>{status}</span>
-                              </motion.td>
-                            </>
-                          ) : (
-                            HEADERS.map((_, ci) => (
-                              <td key={ci} className="px-4 py-2.5">
-                                <motion.div
-                                  className="h-3 bg-border/60 rounded"
-                                  animate={{ opacity: [0.4, 0.9, 0.4] }}
-                                  transition={{ duration: 1.3, repeat: Infinity, ease: 'easeInOut', delay: ci * 0.05 }}
-                                  style={{ width: ci === 0 ? '85%' : ci === 3 ? '70%' : '55%' }}
-                                />
-                              </td>
-                            ))
-                          )}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+            <div
+              id="preview-panel"
+              role="tabpanel"
+              aria-labelledby={`preview-tab-${active}`}
+              className="min-h-[420px] min-w-0 flex-1 overflow-x-auto p-4 md:p-6"
+            >
+              <div key={active} className="motion-safe:animate-fade-in">
+                {active === 'dashboard' && <DashboardPanel />}
+                {active === 'warga' && <WargaPanel />}
+                {active === 'tagihan' && <TagihanPanel />}
+                {active === 'buku-besar' && <BukuBesarPanel />}
               </div>
             </div>
-          </motion.div>
-          <p className="text-center text-xs text-text-muted mt-4">Klik menu sidebar di atas untuk melihat transisi status aktif.</p>
+          </div>
         </div>
       </div>
     </section>

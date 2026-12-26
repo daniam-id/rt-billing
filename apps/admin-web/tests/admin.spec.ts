@@ -42,6 +42,13 @@ async function fixture(page: Page, authenticated = true) {
     const path = url.pathname;
     const method = route.request().method();
     if (path.endsWith('/auth/login')) return fulfill(route, { token: 'synthetic-token', user });
+    if (path.endsWith('/rt')) {
+      if (method === 'PUT') {
+        const body = route.request().postDataJSON() as { name: string };
+        return fulfill(route, { id: 'rt-fixture', name: body.name, username: 'fixture-admin' });
+      }
+      return fulfill(route, { id: 'rt-fixture', name: 'RT Fixture', username: 'fixture-admin' });
+    }
     if (path.endsWith('/dashboard/periods')) return fulfill(route, [period]);
     if (path.endsWith('/billing/records')) {
       state.recordPeriods.push(url.searchParams.get('period'));
@@ -119,7 +126,7 @@ async function dashboard(page: Page) {
 const flatRow = (page: Page) => page.getByRole('row').filter({ hasText: 'TEST-01' }).filter({ hasText: 'Fixture flat' });
 const waterRow = (page: Page) => page.getByRole('row').filter({ hasText: 'TEST-01' }).filter({ hasText: 'Fixture water' });
 
-for (const path of ['/login/', '/dashboard/', '/households/', '/invoices/', '/ledger/']) {
+for (const path of ['/login/', '/dashboard/', '/households/', '/invoices/', '/ledger/', '/pengaturan/']) {
   test(`bundled Inter renders heading glyphs at mobile and desktop sizes on ${path}`, async ({ page }, testInfo) => {
     await fixture(page, path !== '/login/');
     for (const width of [360, 1440]) {
@@ -415,8 +422,10 @@ test('household GET and delete errors are actionable and keep existing data', as
   state.householdsError = 0;
   await page.getByRole('button', { name: 'Retry households' }).click();
   state.householdDeleteError = 400;
-  page.on('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Delete household TEST-01?' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Delete household' }).click();
   await expect(page.locator('main').getByRole('alert')).toContainText('TEST-01');
   await expect(page.locator('main').getByRole('alert')).toContainText('Fixture 400');
   await expect(page.getByRole('row').filter({ hasText: 'TEST-01' })).toBeVisible();
@@ -456,7 +465,7 @@ test('resizing an open mobile menu does not leave the desktop inert', async ({ p
 
 test('admin routes have no page overflow at 360/768/1440px and readable text contrast', async ({ page }) => {
   await fixture(page);
-  for (const path of ['/dashboard/', '/invoices/', '/ledger/', '/households/']) {
+  for (const path of ['/dashboard/', '/invoices/', '/ledger/', '/households/', '/pengaturan/']) {
     await page.goto(path);
     await expect(page.locator('main h1')).toBeVisible();
     await expect(page.getByText(/Loading (transactions|rates|households)/)).toHaveCount(0);
@@ -499,7 +508,7 @@ test('login refresh logout and 401 protect the session; non401 keeps it', async 
   const state = await fixture(page, false);
   await page.goto('/dashboard/');
   await expect(page).toHaveURL(/\/login/);
-  await page.getByLabel('Username').fill('fixture-admin');
+  await page.getByLabel('Email or username').fill('fixture-admin');
   await page.getByLabel('Password').fill('synthetic-only');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
@@ -514,6 +523,7 @@ test('login refresh logout and 401 protect the session; non401 keeps it', async 
   await expect(page).toHaveURL(/\/login/);
   expect(await page.evaluate(() => localStorage.getItem('rt-billing-auth'))).toBeNull();
   state.recordsError = 0;
+  await page.getByLabel('Email or username').fill('fixture-admin');
   await page.getByLabel('Password').fill('synthetic-only');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByRole('button', { name: 'Logout' }).click();

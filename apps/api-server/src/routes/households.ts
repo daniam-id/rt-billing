@@ -19,9 +19,9 @@ const updateSchema = createSchema.partial();
 
 const idParam = z.object({ id: z.string().min(1) });
 
-router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
+router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const data = await service.listHouseholds();
+    const data = await service.listHouseholds(req.user!.rtId);
     res.json(ok(data));
   } catch (err) {
     next(err);
@@ -33,7 +33,7 @@ router.get(
   validate(idParam, 'params'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const data = await service.getHousehold(req.params.id);
+      const data = await service.getHousehold(req.user!.rtId, req.params.id);
       if (!data) throw new HttpError(404, 'Household not found');
       res.json(ok(data));
     } catch (err) {
@@ -47,7 +47,7 @@ router.post(
   validate(createSchema, 'body'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const data = await service.createHousehold(req.body);
+      const data = await service.createHousehold(req.user!.rtId, req.body);
       res.status(201).json(ok(data));
     } catch (err) {
       next(err);
@@ -61,7 +61,7 @@ router.put(
   validate(updateSchema, 'body'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const data = await service.updateHousehold(req.params.id, req.body);
+      const data = await service.updateHousehold(req.user!.rtId, req.params.id, req.body);
       res.json(ok(data));
     } catch (err) {
       next(err);
@@ -74,7 +74,7 @@ router.delete(
   validate(idParam, 'params'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      await service.deleteHousehold(req.params.id);
+      await service.deleteHousehold(req.user!.rtId, req.params.id);
       res.status(204).send();
     } catch (err) {
       next(err);

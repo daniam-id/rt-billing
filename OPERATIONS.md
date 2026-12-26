@@ -1,6 +1,6 @@
 # RT-Billing runtime and recovery
 
-Current provider: SQLite through Prisma 5.22.0. The two migrations are `20260614062328_init` and `20261211024000_ledger_tariff_snapshot`. PostgreSQL/Coolify is a future direction, not an operational claim. Use a single API instance with a persistent local SQLite volume; do not share it across replicas or use network storage.
+Current provider: SQLite through Prisma 5.22.0. The three migrations are `20260614062328_init`, `20261211024000_ledger_tariff_snapshot`, and `20261225120000_multi_rt`. PostgreSQL/Coolify is a future direction, not an operational claim. Use a single API instance with a persistent local SQLite volume; do not share it across replicas or use network storage.
 
 ## Local synthetic setup
 
@@ -18,6 +18,55 @@ DEMO_SEED=true DEMO_SEED_PASSWORD='synthetic-password-min-12-chars' npx prisma d
 ```
 
 Seed creates synthetic households (SYN-*), `demo-admin`, and default bill types only when explicitly opted in outside production. Choose a private demo password; no shared default password is installed. Replaying seed never overwrites edited users, households or tariffs. Startup only runs migrations, never seed. Production account provisioning is a separate authorized operation.
+
+For local self-registration, set `REGISTRATION_OPEN=true` and `WEB_URL=http://localhost:3000`, and leave `SMTP_URL` unset so the API prints the password link to its console. `REGISTRATION_OPEN` defaults to `false`.
+
+## Multi-RT upgrade and account recovery (2026-12-25)
+
+Migration `20261225120000_multi_rt` adds `Rt` and `PasswordToken`, adds required `rtId` to `User`, `Household`, `BillType`, and `BillRecord`, and assigns legacy rows to one RT named "RT Pertama". An empty database gets no RT. All legacy values, including amounts, status, `paidAt`, and tariff snapshots, are preserved. The previous API version is not compatible with this schema.
+
+New environment variables:
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `REGISTRATION_OPEN` | `false` | Allow public self-registration; only `true`/`false` |
+| `WEB_URL` | `http://localhost:3000` | Public web origin used in email links; trailing slashes stripped |
+| `SMTP_URL` | unset | SMTP connection URL; when unset, non-production prints mail text to the API console |
+| `MAIL_FROM` | unset | Sender address for SMTP mail |
+| `TRUST_PROXY` | `0` | Express `trust proxy` hop count for per-IP rate limits behind a reverse proxy |
+
+In production, `REGISTRATION_OPEN=true` refuses to start unless `SMTP_URL`, `MAIL_FROM`, and an explicit `https://` `WEB_URL` are set. Keep `REGISTRATION_OPEN=false` until public launch is authorized. Login, registration, forgot-password, password-link/set-password, and email-change requests are rate-limited per IP. The limiter store is in memory: counters reset on restart and are per process, so run a single API instance or move to a shared store before scaling out.
+
+**One-time re-login.** JWTs now carry `sessionVersion`, and `requireAuth` loads the user and `rtId` from the database on every request. Tokens issued before this version have no matching `sessionVersion` and are rejected. Every user must log in once after the upgrade; no data is lost.
+
+**Rollback.** The new schema is not backward compatible with the previous API. To roll back, stop the API, restore a consistent backup taken before the migration (see below) into a fresh volume/path, and start the previously recorded compatible API image with the matching web artifact. Do not drop columns or edit the datasource provider to force an old image onto the new schema.
+
+**Old accounts without email.** Legacy accounts keep their username and password and can still log in. Password recovery by email is unavailable until the account has an email address; the manager can add one through Pengaturan RT → Ganti email (current password required). Until then, use the manual procedure below if the password is lost.
+
+**Manual recovery when email and password are both lost.** The application cannot prove ownership of an RT without either factor, so an operator must verify the owner out of band and record the evidence (identity check, RT address, request channel, date, operator) before changing anything.
+
+1. Record the owner evidence and the target account (`User.id`, current `username`, `rtId`, RT name).
+2. Create a consistent backup with `python3 scripts/sqlite-backup.py SOURCE_DB NEW_BACKUP_DB` and verify it.
+3. Stop the API so no request can write while the account changes.
+4. In one SQLite transaction, set `username` to the owner's verified new email (lowercase), set `passwordHash` to `'!'`, increment `sessionVersion`, and delete that account's `PasswordToken` rows:
+
+```sh
+sqlite3 /path/to/rtbilling.db <<'SQL'
+BEGIN IMMEDIATE;
+UPDATE "User"
+   SET username = 'pemilik-baru@contoh.id',
+       passwordHash = '!',
+       sessionVersion = sessionVersion + 1
+ WHERE id = '<user-id>';
+DELETE FROM "PasswordToken" WHERE userId = '<user-id>';
+COMMIT;
+SQL
+```
+
+5. Start the API and verify `/health`.
+6. Ask the owner to use **Lupa password** with the new email. The account is active (`passwordHash` is non-null), so the link lasts 1 hour; setting the new password bumps `sessionVersion` again and ends any remaining sessions.
+
+Never set `passwordHash` to `NULL`: a null hash marks the account as not yet activated, so a public registration with that email could replace the manager name, RT name, and WhatsApp number. `'!'` is not a valid bcrypt hash, so login stays impossible until the owner resets the password.
 
 ## Container artifacts
 
@@ -131,7 +180,7 @@ npm run lint
 npm run build
 ```
 
-Frontend tests use Playwright fixtures and a loopback dev server on 3411. Backend tests use disposable SQLite files and separate processes for concurrency. No tests load a real `.env` or real database. Ensure 3411 is free before fixture tests.
+Frontend unit tests use Playwright fixtures and a loopback dev server on 3411. The e2e onboarding suite (`npm -w @rt-billing/admin-web run test:e2e`) starts a real API on 3413 with a temporary SQLite database, `REGISTRATION_OPEN=true`, and no SMTP, then runs the web dev server on 3412 and reads password links from the API stdout. Backend tests use disposable SQLite files and separate processes for concurrency. No tests load a real `.env` or real database. Ensure 3411, 3412, and 3413 are free before their respective runs.
 
 Run frontend tests and `next build` sequentially: both write `apps/admin-web/.next`.
 

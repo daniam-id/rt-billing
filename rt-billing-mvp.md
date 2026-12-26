@@ -12,6 +12,12 @@ DAN-40 aligns acceptance with the actual SQLite schema and migrations. npm works
 
 Backend 28, frontend 28 and backup 2 regressions passed, along with strict typecheck, lint and both builds. Both final Dockerfile targets built through Podman (API cached, web recompiled). Final artifacts passed real browser/API, atomic initialization, restart persistence, fresh-volume restore and a compatible artifact switch. The final acceptance run measured synthetic recovery at 13.568 seconds, preserving all 24 ledger rows; one household intentionally written after backup was omitted. Docker Compose execution, a cache-free API rebuild and business-code downgrade remain unverified. Final independent verdict belongs to DAN-42 on the handed-off immutable revision; these results do not approve deployment.
 
+### Multi-RT extension (2026-12-25)
+
+The MVP now runs multiple RTs in one SQLite database. `Rt` owns `User`, `Household`, `BillType`, and `BillRecord` through a required `rtId`; uniqueness is per RT (`[rtId, houseNumber]`, `[rtId, name]`), and composite `(id, rtId)` foreign keys stop a bill from mixing two RTs. Every data service takes `rtId` as its first parameter and has isolation tests; IDs from another RT return 404. Migration `20261225120000_multi_rt` assigns legacy rows to one RT named "RT Pertama" without changing legacy values. Public self-registration (`REGISTRATION_OPEN`, default `false`), password recovery, verified email change, and RT rename are documented in [OPERATIONS.md](OPERATIONS.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
+
+JWT authentication is no longer fully stateless: tokens carry `sessionVersion`, and `requireAuth` loads the user and `rtId` from the database on every request, rejecting missing users or mismatched versions. Password or email changes increment `sessionVersion` and end older sessions, so every user must log in once after the upgrade. The previous API version is incompatible with the new schema; rollback restores a pre-migration backup and matching artifacts.
+
 ## Project Type
 
 **WEB** (Full-stack monorepo)
@@ -21,7 +27,7 @@ Backend 28, frontend 28 and backup 2 regressions passed, along with strict typec
 - [ ] `docker compose up` boots API and static web, with schema-ready healthcheck and persistent SQLite volume (Podman artifact acceptance is a separate check, not proof of Docker Compose execution)
 - [ ] Admin can login → see dashboard KPIs → filter transactions → mark payments → enter PDAM meters
 - [ ] Billing engine correctly computes flat amounts and variable (meter delta × rate) amounts
-- [ ] All API routes except `/auth/login` reject unauthenticated requests with 401
+- [ ] All API routes except the public `/health` and `/api/v1/auth/*` endpoints reject unauthenticated requests with 401
 - [ ] UI matches Clean SaaS spec: white canvas, slate borders, Inter font, no shadows, dense tables
 
 ## Tech Stack
@@ -37,7 +43,7 @@ Backend 28, frontend 28 and backup 2 regressions passed, along with strict typec
 | Validation | Zod | Runtime + type inference |
 | ORM | Prisma 5 | Type-safe, migration-based schema |
 | Database | SQLite | Matches actual schema/migrations; serial writer, persistent local volume |
-| Auth | JWT (jsonwebtoken) | Stateless, Coolify-friendly |
+| Auth | JWT (jsonwebtoken) + DB `sessionVersion` | Signed token verified against the user row on each request; not fully stateless after multi-RT |
 | Container | Docker Compose | Coolify-native deployment |
 
 ## File Structure

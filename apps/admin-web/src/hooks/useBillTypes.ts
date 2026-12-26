@@ -35,3 +35,26 @@ export function useUpdateBillType() {
     },
   });
 }
+
+export interface CreateBillTypeInput {
+  name: string;
+  chargeType: 'Flat' | 'Variable';
+  ratePerUnit: number;
+  unit?: string | null;
+  isActive?: boolean;
+}
+
+export function useCreateBillType() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: CreateBillTypeInput) => {
+      const res = await api.post<{ ok: true; data: BillType }>('/api/v1/bill-types', input);
+      return res.data.data;
+    },
+    onSuccess: (created) => {
+      qc.setQueryData<BillType[]>(['bill-types'], (types) =>
+        types ? [...types, created].sort((a, b) => a.name.localeCompare(b.name)) : [created]);
+      void qc.invalidateQueries({ queryKey: ['bill-types'] });
+    },
+  });
+}

@@ -14,10 +14,10 @@ async function main() {
   process.once('message', async (command: Command) => {
     let result: Result;
     try {
-      const data = command.operation === 'pay' ? await billing.markPaid(command.target)
-        : command.operation === 'meter' ? await billing.updateMeter(command.target, { initialMeter: 1, finalMeter: 4 })
-          : command.operation === 'reset' ? await billing.resetPeriod(command.target)
-            : await billing.initializePeriod(command.target);
+      const data = command.operation === 'pay' ? await billing.markPaid('rt-test', command.target)
+        : command.operation === 'meter' ? await billing.updateMeter('rt-test', command.target, { initialMeter: 1, finalMeter: 4 })
+          : command.operation === 'reset' ? await billing.resetPeriod('rt-test', command.target)
+            : await billing.initializePeriod('rt-test', command.target);
       result = { status: 200, data };
     } catch (error) {
       result = { status: error instanceof HttpError ? error.status : 500, error: String(error) };

@@ -11,14 +11,14 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'RT-Billing Admin',
-  description: 'Neighborhood billing administration dashboard',
+  title: 'RT-Billing — Administrasi Iuran RT',
+  description: 'Kelola iuran tetap, tagihan air per meter, dan pembayaran warga RT/RW dari satu dashboard.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={inter.variable}>
-      <body className="font-sans antialiased bg-canvas text-text-primary">
+    <html lang="id" className={inter.variable}>
+      <body className="bg-canvas font-sans text-text-primary antialiased">
         <Providers>
           <ErrorBoundary>{children}</ErrorBoundary>
         </Providers>

@@ -25,7 +25,7 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
 
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     if (err.code === 'P2002') {
-      res.status(409).json({ ok: false, error: 'Unique constraint violation' });
+      res.status(409).json({ ok: false, error: 'Data dengan nilai yang sama sudah terdaftar' });
       return;
     }
     if (err.code === 'P2025') {

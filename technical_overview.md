@@ -6,12 +6,12 @@
 
 | Module | Responsibility |
 |--------|---------------|
-| `src/app/` | Next.js App Router pages — Dashboard, Login, Households |
-| `src/components/` | Reusable UI atoms (Badge, Button, Modal) and domain components (KPIGrid, TransactionTable, MeterEditor, HouseholdTable, Navbar) |
+| `src/app/` | Next.js App Router pages — protected Dashboard, Households, Invoices & Rates, Ledger, Pengaturan RT; public Login, Daftar, Lupa password, Buat password |
+| `src/components/` | Reusable UI atoms (Badge, Button, Modal) and domain components (KPIGrid, TransactionTable, MeterEditor, HouseholdTable, Sidebar, GettingStarted, PublicCard) |
 | `src/context/useAuthStore.ts` | Zustand store — JWT token persistence, auth state, logout action |
-| `src/lib/axios.ts` | Axios instance with request interceptor injecting `Authorization: Bearer <token>` |
+| `src/lib/axios.ts` | Axios instance with request interceptor injecting `Authorization: Bearer <token>`; 401 clears the session and redirects to `/login` |
 | `src/lib/queryClient.ts` | TanStack Query v5 client — stale time, retry config, global error handling |
-| `src/hooks/` | Custom React Query hooks (`useDashboard`, `useBilling`, `useHouseholds`) encapsulating API calls + cache invalidation |
+| `src/hooks/` | Custom React Query hooks (`useDashboard`, `useBilling`, `useHouseholds`, `useBillTypes`, `useAccount`, `useRt`) encapsulating API calls + cache invalidation |
 | `src/styles/globals.css` | Tailwind directives + Clean SaaS design tokens |
 
 **Design pattern:** Feature-based colocation. Each page imports domain-specific hooks and components. State split: Zustand (client auth) vs TanStack Query (server cache).
@@ -21,29 +21,34 @@
 | Module | Responsibility |
 |--------|---------------|
 | `src/index.ts` / `src/app.ts` | Listener entrypoint / reusable Express factory with middleware, routes and DB readiness |
-| `src/config/env.ts` | Zod-validated environment variables (`DATABASE_URL`, `JWT_SECRET`, `PORT`) |
-| `src/middleware/auth.ts` | JWT verification guard — extracts Bearer token, verifies with `jsonwebtoken`, attaches decoded payload to `req.user` |
+| `src/config/env.ts` | Zod-validated environment variables (`DATABASE_URL`, `JWT_SECRET`, `PORT`, `CORS_ORIGIN`, `REGISTRATION_OPEN`, `WEB_URL`, `SMTP_URL`, `MAIL_FROM`, `TRUST_PROXY`) |
+| `src/middleware/auth.ts` | JWT verification guard — verifies HS256 token, loads the user and `rtId` from the database, rejects mismatched `sessionVersion`, attaches `req.user` |
 | `src/middleware/validate.ts` | Generic Zod schema validation middleware — validates `req.body`, `req.params`, `req.query` |
-| `src/routes/` | Express Router definitions per domain (auth, billing, households, dashboard) |
-| `src/services/` | Business logic layer — stateless functions consuming Prisma Client, returning typed results |
+| `src/routes/` | Express Router definitions per domain (auth, account, rt, bill-types, billing, households, dashboard) |
+| `src/services/` | Business logic layer — `rtId`-first functions consuming Prisma Client, returning typed results; account service handles registration, tokens, password and email change |
+| `src/lib/` | `mailer.ts` (text mail via SMTP or console fallback), `identity.ts` (email normalization), `rate-limits.ts` (per-IP limiters), `ledger-transaction.ts` (SQLite writer lock for billing mutations), `money.ts` (decimal money bounds), `prisma.ts` |
 | `src/types/index.ts` | Shared TypeScript interfaces for request/response payloads |
-| `prisma/schema.prisma` | Declarative database schema — 4 models (User, Household, BillType, BillRecord) |
+| `prisma/schema.prisma` | Declarative database schema — 6 models (Rt, User, PasswordToken, Household, BillType, BillRecord) |
 | `prisma/seed.ts` | Explicit non-production synthetic demo seed; never overwrites existing records |
 
 **Design pattern:** Service layer pattern. Routes handle HTTP concerns (parsing, status codes). Services handle domain logic (calculations, validations). Prisma Client is the sole data access mechanism.
 
 ### 1.3 Database Layer (SQLite)
 
-Prisma 5.22.0 and both tracked migrations target SQLite. PostgreSQL/Coolify remains a future direction requiring a separately authorized conversion and deployment. Run one API instance with a persistent local volume; SQLite serializes writers. Billing mutations obtain the writer lock before eligibility reads and commit atomically. See [ARCHITECTURE.md](ARCHITECTURE.md) for the decision and trade-offs.
+Prisma 5.22.0 and all three tracked migrations (`20260614062328_init`, `20261211024000_ledger_tariff_snapshot`, `20261225120000_multi_rt`) target SQLite. PostgreSQL/Coolify remains a future direction requiring a separately authorized conversion and deployment. Run one API instance with a persistent local volume; SQLite serializes writers. Billing mutations obtain the writer lock before eligibility reads and commit atomically. See [ARCHITECTURE.md](ARCHITECTURE.md) for the decision and trade-offs.
 
-4 tables with relational integrity:
+6 tables with relational integrity:
 
 | Table | Key Constraints |
 |-------|----------------|
-| `User` | `username` unique |
-| `Household` | `houseNumber` unique, `status` string union (Active/Vacant) |
-| `BillType` | `name` unique, `chargeType` string union (Flat/Variable) |
-| `BillRecord` | Composite unique `[householdId, billTypeId, periodMonth]`, composite index `[householdId, periodMonth, paymentStat]`, FK `onDelete: Restrict`, frozen tariff/type snapshots |
+| `Rt` | Owns all per-RT data; `name` and optional `whatsapp` |
+| `User` | `username` unique across the system (email normalized to lowercase for new accounts), `rtId` required, `sessionVersion` default 0, nullable `passwordHash` for pending accounts |
+| `PasswordToken` | `tokenHash` unique, one active token per `[userId, purpose]`, `purpose` string union (`password`/`email`), optional `newEmail`, `expiresAt` |
+| `Household` | `[rtId, houseNumber]` unique, `status` string union (Active/Vacant), composite `[id, rtId]` unique |
+| `BillType` | `[rtId, name]` unique, `chargeType` string union (Flat/Variable), composite `[id, rtId]` unique |
+| `BillRecord` | Composite unique `[householdId, billTypeId, periodMonth]`, composite index `[householdId, periodMonth, paymentStat]`, composite FKs to `(id, rtId)` with `onDelete: Restrict`, frozen tariff/type snapshots |
+
+Legacy rows from before `20261225120000_multi_rt` are assigned to one RT named "RT Pertama"; an empty database gets no RT. Every data service takes `rtId` as its first parameter, and IDs from another RT return 404.
 
 ---
 
@@ -62,9 +67,9 @@ Browser (Next.js SPA)
 Express API (port 3001)
   │
   ├─ CORS middleware: allows admin-web origin
-  ├─ Auth middleware: verifies JWT on all routes except POST /auth/login
+  ├─ Auth middleware: verifies JWT, loads user + rtId + sessionVersion from DB; public auth routes bypass it
   ├─ Zod middleware: validates request payloads
-  ├─ Route → Service → Prisma Client
+  ├─ Route → Service(rtId, ...) → Prisma Client
   │
   ▼ Prisma SQLite connector
 SQLite (file:/data/rtbilling.db)
@@ -76,18 +81,30 @@ SQLite (file:/data/rtbilling.db)
 
 | Method | Endpoint | Purpose |
 |--------|----------|---------|
-| `POST` | `/api/v1/auth/login` | Authenticate admin → return JWT |
-| `GET/POST/PUT/DELETE` | `/api/v1/households` | Household CRUD |
+| `GET` | `/health` | Database readiness |
+| `POST` | `/api/v1/auth/login` | Authenticate with email or username → return JWT |
+| `GET` | `/api/v1/auth/registration` | Registration open status |
+| `POST` | `/api/v1/auth/register` | Self-register RT, user, starter bill types; send password link |
+| `POST` | `/api/v1/auth/forgot-password` | Send password link if email exists (same response either way) |
+| `POST` | `/api/v1/auth/password-link` | Inspect link without consuming it |
+| `POST` | `/api/v1/auth/set-password` | Set password from link; consumes link and bumps `sessionVersion` |
+| `GET` / `PUT` | `/api/v1/rt` | Read / rename own RT |
+| `POST` | `/api/v1/account/email` | Request verified email change (current password required) |
+| `GET/POST` | `/api/v1/households` | List / create households |
+| `GET/PUT/DELETE` | `/api/v1/households/:id` | Read / update / delete household |
+| `GET/POST` | `/api/v1/bill-types` | List / create bill types |
+| `PUT` | `/api/v1/bill-types/:id` | Update tariff and activation for future initialization |
 | `POST` | `/api/v1/billing/initialize` | Batch-create bills for a period |
 | `DELETE` | `/api/v1/billing/reset/:period` | Bulk delete unpaid period records |
 | `PUT` | `/api/v1/billing/meter/:id` | Update PDAM meter → auto-compute amount |
 | `PUT` | `/api/v1/billing/pay/:id` | Mark Paid once; replay returns the original amount/timestamp |
+| `GET` | `/api/v1/billing/records?period=YYYY-MM` | List period records |
 | `GET` | `/api/v1/dashboard?period=YYYY-MM` | Aggregated KPI metrics |
-| `GET` / `PUT` | `/api/v1/bill-types` / `/api/v1/bill-types/:id` | Read rates / update tariff and activation for future initialization |
+| `GET` | `/api/v1/dashboard/periods` | List periods with records |
 
 ### 2.3 Communication Pattern
 
-- **Auth:** Stateless JWT with 24h default expiry. Zustand persists the session in localStorage; reload hydrates it, logout/401 clears it. The API validates JWT claims on protected requests.
+- **Auth:** JWT with 24h default expiry, but no longer fully stateless: `requireAuth` verifies the token and then loads the user, `rtId`, and `sessionVersion` from the database on every request. A missing user or mismatched `sessionVersion` returns 401. Zustand persists the session in localStorage; reload hydrates it, logout/401 clears it. Password or email changes increment `sessionVersion`, ending older sessions; all users must log in once after the multi-RT upgrade. `rtId` is never accepted from URL, body, or query.
 - **Data fetching:** TanStack Query `useQuery` for reads, `useMutation` + `queryClient.invalidateQueries` for writes.
 - **Validation:** Dual-layer — client-side form validation + server-side Zod schemas. Server is source of truth.
 
@@ -119,6 +136,10 @@ services:
 | `JWT_SECRET` | api-server | JWT signing key |
 | `PORT` | api-server | Server port (default 3001) |
 | `CORS_ORIGIN` | api-server | Browser's web origin, matched to the selected host port |
+| `REGISTRATION_OPEN` | api-server | Allow public self-registration; default `false` |
+| `WEB_URL` | api-server | Public web origin used in email links; default `http://localhost:3000` |
+| `SMTP_URL` / `MAIL_FROM` | api-server | SMTP delivery; when unset, non-production prints mail text to the console |
+| `TRUST_PROXY` | api-server | Express `trust proxy` hop count for per-IP rate limits; default `0` |
 | `NEXT_PUBLIC_API_URL` | admin-web build | Browser-reachable API origin embedded in static JavaScript |
 
 ### 3.4 Target Platform
@@ -132,9 +153,9 @@ Docker Compose is the intended deployment unit; Coolify is a future target, not 
 ### 4.1 Application Initialization
 
 **API Server startup sequence:**
-1. Container startup applies tracked migrations without seeding, then loads and validates env vars via Zod (`config/env.ts`)
+1. Container startup applies the three tracked migrations without seeding, then loads and validates env vars via Zod (`config/env.ts`); production with `REGISTRATION_OPEN=true` requires `SMTP_URL`, `MAIL_FROM`, and an `https://` `WEB_URL`
 2. Initialize Prisma Client (lazy connection on first query)
-3. Mount middleware stack: CORS → JSON parser → Auth guard → Routes
+3. Mount middleware stack: CORS → JSON parser → public auth routes → Auth guard (DB-backed) → Routes
 4. Bind to `PORT` (3001)
 5. `/health` queries the database and returns 503 when the schema is unavailable
 
@@ -167,6 +188,6 @@ Docker Compose is the intended deployment unit; Coolify is a future target, not 
 
 - **API errors:** Express global error handler returns `{ ok: false, error: string, details?: ... }` with an appropriate status and logs sanitized internal failures.
 - **Validation errors:** Zod parse failures return 400 with field-level error messages.
-- **Auth errors:** Invalid/expired JWT returns 401. Missing token returns 401.
-- **Business rule violations:** Duplicate period → 409. Paid records exist on reset → 400. Invalid meter delta → 400.
+- **Auth errors:** Invalid/expired JWT, missing token, missing user, or mismatched `sessionVersion` returns 401. IDs belonging to another RT return 404, identical to a missing ID.
+- **Business rule violations:** Duplicate period → 409. Paid records exist on reset → 400. Invalid meter delta → 400. Registration closed → 403. Rate limit exceeded → 429. Invalid/expired/used password or email-change link → 400.
 - **Frontend errors:** QueryStatus distinguishes loading, request failure, empty source and filter-empty states. Mutation errors retain inputs and provide retry/recovery without resubmitting uncertain payments. React Error Boundary wraps page-level crashes.

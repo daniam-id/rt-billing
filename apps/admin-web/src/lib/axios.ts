@@ -6,7 +6,7 @@ import { demoAdapter } from './demoAdapter';
 import { queryClient } from './queryClient';
 
 const baseURL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
-const isDemo = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
+export const isDemo = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
 
 if (isDemo && typeof window !== 'undefined') {
   // eslint-disable-next-line no-console
@@ -52,9 +52,25 @@ api.interceptors.response.use(
   }
 );
 
+function firstDetailMessage(details: unknown): string | undefined {
+  if (!details || typeof details !== 'object') return undefined;
+  for (const value of Object.values(details as Record<string, unknown>)) {
+    if (typeof value === 'string' && value.length > 0) return value;
+    const nested = Array.isArray(value)
+      ? value.map((item) =>
+          typeof item === 'string' && item.length > 0 ? item : firstDetailMessage(item)
+        ).find(Boolean)
+      : firstDetailMessage(value);
+    if (nested) return nested;
+  }
+  return undefined;
+}
+
 export function getErrorMessage(err: unknown): string {
   if (axios.isAxiosError<ApiErrorBody>(err)) {
-    return err.response?.data?.error ?? err.message;
+    const data = err.response?.data;
+    if (!data) return 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.';
+    return firstDetailMessage(data.details) ?? data.error ?? err.message;
   }
   if (err instanceof Error) return err.message;
   return 'Unknown error';

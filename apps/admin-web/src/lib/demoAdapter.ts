@@ -26,6 +26,54 @@ const routes: Route[] = [
       },
     }),
   },
+  {
+    method: 'GET',
+    pattern: /^\/api\/v1\/auth\/registration$/,
+    handle: () => ({ ok: true, data: { open: false } }),
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/v1\/auth\/register$/,
+    handle: () => { throw new HttpErr(403, 'Pendaftaran segera dibuka'); },
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/v1\/auth\/forgot-password$/,
+    handle: () => ({ ok: true, data: { message: 'Cek email Anda untuk membuat password.' } }),
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/v1\/auth\/password-link$/,
+    handle: () => { throw new HttpErr(400, 'Link tidak berlaku atau sudah dipakai'); },
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/v1\/auth\/set-password$/,
+    handle: () => { throw new HttpErr(400, 'Link tidak berlaku atau sudah dipakai'); },
+  },
+
+  // RT profile
+  {
+    method: 'GET',
+    pattern: /^\/api\/v1\/rt$/,
+    handle: () => ({ ok: true, data: { id: 'demo-rt', name: demoDb.getRtName(), username: 'admin' } }),
+  },
+  {
+    method: 'PUT',
+    pattern: /^\/api\/v1\/rt$/,
+    handle: (_p, body) => {
+      const name = (body as { name?: unknown } | undefined)?.name;
+      try {
+        const renamed = demoDb.renameRt(typeof name === 'string' ? name : '');
+        return { ok: true, data: { id: 'demo-rt', name: renamed, username: 'admin' } };
+      } catch (e) { throw new HttpErr(400, (e as Error).message); }
+    },
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/v1\/account\/email$/,
+    handle: () => { throw new HttpErr(400, 'Ganti email tidak tersedia di mode demo.'); },
+  },
 
   // Households
   { method: 'GET', pattern: /^\/api\/v1\/households$/, handle: () => ({ ok: true, data: demoDb.listHouseholds() }) },
@@ -116,6 +164,20 @@ const routes: Route[] = [
   {
     method: 'GET', pattern: /^\/api\/v1\/bill-types$/,
     handle: () => ({ ok: true, data: demoDb.listBillTypes().map((type) => ({ ...type, ratePerUnit: String(type.ratePerUnit) })) }),
+  },
+  {
+    method: 'POST', pattern: /^\/api\/v1\/bill-types$/,
+    handle: (_p, body) => {
+      const input = (body ?? {}) as { name: string; chargeType: 'Flat' | 'Variable'; ratePerUnit: string | number; unit?: string | null; isActive?: boolean };
+      if (typeof input.ratePerUnit === 'string' && !input.ratePerUnit.trim()) throw new HttpErr(400, 'Tarif tidak valid');
+      try {
+        const type = demoDb.createBillType({ ...input, ratePerUnit: Number(input.ratePerUnit) });
+        return { ok: true, data: { ...type, ratePerUnit: String(type.ratePerUnit) } };
+      } catch (e) {
+        const message = (e as Error).message;
+        throw new HttpErr(message.includes('sudah dipakai') ? 409 : 400, message);
+      }
+    },
   },
   {
     method: 'PUT', pattern: /^\/api\/v1\/bill-types\/(.+)$/,

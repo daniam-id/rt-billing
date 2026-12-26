@@ -3,7 +3,9 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { env } from './config/env';
-import authRoutes from './routes/auth';
+import { createAuthRouter } from './routes/auth';
+import { createAccountRouter } from './routes/account';
+import { createRateLimiters, type RateLimits } from './lib/rate-limits';
 import { requireAuth } from './middleware/auth';
 import { errorHandler } from './middleware/errorHandler';
 import { HttpError, ok } from './types';
@@ -11,10 +13,13 @@ import householdRoutes from './routes/households';
 import billingRoutes from './routes/billing';
 import dashboardRoutes from './routes/dashboard';
 import billTypeRoutes from './routes/bill-types';
+import rtRoutes from './routes/rt';
 import { prisma } from './lib/prisma';
 
-export function createApp() {
+export function createApp(options: { rateLimits?: Partial<RateLimits> } = {}) {
   const app = express();
+  app.set('trust proxy', env.TRUST_PROXY);
+  const limiters = createRateLimiters(options.rateLimits);
 
   // Security & parsing
   app.use(helmet());
@@ -38,8 +43,8 @@ export function createApp() {
     }
   });
 
-  // Public auth route
-  app.use('/api/v1/auth', authRoutes);
+  // Public auth routes
+  app.use('/api/v1/auth', createAuthRouter(limiters));
 
   // All other routes require JWT
   app.use('/api/v1', requireAuth);
@@ -48,6 +53,8 @@ export function createApp() {
   app.use('/api/v1/billing', billingRoutes);
   app.use('/api/v1/dashboard', dashboardRoutes);
   app.use('/api/v1/bill-types', billTypeRoutes);
+  app.use('/api/v1/rt', rtRoutes);
+  app.use('/api/v1/account', createAccountRouter(limiters));
 
   // 404 for unknown routes
   app.use((req: Request, _res: Response, next: NextFunction) => {

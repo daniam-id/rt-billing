@@ -1,17 +1,22 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage, isDemo } from '@/lib/axios';
+import { queryClient } from '@/lib/queryClient';
 import { useHydratedAuth } from '@/context/useAuthStore';
 import { useLogin } from '@/hooks/useLogin';
-import { Button, Input } from '@/components/ui';
+import { Alert, Button, Input, Spinner } from '@/components/ui';
+import { PublicCard } from '@/components/PublicCard';
+import { IconEye, IconEyeOff } from '@/components/icons';
 
 export default function LoginPage() {
   const router = useRouter();
   const { ready, token, setSession } = useHydratedAuth();
-  const [username, setUsername] = useState('admin');
+  const [username, setUsername] = useState(isDemo ? 'admin' : '');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const login = useLogin();
   const [error, setError] = useState<string | null>(null);
 
@@ -24,6 +29,7 @@ export default function LoginPage() {
     setError(null);
     try {
       const result = await login.mutateAsync({ username, password });
+      queryClient.clear();
       setSession(result.token, result.user);
       router.replace('/dashboard');
     } catch (err) {
@@ -33,23 +39,21 @@ export default function LoginPage() {
 
   if (!ready) {
     return (
-      <main className="min-h-screen flex items-center justify-center bg-surface text-sm text-text-muted">
+      <main className="flex min-h-screen items-center justify-center gap-2 bg-surface text-sm text-text-secondary">
+        <Spinner />
         Loading…
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-surface p-4">
-      <form
-        onSubmit={onSubmit}
-        className="w-full max-w-sm bg-canvas border border-border rounded-md p-6"
-      >
-        <h1 className="text-lg font-semibold mb-1 text-text-primary">RT-Billing Admin</h1>
-        <p className="text-sm text-text-secondary mb-6">Sign in to manage neighborhood billing</p>
-
-        <label htmlFor="username" className="block text-sm font-medium text-text-secondary mb-1">Username</label>
-        <Input id="username"
+    <PublicCard title="RT-Billing Admin" description="Sign in to manage neighborhood billing.">
+      <form onSubmit={onSubmit}>
+        <label htmlFor="username" className="mb-1.5 block text-sm font-medium text-text-secondary">
+          Email or username
+        </label>
+        <Input
+          id="username"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           className="mb-4"
@@ -57,30 +61,54 @@ export default function LoginPage() {
           required
         />
 
-        <label htmlFor="password" className="block text-sm font-medium text-text-secondary mb-1">Password</label>
-        <Input id="password"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="mb-4"
-          autoComplete="current-password"
-          required
-        />
+        <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-text-secondary">
+          Password
+        </label>
+        <div className="relative mb-4">
+          <Input
+            id="password"
+            type={showPassword ? 'text' : 'password'}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="pr-11"
+            autoComplete="current-password"
+            required
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? 'Hide characters' : 'Show characters'}
+            className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
+          >
+            {showPassword ? <IconEyeOff className="h-4 w-4" /> : <IconEye className="h-4 w-4" />}
+          </button>
+        </div>
 
         {error && (
-          <p className="text-sm text-red-800 mb-3" role="alert">
+          <Alert tone="error" inline className="mb-4">
             {error}
-          </p>
+          </Alert>
         )}
 
-        <Button
-          type="submit"
-          disabled={login.isPending}
-          className="w-full"
-        >
+        <Button type="submit" disabled={login.isPending} className="w-full">
           {login.isPending ? 'Signing in…' : 'Sign in'}
         </Button>
+
+        <div className="mt-4 flex items-center justify-between text-sm">
+          <Link href="/daftar/" className="inline-flex min-h-9 items-center font-medium text-brand hover:underline">
+            Daftar
+          </Link>
+          <Link href="/lupa-password/" className="inline-flex min-h-9 items-center font-medium text-brand hover:underline">
+            Lupa password
+          </Link>
+        </div>
+
+        {isDemo && (
+          <p className="mt-4 text-xs text-text-secondary">
+            Mode demo aktif — masukkan password apa saja untuk masuk.
+          </p>
+        )}
       </form>
-    </main>
+    </PublicCard>
   );
 }

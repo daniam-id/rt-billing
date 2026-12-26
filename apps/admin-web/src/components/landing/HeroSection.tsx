@@ -1,178 +1,262 @@
 'use client';
 
 import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { CTAButton, EASE, DUR, Reveal } from './shared';
+import { useEffect, useState } from 'react';
+import { BrandMark, CTAButton } from './shared';
+import {
+  IconCheck,
+  IconDashboard,
+  IconDroplet,
+  IconHouseholds,
+  IconLedger,
+  IconLock,
+  IconMenu,
+  IconReceipt,
+  IconX,
+} from '@/components/icons';
 
-const NAV_LINKS = [
-  ['Fitur', '#features'],
-  ['Dashboard', '#preview'],
-  ['Keamanan', '#trust'],
+const NAV_LINKS: [string, string][] = [
+  ['Fitur', '#fitur'],
+  ['Cara Kerja', '#cara-kerja'],
+  ['Keamanan', '#keamanan'],
   ['FAQ', '#faq'],
 ];
 
 function LandingNav() {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
   return (
-    <motion.header
-      initial={{ opacity: 0, y: -16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: DUR.entry, ease: EASE }}
-      className="sticky top-0 z-50 bg-canvas/80 backdrop-blur-md border-b border-border"
-    >
-      <div className="max-w-7xl mx-auto px-6 md:px-8 h-16 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-md bg-brand flex items-center justify-center">
-            <span className="w-3 h-3 rounded-sm bg-white/90 block" />
-          </div>
-          <span className="text-sm font-bold text-text-primary tracking-tight">RT-Billing</span>
+    <header className="sticky top-0 z-40 border-b border-border bg-canvas">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 sm:px-6 lg:px-8">
+        <Link href="/" className="rounded-lg" aria-label="RT-Billing — beranda">
+          <BrandMark />
         </Link>
 
-        <nav className="hidden md:flex items-center gap-8" aria-label="Primary">
+        <nav className="hidden items-center gap-7 md:flex" aria-label="Primary">
           {NAV_LINKS.map(([label, href]) => (
             <a
               key={href}
               href={href}
-              className="text-sm text-text-secondary hover:text-text-primary transition-colors duration-150"
+              className="inline-flex min-h-9 items-center text-sm font-medium text-text-secondary transition-colors hover:text-text-primary"
             >
               {label}
             </a>
           ))}
         </nav>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <Link
             href="/login"
-            className="hidden sm:inline-block text-sm font-medium text-text-secondary hover:text-text-primary transition-colors duration-150"
+            className="hidden min-h-11 items-center rounded-lg px-3 text-sm font-medium text-text-secondary transition-colors hover:bg-surface hover:text-text-primary sm:inline-flex"
           >
             Masuk
           </Link>
-          <CTAButton label="Mulai Sekarang" icon={false} className="!px-4 !py-2" />
+          <CTAButton label="Daftar RT" href="/daftar" icon={false} className="!min-h-10 !px-4 !py-2" />
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-label={open ? 'Close menu' : 'Open menu'}
+            aria-expanded={open}
+            aria-controls="landing-mobile-nav"
+            className="-mr-2 inline-flex h-11 w-11 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface hover:text-text-primary md:hidden"
+          >
+            {open ? <IconX className="h-5 w-5" /> : <IconMenu className="h-5 w-5" />}
+          </button>
         </div>
       </div>
-    </motion.header>
+
+      {open && (
+        <nav
+          id="landing-mobile-nav"
+          aria-label="Mobile"
+          className="border-t border-border bg-canvas px-5 py-4 md:hidden"
+        >
+          <ul className="space-y-1">
+            {NAV_LINKS.map(([label, href]) => (
+              <li key={href}>
+                <a
+                  href={href}
+                  onClick={() => setOpen(false)}
+                  className="flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
+                >
+                  {label}
+                </a>
+              </li>
+            ))}
+            <li>
+              <Link
+                href="/login"
+                onClick={() => setOpen(false)}
+                className="flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
+              >
+                Masuk
+              </Link>
+            </li>
+          </ul>
+        </nav>
+      )}
+    </header>
   );
 }
 
-const heroStagger = (delay: number) => ({
-  initial: { opacity: 0, y: 20 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: DUR.entry, ease: EASE, delay },
-});
+const previewRows = [
+  ['A-01', 'Budi Santoso', 'PDAM', 'Rp 87.500,00', 'Lunas'],
+  ['A-02', 'Siti Aminah', 'Keamanan', 'Rp 50.000,00', 'Menunggu'],
+  ['A-03', 'Joko Widodo', 'Kebersihan', 'Rp 25.000,00', 'Terlambat'],
+];
+
+function HeroPreview() {
+  return (
+    <figure className="relative min-w-0">
+      <div className="absolute -inset-3 rounded-2xl border border-border/70 bg-surface/50" aria-hidden="true" />
+      <div className="relative overflow-hidden rounded-xl border border-border bg-canvas">
+        <div className="flex items-center gap-2 border-b border-border bg-surface px-4 py-2.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+          <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+          <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+          <span className="ml-3 truncate font-mono text-xs text-text-muted">app.rt-billing.id/dashboard</span>
+        </div>
+        <div aria-hidden="true" className="flex">
+          <div className="hidden w-36 shrink-0 border-r border-border bg-surface p-3 sm:block">
+            <div className="mb-3 flex items-center gap-2 px-1">
+              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-brand text-white">
+                <IconHouseholds className="h-3.5 w-3.5" />
+              </span>
+              <span className="text-xs font-semibold text-text-primary">RT-Billing</span>
+            </div>
+            {(
+              [
+                { label: 'Dashboard', Icon: IconDashboard, active: true },
+                { label: 'Warga', Icon: IconHouseholds, active: false },
+                { label: 'Tagihan', Icon: IconReceipt, active: false },
+                { label: 'Buku Besar', Icon: IconLedger, active: false },
+              ] as const
+            ).map(({ label, Icon, active }) => (
+              <div
+                key={label}
+                className={`mb-0.5 flex items-center gap-2 rounded-md px-2 py-1.5 text-xs ${
+                  active ? 'bg-brand-soft font-semibold text-brand' : 'text-text-secondary'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {label}
+              </div>
+            ))}
+          </div>
+          <div className="min-w-0 flex-1 space-y-3 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-semibold text-text-primary">Dashboard</p>
+                <p className="text-[11px] text-text-muted">Periode Juni 2026</p>
+              </div>
+              <span className="rounded-md border border-border bg-surface px-2 py-1 text-[11px] font-medium text-text-secondary">
+                2026-06
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                ['Total ditagih', 'Rp 4.250.000,00', 'text-text-primary'],
+                ['Terkumpul', 'Rp 3.800.000,00', 'text-success'],
+                ['Tertunggak', 'Rp 450.000,00', 'text-danger'],
+                ['Rasio koleksi', '89,4%', 'text-text-primary'],
+              ].map(([label, value, tone]) => (
+                <div key={label} className="rounded-md bg-surface p-2.5">
+                  <p className="text-[10px] font-medium uppercase tracking-wide text-text-muted">{label}</p>
+                  <p className={`mt-1 text-xs font-semibold tabular-nums sm:text-sm ${tone}`}>{value}</p>
+                </div>
+              ))}
+            </div>
+            <div className="overflow-hidden border-t border-border">
+              <div className="flex items-center justify-between border-b border-border bg-surface px-3 py-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-text-secondary">Transaksi</span>
+                <span className="text-[11px] text-text-muted">3 dari 12</span>
+              </div>
+              <div className="overflow-x-auto"><table className="w-full text-[11px]">
+                <tbody>
+                  {previewRows.map(([house, name, type, amount, status]) => (
+                    <tr key={house} className="border-b border-border last:border-0">
+                      <td className="px-3 py-2 font-mono font-medium text-text-primary">{house}</td>
+                      <td className="hidden px-2 py-2 text-text-secondary sm:table-cell">{name}</td>
+                      <td className="px-2 py-2 text-text-secondary">{type}</td>
+                      <td className="whitespace-nowrap px-2 py-2 text-right font-mono text-text-primary">{amount}</td>
+                      <td className="px-3 py-2 text-right">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${
+                            status === 'Lunas'
+                              ? 'border-success-border bg-success-soft text-success'
+                              : status === 'Menunggu'
+                                ? 'border-warning-border bg-warning-soft text-warning'
+                                : 'border-danger-border bg-danger-soft text-danger'
+                          }`}
+                        >
+                          {status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption className="sr-only">
+        Ilustrasi dashboard RT-Billing: ringkasan total tagihan, pembayaran terkumpul, tunggakan, rasio koleksi, dan
+        status pembayaran warga.
+      </figcaption>
+    </figure>
+  );
+}
+
+const trustItems = [
+  { Icon: IconHouseholds, label: 'Data setiap RT terpisah' },
+  { Icon: IconDroplet, label: 'Iuran tetap & per meter' },
+  { Icon: IconLock, label: 'Tarif terkunci per periode' },
+  { Icon: IconCheck, label: 'Pembayaran lunas tidak bisa dihapus' },
+];
 
 export function HeroSection() {
   return (
     <>
       <LandingNav />
-      <section className="relative bg-canvas border-b border-border overflow-hidden">
-        {/* Faint dot-grid texture with radial fade mask */}
-        <div
-          className="pointer-events-none absolute inset-0 [background-size:26px_26px] opacity-60"
-          style={{
-            backgroundImage: 'radial-gradient(#E2E8F0 1px, transparent 1px)',
-            maskImage: 'radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%)',
-            WebkitMaskImage: 'radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%)',
-          }}
-        />
-        <div className="relative max-w-7xl mx-auto px-6 md:px-8 py-20 md:py-28 grid lg:grid-cols-2 gap-16 items-center">
-          {/* Left */}
-          <div className="space-y-6">
-            <motion.div {...heroStagger(0.05)} className="inline-flex items-center gap-2 border border-border bg-surface rounded-full px-3 py-1">
-              <span className="relative flex w-2 h-2">
-                <span className="absolute inline-flex w-full h-full rounded-full bg-success opacity-60 animate-ping" />
-                <span className="relative inline-flex w-2 h-2 rounded-full bg-success" />
-              </span>
-              <span className="text-xs text-text-secondary font-medium">Platform Tagihan Lingkungan Enterprise</span>
-            </motion.div>
-
-            <motion.h1 {...heroStagger(0.15)} className="text-4xl md:text-6xl font-bold tracking-tight leading-[1.05]">
-              <span className="text-text-primary">Tagihan Warga,</span>
-              <br />
-              <span className="bg-gradient-to-br from-text-primary via-text-primary to-text-secondary bg-clip-text text-transparent">
-                Otomatis & Tanpa Selisih.
-              </span>
-            </motion.h1>
-
-            <motion.p {...heroStagger(0.25)} className="text-base md:text-lg text-text-secondary leading-relaxed max-w-md">
-              RT-Billing menyatukan meteran air PDAM, iuran sampah & keamanan flat-rate, dan buku besar transaksi yang teraudit penuh — dirancang khusus untuk pengurus RT/RW.
-            </motion.p>
-
-            <motion.div {...heroStagger(0.35)} className="flex flex-wrap items-center gap-3">
-              <CTAButton label="Akses Dashboard" className="!px-7 !py-3.5 text-base" />
-              <CTAButton label="Lihat Fitur" href="#features" variant="secondary" icon={false} className="!px-7 !py-3.5 text-base" />
-            </motion.div>
-
-            <motion.div {...heroStagger(0.45)} className="flex flex-wrap items-center gap-x-8 gap-y-3 pt-4">
-              {[
-                ['100%', 'Jejak Audit'],
-                ['3-tingkat', 'Mesin Utilitas'],
-                ['< 1 dtk', 'Buat Laporan'],
-              ].map(([val, lbl]) => (
-                <div key={lbl} className="flex items-baseline gap-2">
-                  <span className="text-xl font-bold text-text-primary">{val}</span>
-                  <span className="text-xs text-text-muted">{lbl}</span>
-                </div>
-              ))}
-            </motion.div>
-          </div>
-
-          {/* Right — floating wireframe mock */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: DUR.entry, ease: EASE, delay: 0.5 }}
-            className="relative"
-          >
-            {/* offset layered border for depth (no shadow) */}
-            <div className="absolute -inset-3 rounded-2xl border border-border/60 bg-surface/40" />
-            <div className="relative border border-border rounded-xl bg-surface p-5 space-y-4">
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-border" />
-                <span className="w-2.5 h-2.5 rounded-full bg-border" />
-                <span className="w-2.5 h-2.5 rounded-full bg-border" />
-                <div className="flex-1 h-5 bg-border/50 rounded ml-2" />
-              </div>
-              <div className="flex gap-3 h-52">
-                <div className="w-32 bg-canvas border border-border rounded-lg p-3 space-y-2 shrink-0">
-                  {['Dashboard', 'Warga', 'Tagihan', 'Buku Besar'].map((item, i) => (
-                    <div key={item} className={`h-7 rounded flex items-center gap-2 px-2 ${i === 0 ? 'bg-brand/10' : ''}`}>
-                      <div className={`w-3 h-3 rounded ${i === 0 ? 'bg-brand/50' : 'bg-border'}`} />
-                      <div className={`text-xs ${i === 0 ? 'text-brand font-medium' : 'text-text-muted'}`}>{item}</div>
-                    </div>
-                  ))}
-                </div>
-                <div className="flex-1 space-y-2">
-                  <div className="grid grid-cols-3 gap-2">
-                    {['Tagih', 'Bayar', 'Rasio'].map((k) => (
-                      <div key={k} className="bg-canvas border border-border rounded p-2">
-                        <div className="text-[10px] text-text-muted">{k}</div>
-                        <div className="h-3.5 w-10 bg-border/60 rounded mt-1" />
-                      </div>
-                    ))}
-                  </div>
-                  <div className="bg-canvas border border-border rounded p-2 space-y-1.5">
-                    {[...Array(5)].map((_, i) => (
-                      <div key={i} className="h-5 bg-surface rounded flex items-center gap-2 px-2">
-                        <div className="w-7 h-2.5 bg-border/60 rounded" />
-                        <div className="flex-1 h-2.5 bg-border/40 rounded" />
-                        <div className="w-8 h-2.5 bg-border/60 rounded" />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
+      <section className="border-b border-border bg-canvas">
+        <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 sm:px-6 md:py-24 lg:grid-cols-2 lg:gap-16 lg:px-8">
+          <div className="min-w-0">
+            <h1 className="text-balance text-4xl font-semibold leading-[1.08] tracking-tight text-text-primary motion-safe:animate-fade-up sm:text-5xl lg:text-6xl">
+              Tagihan warga, rapi <span className="text-brand">tanpa selisih.</span>
+            </h1>
+            <p className="mt-5 max-w-xl text-pretty text-base leading-relaxed text-text-secondary motion-safe:animate-fade-up sm:text-lg">
+              Kelola iuran tetap, tagihan air per meter, dan pembayaran warga dari satu dashboard yang mudah
+              dipertanggungjawabkan ke seluruh warga.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-3 motion-safe:animate-fade-up">
+              <CTAButton label="Masuk ke Dashboard" href="/login" />
+              <CTAButton label="Lihat cara kerja" href="#cara-kerja" variant="secondary" icon={false} />
             </div>
-          </motion.div>
-        </div>
-
-        {/* Trust strip */}
-        <Reveal delay={0.1} className="relative border-t border-border bg-surface/50">
-          <div className="max-w-7xl mx-auto px-6 md:px-8 py-5 flex flex-wrap items-center justify-center gap-x-10 gap-y-3">
-            <span className="text-xs text-text-muted">Dipercaya pengurus lingkungan modern</span>
-            {['PDAM Terintegrasi', 'Iuran Sampah', 'Keamanan 24/7', 'Audit Penuh'].map((t) => (
-              <span key={t} className="text-sm font-semibold text-text-secondary">{t}</span>
-            ))}
+            <ul className="mt-8 grid gap-2.5 sm:grid-cols-2">
+              {trustItems.map(({ Icon, label }) => (
+                <li key={label} className="flex items-center gap-2.5 text-sm text-text-secondary">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-text-secondary">
+                    <Icon className="h-3 w-3" />
+                  </span>
+                  {label}
+                </li>
+              ))}
+            </ul>
           </div>
-        </Reveal>
+          <div className="min-w-0 motion-safe:animate-fade-up [animation-delay:120ms]">
+            <HeroPreview />
+          </div>
+        </div>
       </section>
     </>
   );

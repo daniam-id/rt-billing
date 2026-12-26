@@ -3,10 +3,12 @@
 import { useState } from 'react';
 import { useDashboard, useBillingRecords } from '@/hooks/useBilling';
 import { useInitializePeriod, useResetPeriod, getErrorMessage } from '@/hooks/useMutations';
-import { KPIGrid } from '@/components/KPIGrid';
-import { TransactionTable } from '@/components/TransactionTable';
+import { KPIGrid, KPISkeleton } from '@/components/KPIGrid';
+import { TableSkeleton, TransactionTable } from '@/components/TransactionTable';
 import { PeriodSelector } from '@/components/PeriodSelector';
-import { Button } from '@/components/ui';
+import { GettingStarted } from '@/components/GettingStarted';
+import { Alert, Button, PageHeader } from '@/components/ui';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { QueryStatus } from '@/components/QueryStatus';
 
 export default function DashboardPage() {
@@ -17,6 +19,9 @@ export default function DashboardPage() {
   const reset = useResetPeriod();
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const [resetOpen, setResetOpen] = useState(false);
+
+  const hasPaid = records.data?.some((record) => record.paymentStat === 'Paid') ?? false;
 
   function onInitialize() {
     if (!period) return;
@@ -28,9 +33,9 @@ export default function DashboardPage() {
     });
   }
 
-  function onReset() {
+  function confirmReset() {
     if (!period) return;
-    if (!confirm(`Reset (delete all unpaid records for ${period})?`)) return;
+    setResetOpen(false);
     setActionError(null);
     setActionMsg(null);
     reset.mutate(period, {
@@ -40,36 +45,88 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold text-text-primary">Dashboard</h1>
-          <p className="text-xs text-text-secondary">Realtime billing performance and transaction matrix</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <PeriodSelector value={period} onChange={(next) => { setPeriod(next); setActionError(null); setActionMsg(null); }} />
-          <Button variant="secondary" onClick={onInitialize} disabled={initialize.isPending || reset.isPending || !period || records.isFetching || records.isError || records.data === undefined || records.data.length > 0}>
-            {initialize.isPending ? 'Initializing…' : 'Initialize Period'}
-          </Button>
-          <Button variant="danger" onClick={onReset} disabled={reset.isPending || initialize.isPending || !period || records.isFetching || records.isError || !records.data?.length || records.data.some((record) => record.paymentStat === 'Paid')}>
-            {reset.isPending ? 'Resetting…' : 'Reset Period'}
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Dashboard"
+        description="Track billing performance and payments for the selected period."
+        actions={
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-end">
+            <PeriodSelector
+              value={period}
+              onChange={(next) => {
+                setPeriod(next);
+                setActionError(null);
+                setActionMsg(null);
+              }}
+            />
+            <div className="flex flex-wrap items-end gap-2">
+              <Button
+                variant="secondary"
+                onClick={onInitialize}
+                disabled={
+                  initialize.isPending ||
+                  reset.isPending ||
+                  !period ||
+                  records.isFetching ||
+                  records.isError ||
+                  records.data === undefined ||
+                  records.data.length > 0
+                }
+              >
+                {initialize.isPending ? 'Initializing…' : 'Initialize Period'}
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => setResetOpen(true)}
+                disabled={
+                  reset.isPending ||
+                  initialize.isPending ||
+                  !period ||
+                  records.isFetching ||
+                  records.isError ||
+                  !records.data?.length ||
+                  hasPaid
+                }
+                title={hasPaid ? 'Reset is unavailable once a period has paid records.' : undefined}
+              >
+                {reset.isPending ? 'Resetting…' : 'Reset Period'}
+              </Button>
+            </div>
+          </div>
+        }
+      />
 
-      {actionError && <div role="alert" className="text-sm text-red-800 bg-red-50 border border-red-200 rounded-md px-3 py-2">{actionError}</div>}
-      {actionMsg && <div role="status" className="text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2">{actionMsg}</div>}
+      {actionError && <Alert tone="error">{actionError}</Alert>}
+      {actionMsg && <Alert tone="success">{actionMsg}</Alert>}
+
+      <GettingStarted />
 
       <section aria-label="Billing performance" className="space-y-3">
-        <QueryStatus label="KPI" query={dashboard} enabled={Boolean(period)} />
+        <QueryStatus label="KPI" query={dashboard} enabled={Boolean(period)} skeleton={<KPISkeleton />} />
         {period && dashboard.data !== undefined && <KPIGrid kpi={dashboard.data} />}
       </section>
 
-      <section>
-        <h2 className="text-sm font-semibold text-text-primary mb-2">Transaction Matrix</h2>
-        <QueryStatus label="transactions" query={records} enabled={Boolean(period)} />
-        {period && records.data !== undefined && <TransactionTable key={period} records={records.data} stale={records.isError} />}
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-base font-semibold text-text-primary">Transaction Matrix</h2>
+          <p className="text-sm text-text-secondary">Bills and payments for the selected period.</p>
+        </div>
+        <QueryStatus label="transactions" query={records} enabled={Boolean(period)} skeleton={<TableSkeleton />} />
+        {period && records.data !== undefined && (
+          <TransactionTable key={period} records={records.data} stale={records.isError} />
+        )}
       </section>
+
+      <ConfirmDialog
+        open={resetOpen}
+        title={`Reset period ${period}?`}
+        description="All unpaid bill records for this period will be deleted. Periods with paid records cannot be reset."
+        confirmLabel="Reset period"
+        pendingLabel="Resetting…"
+        pending={reset.isPending}
+        onConfirm={confirmReset}
+        onClose={() => setResetOpen(false)}
+      />
     </div>
   );
 }
