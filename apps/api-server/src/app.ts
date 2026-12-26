@@ -21,7 +21,6 @@ export function createApp(options: { rateLimits?: Partial<RateLimits> } = {}) {
   app.set('trust proxy', env.TRUST_PROXY);
   const limiters = createRateLimiters(options.rateLimits);
 
-  // Security & parsing
   app.use(helmet());
   app.use(
     cors({
@@ -32,7 +31,6 @@ export function createApp(options: { rateLimits?: Partial<RateLimits> } = {}) {
   app.use(express.json({ limit: '1mb' }));
   if (env.NODE_ENV !== 'test') app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
-  // Health check (public)
   app.get('/health', async (_req: Request, res: Response) => {
     try {
       await prisma.user.count();
@@ -43,10 +41,8 @@ export function createApp(options: { rateLimits?: Partial<RateLimits> } = {}) {
     }
   });
 
-  // Public auth routes
   app.use('/api/v1/auth', createAuthRouter(limiters));
 
-  // All other routes require JWT
   app.use('/api/v1', requireAuth);
 
   app.use('/api/v1/households', householdRoutes);
@@ -56,12 +52,10 @@ export function createApp(options: { rateLimits?: Partial<RateLimits> } = {}) {
   app.use('/api/v1/rt', rtRoutes);
   app.use('/api/v1/account', createAccountRouter(limiters));
 
-  // 404 for unknown routes
   app.use((req: Request, _res: Response, next: NextFunction) => {
     next(new HttpError(404, `Route not found: ${req.method} ${req.path}`));
   });
 
-  // Global error handler
   app.use(errorHandler);
 
   return app;

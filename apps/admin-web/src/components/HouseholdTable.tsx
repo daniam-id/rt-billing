@@ -133,7 +133,7 @@ function HouseholdForm({
             setForm({ ...form, headOfFamily: e.target.value });
             if (fieldErrors.headOfFamily) setFieldErrors({ ...fieldErrors, headOfFamily: undefined });
           }}
-          placeholder="mis. Budi Santoso"
+          placeholder="Nama kepala keluarga"
           autoComplete="name"
           aria-invalid={Boolean(fieldErrors.headOfFamily)}
           aria-describedby={fieldErrors.headOfFamily ? `${id}-family-error` : undefined}
@@ -167,7 +167,7 @@ function HouseholdForm({
             id={`${id}-address`}
             value={form.address}
             onChange={(e) => setForm({ ...form, address: e.target.value })}
-            placeholder="Jl. Mawar No. 1"
+            placeholder="Nama jalan dan nomor"
             autoComplete="street-address"
           />
         </div>
@@ -245,7 +245,9 @@ export function HouseholdTable({ households, stale }: Props) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-text-secondary">{households.length} household(s) registered</p>
+        <p className="text-sm text-text-secondary">
+          {households.length} {households.length === 1 ? 'household' : 'households'} registered
+        </p>
         <Button
           variant="primary"
           onClick={() => {
@@ -270,8 +272,8 @@ export function HouseholdTable({ households, stale }: Props) {
             <caption className="sr-only">Registered households</caption>
             <thead>
               <tr>
-                <Th className="hidden lg:table-cell">House No.</Th>
-                <Th>Head of Family</Th>
+                <Th className="hidden lg:table-cell">House no.</Th>
+                <Th>Head of family</Th>
                 <Th className="hidden lg:table-cell">Phone</Th>
                 <Th>Status</Th>
                 <Th className="text-right">Actions</Th>
@@ -301,7 +303,7 @@ export function HouseholdTable({ households, stale }: Props) {
                     {h.headOfFamily}
                   </Td>
                   <Td className="hidden whitespace-nowrap font-mono text-xs text-text-secondary lg:table-cell">
-                    {h.phone ?? '—'}
+                    {h.phone ?? 'Not provided'}
                   </Td>
                   <Td>
                     {h.status === 'Active' ? <Badge variant="active">Active</Badge> : <Badge variant="vacant">Vacant</Badge>}
@@ -316,7 +318,7 @@ export function HouseholdTable({ households, stale }: Props) {
                         }}
                         disabled={stale}
                         aria-label="Edit"
-                        className="!px-1 sm:!px-2.5"
+                        className="min-w-11 justify-center !px-0 lg:min-w-0 lg:!px-2.5"
                       >
                         <IconPencil className="h-4 w-4" />
                         <span className="hidden lg:inline">Edit</span>
@@ -329,7 +331,7 @@ export function HouseholdTable({ households, stale }: Props) {
                         }}
                         disabled={stale || remove.isPending}
                         aria-label="Delete"
-                        className="!px-1 sm:!px-2.5"
+                        className="min-w-11 justify-center !px-0 lg:min-w-0 lg:!px-2.5"
                       >
                         <IconTrash className="h-4 w-4" />
                         <span className="hidden lg:inline">Delete</span>

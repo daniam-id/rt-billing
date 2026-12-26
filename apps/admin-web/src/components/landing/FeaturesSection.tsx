@@ -2,20 +2,23 @@
 
 import Link from 'next/link';
 import { CheckItem, SectionHeading } from './shared';
-import { IconArrowRight, IconDroplet, IconLock, IconReceipt } from '@/components/icons';
+import { IconDroplet, IconLock, IconReceipt } from '@/components/icons';
 
 const steps = [
   {
     title: 'Daftarkan RT dan warga',
     body: 'Buat akun pengurus, isi nama RT, lalu tambahkan rumah yang aktif. Setiap RT memiliki data yang terpisah.',
+    outcome: 'RT dan daftar rumah aktif tersimpan.',
   },
   {
     title: 'Atur tarif iuran',
     body: 'Tetapkan tarif tetap atau tarif per meter, lalu aktifkan jenis iuran yang dipakai warga.',
+    outcome: 'Tarif tersimpan per jenis iuran.',
   },
   {
     title: 'Buat tagihan dan catat pembayaran',
     body: 'Inisialisasi periode, isi meter air, tandai pembayaran, dan pantau rasio koleksi.',
+    outcome: 'Tagihan periode dan status lunas tercatat.',
   },
 ];
 
@@ -26,13 +29,13 @@ export function FeaturesSection() {
         <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
           <SectionHeading
             title="Semua iuran warga dalam satu alur"
-            subtitle="Dari tarif, meter air, sampai pembayaran — semuanya tercatat di satu tempat dan bisa ditelusuri kembali."
+            subtitle="Dari tarif, meter air, sampai pembayaran, semuanya tercatat di satu tempat dan bisa ditelusuri kembali."
           />
 
           <div className="mt-10 grid gap-4 lg:grid-cols-3">
             <article className="rounded-xl border border-border bg-canvas p-6 sm:p-8 lg:col-span-2">
               <div className="flex gap-4 sm:gap-5">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-brand-border bg-brand-soft text-brand">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
                   <IconDroplet className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -41,24 +44,27 @@ export function FeaturesSection() {
                     Catat meter awal dan akhir setiap periode. Sistem menghitung selisihnya dikali tarif per meter kubik
                     yang tersimpan untuk tagihan tersebut.
                   </p>
-                  <div className="mt-6 grid gap-2 rounded-lg bg-surface p-4 text-sm sm:grid-cols-[1fr_auto_1fr_auto_1fr] sm:items-center">
-                    <div>
-                      <p className="text-xs text-text-muted">Meter awal</p>
-                      <p className="font-mono font-medium text-text-primary">120 m³</p>
-                    </div>
-                    <span className="hidden text-text-muted sm:block" aria-hidden="true">
-                      →
-                    </span>
-                    <div>
-                      <p className="text-xs text-text-muted">Meter akhir</p>
-                      <p className="font-mono font-medium text-text-primary">145 m³</p>
-                    </div>
-                    <span className="hidden text-text-muted sm:block" aria-hidden="true">
-                      ×
-                    </span>
-                    <div>
-                      <p className="text-xs text-text-muted">Tarif Rp 3.500,00/m³</p>
-                      <p className="font-mono font-semibold text-text-primary">Rp 87.500,00</p>
+                  <div className="mt-6 rounded-lg bg-surface p-4">
+                    <p className="text-xs font-medium text-text-muted">Contoh perhitungan</p>
+                    <div className="mt-3 grid gap-2 text-sm sm:grid-cols-[1fr_auto_1fr_auto_1fr] sm:items-center">
+                      <div>
+                        <p className="text-xs text-text-muted">Meter awal</p>
+                        <p className="font-mono font-medium text-text-primary">120 m³</p>
+                      </div>
+                      <span className="hidden text-text-muted sm:block" aria-hidden="true">
+                        →
+                      </span>
+                      <div>
+                        <p className="text-xs text-text-muted">Meter akhir</p>
+                        <p className="font-mono font-medium text-text-primary">145 m³</p>
+                      </div>
+                      <span className="hidden text-text-muted sm:block" aria-hidden="true">
+                        ×
+                      </span>
+                      <div>
+                        <p className="text-xs text-text-muted">Tarif Rp 3.500,00/m³</p>
+                        <p className="font-mono font-semibold text-text-primary">Rp 87.500,00</p>
+                      </div>
                     </div>
                   </div>
                   <ul className="mt-6 grid gap-2.5 sm:grid-cols-2">
@@ -74,7 +80,7 @@ export function FeaturesSection() {
             <div className="grid gap-4">
               <article className="rounded-xl border border-border bg-canvas p-6">
                 <div className="flex gap-4">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-success-border bg-success-soft text-success">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-success-soft text-success">
                     <IconReceipt className="h-5 w-5" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -84,7 +90,8 @@ export function FeaturesSection() {
                       dipakai.
                     </p>
                     <div className="mt-4 rounded-lg bg-surface px-3.5 py-3 text-sm">
-                      <p className="font-mono text-text-primary">Rp 50.000,00 + Rp 25.000,00</p>
+                      <p className="text-xs text-text-muted">Contoh</p>
+                      <p className="mt-1 font-mono text-text-primary">Rp 50.000,00 + Rp 25.000,00</p>
                       <p className="mt-0.5 text-xs text-text-secondary">= Rp 75.000,00 / warga / bulan</p>
                     </div>
                   </div>
@@ -93,7 +100,7 @@ export function FeaturesSection() {
 
               <article className="rounded-xl border border-border bg-canvas p-6">
                 <div className="flex gap-4">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-text-secondary">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface text-text-secondary">
                     <IconLock className="h-5 w-5" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -114,31 +121,33 @@ export function FeaturesSection() {
       </section>
 
       <section id="cara-kerja" className="scroll-mt-16 border-b border-border bg-surface py-16 md:py-24">
-        <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
-          <SectionHeading
-            title="Tiga langkah untuk tagihan pertama"
-            subtitle="Dari pendaftaran sampai laporan pembayaran — semua dalam satu alur."
-          />
-          <ol className="mt-10 grid gap-8 md:grid-cols-3">
-            {steps.map(({ title, body }, i) => (
-              <li key={title}>
-                <span className="flex h-9 w-9 items-center justify-center rounded-full border border-brand-border bg-brand-soft text-sm font-semibold text-brand">
-                  {i + 1}
-                </span>
-                <h3 className="mt-4 text-base font-semibold text-text-primary">{title}</h3>
-                <p className="mt-2 max-w-sm text-pretty text-sm leading-relaxed text-text-secondary">{body}</p>
+        <div className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:gap-12 lg:px-8">
+          <div className="min-w-0">
+            <SectionHeading
+              size="md"
+              title="Dari pendaftaran sampai pembayaran pertama"
+              subtitle="Alur yang sama dipakai setiap periode."
+            />
+            <Link
+              href="/daftar/"
+              className="mt-6 inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline"
+            >
+              Daftarkan RT Anda
+            </Link>
+          </div>
+
+          <ol className="divide-y divide-border border-y border-border">
+            {steps.map(({ title, body, outcome }, i) => (
+              <li key={title} className="grid gap-2 py-5 sm:grid-cols-[3rem_minmax(0,1fr)] sm:gap-4">
+                <span className="font-mono text-xs font-medium text-text-muted">{String(i + 1).padStart(2, '0')}</span>
+                <div>
+                  <h3 className="text-base font-semibold text-text-primary">{title}</h3>
+                  <p className="mt-1.5 max-w-xl text-pretty text-sm leading-relaxed text-text-secondary">{body}</p>
+                  <p className="mt-2 text-xs text-text-muted">Hasil: {outcome}</p>
+                </div>
               </li>
             ))}
           </ol>
-          <div className="mt-10">
-            <Link
-              href="/daftar/"
-              className="group inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand hover:underline"
-            >
-              Daftarkan RT Anda
-              <IconArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0" />
-            </Link>
-          </div>
         </div>
       </section>
     </>

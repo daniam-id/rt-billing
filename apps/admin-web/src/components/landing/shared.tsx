@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { IconArrowRight, IconCheck, IconHouseholds } from '@/components/icons';
+import { IconCheck, IconHouseholds } from '@/components/icons';
 
 export function BrandMark({ className = '' }: { className?: string }) {
   return (
@@ -20,26 +20,21 @@ export function CTAButton({
   href = '/login',
   variant = 'primary',
   className = '',
-  icon = true,
 }: {
   label: string;
   href?: string;
   variant?: 'primary' | 'secondary';
   className?: string;
-  icon?: boolean;
 }) {
   const base =
-    'group inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-5 py-2.5 text-sm font-medium transition-colors duration-150';
+    'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-5 py-2.5 text-sm font-medium transition-colors duration-150';
   const styles =
     variant === 'primary'
       ? 'border-brand bg-brand text-white hover:bg-brand-hover active:bg-brand-active'
-      : 'border-border bg-canvas text-text-primary hover:border-border-strong hover:bg-surface';
+      : 'border-border-control bg-canvas text-text-primary hover:border-text-secondary hover:bg-surface';
   return (
     <Link href={href} className={`${base} ${styles} ${className}`}>
       {label}
-      {icon && (
-        <IconArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0" />
-      )}
     </Link>
   );
 }
@@ -48,14 +43,22 @@ export function SectionHeading({
   title,
   subtitle,
   align = 'left',
+  size = 'lg',
 }: {
   title: string;
   subtitle?: string;
   align?: 'center' | 'left';
+  size?: 'lg' | 'md';
 }) {
   return (
     <div className={align === 'center' ? 'mx-auto max-w-2xl text-center' : 'max-w-2xl'}>
-      <h2 className="break-words text-balance text-3xl font-semibold tracking-tight text-text-primary md:text-4xl">{title}</h2>
+      <h2
+        className={`break-words text-balance font-semibold tracking-tight text-text-primary ${
+          size === 'lg' ? 'text-3xl md:text-4xl' : 'text-2xl md:text-3xl'
+        }`}
+      >
+        {title}
+      </h2>
       {subtitle && <p className="mt-3 text-pretty text-base leading-relaxed text-text-secondary">{subtitle}</p>}
     </div>
   );

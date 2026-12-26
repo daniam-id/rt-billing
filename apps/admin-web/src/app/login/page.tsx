@@ -77,8 +77,9 @@ export default function LoginPage() {
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
-            aria-label={showPassword ? 'Hide characters' : 'Show characters'}
-            className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
+            aria-label={showPassword ? 'Sembunyikan karakter' : 'Tampilkan karakter'}
+            aria-pressed={showPassword}
+            className="absolute right-1 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
           >
             {showPassword ? <IconEyeOff className="h-4 w-4" /> : <IconEye className="h-4 w-4" />}
           </button>
@@ -95,17 +96,17 @@ export default function LoginPage() {
         </Button>
 
         <div className="mt-4 flex items-center justify-between text-sm">
-          <Link href="/daftar/" className="inline-flex min-h-9 items-center font-medium text-brand hover:underline">
+          <Link href="/daftar/" className="inline-flex min-h-11 min-w-11 items-center font-medium text-brand hover:underline">
             Daftar
           </Link>
-          <Link href="/lupa-password/" className="inline-flex min-h-9 items-center font-medium text-brand hover:underline">
+          <Link href="/lupa-password/" className="inline-flex min-h-11 min-w-11 items-center font-medium text-brand hover:underline">
             Lupa password
           </Link>
         </div>
 
         {isDemo && (
           <p className="mt-4 text-xs text-text-secondary">
-            Mode demo aktif — masukkan password apa saja untuk masuk.
+            Mode demo aktif. Masukkan password apa saja untuk masuk.
           </p>
         )}
       </form>

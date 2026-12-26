@@ -14,7 +14,6 @@ const meterSchema = service.meterSchema;
 
 const idParam = z.object({ id: z.string().min(1) });
 
-// Initialize a new period
 router.post(
   '/initialize',
   validate(periodSchema, 'body'),
@@ -28,7 +27,6 @@ router.post(
   }
 );
 
-// Reset (delete) a period's records if no paid ones
 router.delete(
   '/reset/:period',
   validate(periodSchema.pick({ period: true }), 'params'),
@@ -42,7 +40,6 @@ router.delete(
   }
 );
 
-// Update PDAM meter
 router.put(
   '/meter/:id',
   validate(idParam, 'params'),
@@ -57,7 +54,6 @@ router.put(
   }
 );
 
-// Mark paid
 router.put(
   '/pay/:id',
   validate(idParam, 'params'),
@@ -71,7 +67,6 @@ router.put(
   }
 );
 
-// List records (optional ?period=YYYY-MM)
 router.get(
   '/records',
   validate(z.object({ period: service.periodSchema.optional() }), 'query'),

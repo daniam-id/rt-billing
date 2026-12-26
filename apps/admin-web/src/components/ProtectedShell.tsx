@@ -47,13 +47,14 @@ export function ProtectedShell({ children }: { children: React.ReactNode }) {
       </a>
       <Sidebar mobileOpen={mobileOpen} onClose={closeMenu} />
 
-      <main id="admin-content" tabIndex={-1} className="h-dvh min-w-0 flex-1 overflow-y-auto focus:outline-none">
-        <div className="sticky top-0 z-30 flex h-14 items-center gap-2.5 border-b border-border bg-canvas px-4 md:hidden">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2.5 border-b border-border bg-canvas px-4 md:hidden">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
             aria-label="Open menu"
             aria-expanded={mobileOpen}
+            aria-haspopup="dialog"
             className="-ml-2 inline-flex h-11 w-11 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
           >
             <IconMenu className="h-5 w-5" />
@@ -70,10 +71,12 @@ export function ProtectedShell({ children }: { children: React.ReactNode }) {
               <span className="truncate text-sm text-text-secondary">{pageTitle}</span>
             </>
           )}
-        </div>
+        </header>
 
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</div>
-      </main>
+        <main id="admin-content" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</div>
+        </main>
+      </div>
     </div>
   );
 }

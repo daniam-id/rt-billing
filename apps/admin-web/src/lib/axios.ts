@@ -20,18 +20,16 @@ export const api = axios.create({
   adapter: isDemo ? demoAdapter : undefined,
 });
 
-// Inject Bearer token on every request
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   const token = useAuthStore.getState().token;
   if (token) {
     config.headers.set?.('Authorization', `Bearer ${token}`);
-    // Fallback for environments where set isn't available
+    // Fallback for environments where set isn't available.
     (config.headers as Record<string, string>).Authorization = `Bearer ${token}`;
   }
   return config;
 });
 
-// Global error normalization
 export interface ApiErrorBody {
   ok: false;
   error: string;

@@ -79,7 +79,7 @@ function DaftarForm() {
         >
           Coba lagi
         </Button>
-        <Link href="/login/" className="inline-flex min-h-9 w-full items-center justify-center text-sm font-medium text-brand hover:underline">
+        <Link href="/login/" className="inline-flex min-h-11 w-full items-center justify-center text-sm font-medium text-brand hover:underline">
           Kembali ke halaman masuk
         </Link>
       </PublicCard>
@@ -92,7 +92,7 @@ function DaftarForm() {
         <Alert tone="info" inline className="mb-4">
           Pendaftaran segera dibuka.
         </Alert>
-        <Link href="/login/" className="inline-flex min-h-9 w-full items-center justify-center text-sm font-medium text-brand hover:underline">
+        <Link href="/login/" className="inline-flex min-h-11 w-full items-center justify-center text-sm font-medium text-brand hover:underline">
           Kembali ke halaman masuk
         </Link>
       </PublicCard>
@@ -105,7 +105,7 @@ function DaftarForm() {
         <Alert tone="success" inline className="mb-4">
           {sent}
         </Alert>
-        <Link href="/login/" className="inline-flex min-h-9 w-full items-center justify-center text-sm font-medium text-brand hover:underline">
+        <Link href="/login/" className="inline-flex min-h-11 w-full items-center justify-center text-sm font-medium text-brand hover:underline">
           Kembali ke halaman masuk
         </Link>
       </PublicCard>
