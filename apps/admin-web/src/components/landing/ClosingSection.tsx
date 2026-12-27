@@ -14,7 +14,7 @@ export function ClosingSection() {
         <BrandMark />
         <details className="w-full max-w-xl text-sm leading-6 text-text-secondary">
           <summary className="cursor-pointer py-3 font-medium text-text-primary transition-colors hover:text-brand active:text-brand-active">Pengelola, bantuan, privasi, dan ketentuan</summary>
-          <p className="mt-3">Identitas pengelola dan kontak bantuan belum diumumkan. Kebijakan privasi, ketentuan layanan, dan syarat masa gratis belum diterbitkan.</p>
+          <p className="disclosure-body mt-3">Identitas pengelola dan kontak bantuan belum diumumkan. Kebijakan privasi, ketentuan layanan, dan syarat masa gratis belum diterbitkan.</p>
         </details>
       </div>
     </footer>

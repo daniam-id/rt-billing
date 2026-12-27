@@ -28,7 +28,7 @@ function StepCircle({ done, children }: { done: boolean; children: ReactNode }) 
       previous.current = done;
       const el = ref.current;
       if (!el || prefersReducedMotion()) return;
-      gsap.fromTo(el, { scale: 0.7 }, { scale: 1, duration: 0.26, ease: MOTION.ease.out, clearProps: 'transform' });
+      gsap.fromTo(el, { scale: 0.7 }, { scale: 1, duration: MOTION.duration.pop, ease: MOTION.ease.out, clearProps: 'transform' });
     },
     { dependencies: [done], scope: ref }
   );

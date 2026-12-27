@@ -17,7 +17,7 @@ export function PreviewSection() {
       if (!root || conditions?.reduced) return;
       const timeline = (trigger: Element) => gsap.timeline({
         scrollTrigger: { trigger, start: 'top 75%', once: true },
-        defaults: { duration: MOTION.duration.reveal, ease: MOTION.ease.out },
+        defaults: { duration: MOTION.duration.reveal, ease: MOTION.ease.out, clearProps: 'transform,opacity' },
       });
 
       // Stacked steps enter the viewport separately on phones.
@@ -29,7 +29,7 @@ export function PreviewSection() {
       step('[data-meter]')
         .from('[data-meter]', { scaleX: 0, transformOrigin: 'left' })
         .from('[data-total]', { y: MOTION.distance.page, opacity: 0.65 });
-      step('[data-paid]').from('[data-paid]', { scale: 1.15, rotation: -6, opacity: 0.5 });
+      step('[data-paid]').from('[data-paid]', { scale: MOTION.scale.paidPop, rotation: -6, opacity: 0.5 });
     }, story);
     return () => media.revert();
   }, { scope: story });

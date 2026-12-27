@@ -16,37 +16,40 @@ export function AnimatedNumber({
   duration?: number;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const previous = useRef<number | null>(null);
+  const current = useRef<number | null>(null);
+  const tweenRef = useRef<gsap.core.Tween | null>(null);
 
   useGSAP(
     () => {
       const el = ref.current;
       if (!el) return;
-      const from = previous.current ?? 0;
-      previous.current = value;
+      tweenRef.current?.kill();
+      tweenRef.current = null;
+      const from = current.current ?? 0;
       const safe = Number.isFinite(value) && Math.abs(value) <= 1e12;
       if (prefersReducedMotion() || !safe || from === value) {
+        current.current = value;
         el.textContent = format(value);
         return;
       }
       const state = { value: from };
       el.textContent = format(from);
-      const tween = gsap.to(state, {
+      tweenRef.current = gsap.to(state, {
         value,
         duration,
         ease: MOTION.ease.out,
         onUpdate: () => {
+          current.current = state.value;
           el.textContent = format(state.value);
         },
         onComplete: () => {
+          current.current = value;
           el.textContent = format(value);
+          tweenRef.current = null;
         },
       });
-      return () => {
-        tween.kill();
-      };
     },
-    { dependencies: [value], revertOnUpdate: true, scope: ref }
+    { dependencies: [value], scope: ref }
   );
 
   return (

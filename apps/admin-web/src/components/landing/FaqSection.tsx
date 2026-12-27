@@ -48,7 +48,7 @@ export function FaqSection() {
                   <IconPlus className="h-4 w-4" />
                 </span>
               </summary>
-              <p className="pb-4 text-sm leading-6 text-text-secondary">{item.answer}</p>
+              <p className="disclosure-body pb-4 text-sm leading-6 text-text-secondary">{item.answer}</p>
             </details>
           ))}
         </div>
