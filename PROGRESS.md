@@ -398,3 +398,8 @@ After `npm install` and `docker compose up --build`, run:
 - Typecheck, lint dan build kedua workspace lulus. Tes publik mencakup keyboard, fokus, FAQ, tanpa JS dan rute CTA tanpa pendaftaran nyata.
 - Sebelum promosi, pemilik perlu mengonfirmasi pengelola, kontak bantuan, privasi, ketentuan layanan dan syarat masa gratis.
 - Playwright meluluskan 19 dari 20 tes terpilih setelah pengujian ulang. Tes modal admin Tambah warga gagal dua kali karena dialog sudah tertutup saat tes memeriksa animasi keluar. Kode modal tidak diubah.
+
+### Stabilisasi tes motion-lenis
+
+- Tes transisi halaman, modal yang dibuka ulang di tengah animasi keluar, dan fade hapus warga di `apps/admin-web/tests/motion-lenis.spec.ts` tidak lagi mengambil satu sampel setelah jeda tetap. Ketiganya memasang sampler `MutationObserver` pada atribut `style` elemen sebelum aksi: transisi halaman harus terlihat opacity < 1 dan transform non-none lalu kembali ke opacity 1 / transform none; modal membuka ulang tombol Tambah warga dari dalam halaman saat dialog masih terbuka dan opacity < 1; fade hapus warga harus terlihat sebelum baris hilang.
+- Verifikasi: masing-masing tes lulus 10/10 pengulangan, seluruh `motion-lenis.spec.ts` lulus 16/16, `npm test` lulus (admin-web 87 unit + 2 e2e onboarding, API 85, backup 2), typecheck, lint, dan build (15 halaman statis) lulus. `npm run test:acceptance` belum terverifikasi karena Podman tidak tersedia.

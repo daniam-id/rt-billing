@@ -134,6 +134,28 @@ async function openAdmin(browser: Browser, path: string, options: FixtureOptions
   return { context, page };
 }
 
+type MotionSample = { minOpacity: number; sawTransform: boolean };
+type ModalProbe = { sawMidExit: boolean; openAtMidExit: boolean; opacityAtMidExit: number; reopened: boolean };
+
+async function watchMotion(page: Page, selector: string) {
+  await page.evaluate((selector) => {
+    const el = document.querySelector(selector);
+    if (!el) throw new Error(`No element matches ${selector}`);
+    const sample: MotionSample = { minOpacity: 1, sawTransform: false };
+    (window as unknown as { __rtbMotion?: MotionSample }).__rtbMotion = sample;
+    new MutationObserver(() => {
+      if (!el.isConnected) return;
+      const style = getComputedStyle(el);
+      sample.minOpacity = Math.min(sample.minOpacity, Number(style.opacity));
+      if (style.transform !== 'none') sample.sawTransform = true;
+    }).observe(el, { attributes: true, attributeFilter: ['style'] });
+  }, selector);
+}
+
+async function motionSample(page: Page): Promise<MotionSample> {
+  return page.evaluate(() => (window as unknown as { __rtbMotion: MotionSample }).__rtbMotion);
+}
+
 const manyRecords = (count: number) => Array.from({ length: count }, (_, i) => record(`r-${i}`));
 
 test('Lenis activates only on desktop fine-pointer hover devices', async ({ browser }) => {
@@ -582,16 +604,31 @@ test('modal reverses smoothly when reopened mid-exit and is instant with reduced
   await expect(dialog).toBeVisible();
   await page.waitForTimeout(400);
   await expect(dialog).toHaveCSS('opacity', '1');
-  await page.getByRole('button', { name: 'Tutup dialog' }).click();
-  await page.waitForTimeout(60);
-  const closing = await dialog.evaluate((el) => ({ open: (el as HTMLDialogElement).open, opacity: Number(getComputedStyle(el).opacity) }));
-  expect(closing.open).toBe(true);
-  expect(closing.opacity).toBeLessThan(1);
   await page.evaluate(() => {
-    const button = [...document.querySelectorAll('button')].find((el) => el.textContent?.includes('Tambah warga'));
-    button?.click();
+    const el = document.querySelector('dialog[open]') as HTMLDialogElement;
+    const trigger = [...document.querySelectorAll('button')].find((button) => button.textContent?.includes('Tambah warga')) as HTMLButtonElement;
+    const probe: ModalProbe = { sawMidExit: false, openAtMidExit: false, opacityAtMidExit: 1, reopened: false };
+    (window as unknown as { __rtbModalProbe?: ModalProbe }).__rtbModalProbe = probe;
+    new MutationObserver(() => {
+      if (probe.reopened) return;
+      const opacity = Number(getComputedStyle(el).opacity);
+      if (el.open && opacity < 1) {
+        probe.sawMidExit = true;
+        probe.openAtMidExit = el.open;
+        probe.opacityAtMidExit = opacity;
+        probe.reopened = true;
+        trigger.click();
+      }
+    }).observe(el, { attributes: true, attributeFilter: ['style'] });
   });
-  await page.waitForTimeout(400);
+  await page.getByRole('button', { name: 'Tutup dialog' }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __rtbModalProbe: ModalProbe }).__rtbModalProbe.reopened))
+    .toBe(true);
+  const probe = await page.evaluate(() => (window as unknown as { __rtbModalProbe: ModalProbe }).__rtbModalProbe);
+  expect(probe.sawMidExit).toBe(true);
+  expect(probe.openAtMidExit).toBe(true);
+  expect(probe.opacityAtMidExit).toBeLessThan(1);
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveCSS('opacity', '1');
   await expect(dialog).toHaveCSS('transform', 'none');
@@ -618,12 +655,12 @@ test('household delete fades the row before removing it', async ({ browser }) =>
   await row.getByRole('button', { name: 'Hapus', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Hapus warga TEST-02?' });
   await expect(dialog).toBeVisible();
+  await watchMotion(page, 'tr[data-household-id="synthetic-house-2"]');
   await dialog.getByRole('button', { name: 'Hapus warga' }).click();
-  await page.waitForTimeout(80);
-  const fading = await row.evaluate((el) => ({ opacity: Number(getComputedStyle(el).opacity), transform: getComputedStyle(el).transform }));
-  expect(fading.opacity).toBeLessThan(1);
-  expect(fading.transform).not.toBe('none');
   await expect(row).toHaveCount(0);
+  const fading = await motionSample(page);
+  expect(fading.minOpacity).toBeLessThan(1);
+  expect(fading.sawTransform).toBe(true);
   await context.close();
 });
 
@@ -632,14 +669,23 @@ test('page transition and sidebar indicator animate on admin route change', asyn
   await page.waitForTimeout(700);
   const indicator = page.locator('nav[aria-label="Utama"] span[aria-hidden="true"]').first();
   const before = await indicator.evaluate((el) => getComputedStyle(el).transform);
+  await watchMotion(page, 'main#admin-content > div > div');
   await page.getByRole('link', { name: 'Warga', exact: true }).click();
   await expect(page).toHaveURL(/\/households\/?$/);
-  const transition = await page.evaluate(() => {
-    const el = document.querySelector('main#admin-content > div > div');
-    return el ? { opacity: Number(getComputedStyle(el).opacity), transform: getComputedStyle(el).transform } : null;
-  });
-  expect(transition).not.toBeNull();
-  expect(transition!.opacity).toBeLessThan(1);
+  await expect.poll(async () => (await motionSample(page)).minOpacity).toBeLessThan(1);
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const el = document.querySelector('main#admin-content > div > div');
+        if (!el) return null;
+        const style = getComputedStyle(el);
+        return { opacity: style.opacity, transform: style.transform };
+      })
+    )
+    .toEqual({ opacity: '1', transform: 'none' });
+  const sampled = await motionSample(page);
+  expect(sampled.minOpacity).toBeLessThan(1);
+  expect(sampled.sawTransform).toBe(true);
   await page.waitForTimeout(500);
   const after = await indicator.evaluate((el) => getComputedStyle(el).transform);
   expect(after).not.toBe(before);
