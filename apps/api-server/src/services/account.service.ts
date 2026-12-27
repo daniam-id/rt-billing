@@ -67,6 +67,14 @@ function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
+function accountTransaction<T>(operation: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  return prisma.$transaction(async (tx) => {
+    // SQLite deferred transactions must acquire the writer lock before reading account state.
+    await tx.$executeRaw`UPDATE "User" SET "id" = "id" WHERE 0`;
+    return operation(tx);
+  }, { maxWait: 10000, timeout: 15000 });
+}
+
 function isEmailAddress(value: string): boolean {
   return emailSchema.safeParse(value).success;
 }
@@ -201,24 +209,30 @@ async function createRegistration(input: RegisterInput): Promise<void> {
   sendPasswordMail(input.email, input.rtName, url, DAY_MS, 'register');
 }
 
-async function handleExistingRegistration(
+export async function handleExistingRegistration(
   user: Prisma.UserGetPayload<{ include: { rt: true } }>,
   input: RegisterInput
 ): Promise<void> {
-  if (user.passwordHash === null) {
-    const url = await prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: user.id }, data: { fullName: input.name } });
+  const outcome = await accountTransaction(async (tx) => {
+    const current = await tx.user.findUnique({
+      where: { id: user.id },
+      include: { rt: true },
+    });
+    if (!current) return null;
+    if (current.passwordHash === null) {
+      await tx.user.update({ where: { id: current.id }, data: { fullName: input.name } });
       await tx.rt.update({
-        where: { id: user.rtId },
+        where: { id: current.rtId },
         data: { name: input.rtName, whatsapp: input.whatsapp ?? null },
       });
-      return issueLink(tx, user.id, 'password', DAY_MS);
-    });
-    sendPasswordMail(user.username, input.rtName, url, DAY_MS, 'register');
-    return;
-  }
-  const url = await prisma.$transaction((tx) => issueLink(tx, user.id, 'password', HOUR_MS));
-  sendPasswordMail(user.username, user.rt.name, url, HOUR_MS, 'reset');
+      const url = await issueLink(tx, current.id, 'password', DAY_MS);
+      return { username: current.username, rtName: input.rtName, url, ttlMs: DAY_MS, kind: 'register' as const };
+    }
+    const url = await issueLink(tx, current.id, 'password', HOUR_MS);
+    return { username: current.username, rtName: current.rt.name, url, ttlMs: HOUR_MS, kind: 'reset' as const };
+  });
+  if (!outcome) return;
+  sendPasswordMail(outcome.username, outcome.rtName, outcome.url, outcome.ttlMs, outcome.kind);
 }
 
 export async function register(input: RegisterInput): Promise<void> {
@@ -324,7 +338,7 @@ export async function setPassword(token: string, password: string): Promise<void
   const parsed = passwordSchema.parse(password);
   const passwordHash = await bcrypt.hash(parsed, 12);
   const tokenHash = hashToken(token);
-  const completed = await prisma.$transaction(async (tx) => {
+  const completed = await accountTransaction(async (tx) => {
     const record = await tx.passwordToken.findUnique({
       where: { tokenHash },
       include: { user: { include: { rt: true } } },

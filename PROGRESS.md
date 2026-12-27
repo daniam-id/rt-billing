@@ -32,6 +32,7 @@
 | 2026-12-26 | Impeccable UI/UX polish | Total admin-web polish on `feat/ui-polish`: semantic tokens, icon set, rewritten UI primitives, accessible modals/confirm dialogs, responsive KPI/table layouts, truthful Indonesian landing rewrite, framer-motion removed, demo seed and favicon fixes. 53 web unit + 2 e2e, 72 API, 2 backup tests, typecheck, lint and builds pass; 0 issues across 10 pages × 8 widths. |
 | 2026-12-26 | GSAP motion system | Full-app motion audit and refinement on `feat/motion-system`: GSAP 3.15 + `@gsap/react` tokens and plugin setup, route transitions, dialog/drawer timelines, sliding sidebar and tab indicators, FAQ and GettingStarted accordions, one-shot landing reveals, KPI count-up with progress continuity, row stagger and delete exit, QueryStatus pills, icon swap and press feedback. 53 web unit + 2 e2e, 72 API, 2 backup tests, typecheck, lint and builds pass; reduced motion skips every GSAP animation; CLS 0 on landing and ≤0.00004 on app page load. |
 | 2026-12-27 | Review fix 1 | Config test harness reads the CJS default export on Node 20; invalid-config tests assert the failing field and message; CI adds lint, Playwright Chromium install and the full test suite. |
+| 2026-12-27 | Review fix 2 | Re-registration re-reads the account inside a writer-locked transaction, so a stale pending snapshot cannot overwrite an activated profile; activation uses the same lock. Deterministic regression test added. |
 
 ---
 
@@ -321,3 +322,9 @@ After `npm install` and `docker compose up --build`, run:
 - `apps/api-server/tests/config.test.ts` resolves the dynamic import namespace as `m.env ? m : m.default`, so the CJS-transpiled module works on Node 20.20.2 (`default.env`) and Node 24 (`env`). Invalid-config cases now assert the `Invalid environment variables` header, the failing field and the specific validation message instead of only a nonzero exit.
 - `.github/workflows/ci.yml` adds `npm run lint`, `npx playwright install --with-deps chromium` in `apps/admin-web`, and `npm test` before `npm run build`; Node 20 and the existing checks remain.
 - Baseline on Node 20.20.2: 4/5 config tests failed because `m.env` was undefined. After the fix: 5/5 pass on Node 20.20.2 and Node 24.24.0.
+
+#### 2. Re-registration vs activation race
+
+- `handleExistingRegistration` now re-reads the user and RT inside an `accountTransaction` that acquires the SQLite writer lock before reading eligibility. A stale pending snapshot cannot overwrite `fullName`, RT `name`, or `whatsapp` after activation; an already-active account receives only the 1h reset link. `setPassword` uses the same writer-locked transaction so activation and re-registration serialize.
+- Added a deterministic regression test that passes a stale pending snapshot after activation and asserts the profile is unchanged and a 1h reset link is issued. The legitimate pending re-registration and active-account flows remain covered by existing tests.
+- Baseline: the new test failed with `fullName` overwritten to `Nama Lain`. After the fix: the test passes.

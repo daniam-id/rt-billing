@@ -12,6 +12,7 @@ let prisma: typeof import('../src/lib/prisma').prisma;
 let env: typeof import('../src/config/env').env;
 let createApp: typeof import('../src/app').createApp;
 let setMailTransport: typeof import('../src/lib/mailer').setMailTransport;
+let accountService: typeof import('../src/services/account.service');
 let server: Server;
 let base: string;
 
@@ -99,6 +100,7 @@ before(async () => {
   ({ env } = await import('../src/config/env'));
   ({ createApp } = await import('../src/app'));
   ({ setMailTransport } = await import('../src/lib/mailer'));
+  accountService = await import('../src/services/account.service');
   env.REGISTRATION_OPEN = true;
   setMailTransport(captureMail);
   server = createApp({ rateLimits: { login: 1000, mail: 1000, password: 1000 } }).listen(0, '127.0.0.1');
@@ -302,6 +304,54 @@ test('registering an active email changes nothing and mails a password link', as
   assert.equal((await request('/auth/set-password', 'POST', { token, password: 'password-baru-456' })).status, 204);
   assert.equal((await request('/auth/login', 'POST', { username: 'aktif-lagi@contoh.id', password: 'password-awal-123' })).status, 401);
   assert.equal((await request('/auth/login', 'POST', { username: 'aktif-lagi@contoh.id', password: 'password-baru-456' })).status, 200);
+});
+
+test('stale pending registration snapshot cannot overwrite an activated profile', async () => {
+  const { token } = await registerAndLink('balapan@contoh.id', {
+    name: 'Nama Tertunda',
+    rtName: 'RT Tertunda',
+    whatsapp: '0811111111',
+  });
+  const stale = await prisma.user.findUniqueOrThrow({
+    where: { username: 'balapan@contoh.id' },
+    include: { rt: true },
+  });
+  assert.equal(stale.passwordHash, null);
+  assert.equal((await request('/auth/set-password', 'POST', { token, password: 'password-aktif-123' })).status, 204);
+  const active = await prisma.user.findUniqueOrThrow({
+    where: { username: 'balapan@contoh.id' },
+    include: { rt: true },
+  });
+  assert.notEqual(active.passwordHash, null);
+  mails.length = 0;
+
+  await accountService.handleExistingRegistration(stale, {
+    name: 'Nama Lain',
+    rtName: 'RT Lain',
+    email: 'balapan@contoh.id',
+    whatsapp: '0899999999',
+  });
+
+  const after = await prisma.user.findUniqueOrThrow({
+    where: { username: 'balapan@contoh.id' },
+    include: { rt: true },
+  });
+  assert.equal(after.fullName, active.fullName);
+  assert.equal(after.rt.name, active.rt.name);
+  assert.equal(after.rt.whatsapp, active.rt.whatsapp);
+  assert.equal(after.passwordHash, active.passwordHash);
+  assert.equal(after.rtId, active.rtId);
+  assert.equal(mails.length, 1);
+  assert.equal(mails[0].to, 'balapan@contoh.id');
+  assert.match(mails[0].subject, /Atur ulang password/);
+  assert.match(mails[0].text, /mengatur ulang password/);
+  const resetToken = linkFrom(mails[0]);
+  const stored = await prisma.passwordToken.findUniqueOrThrow({
+    where: { userId_purpose: { userId: active.id, purpose: 'password' } },
+  });
+  assert.equal(stored.expiresAt.getTime() - stored.createdAt.getTime(), 60 * 60 * 1000);
+  assert.equal(stored.tokenHash, sha256(resetToken));
+  assert.equal((await request('/auth/set-password', 'POST', { token: resetToken, password: 'password-reset-456' })).status, 204);
 });
 
 test('register and forgot responses are identical for known, pending and unknown emails', async () => {
