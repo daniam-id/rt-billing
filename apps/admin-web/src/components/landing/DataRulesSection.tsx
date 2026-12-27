@@ -26,7 +26,7 @@ export function DataRulesSection() {
         <ol className="divide-y divide-border border-y border-border">
           {rules.map((rule, index) => (
             <li key={rule.title} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-3 py-5 sm:grid-cols-[3rem_minmax(0,1fr)] sm:gap-4">
-              <span className="font-mono text-xs font-medium text-text-muted">{String(index + 1).padStart(2, '0')}</span>
+              <span aria-hidden="true" className="font-mono text-xs font-medium text-text-muted">{String(index + 1).padStart(2, '0')}</span>
               <div>
                 <h3 className="text-base font-semibold text-text-primary">{rule.title}</h3>
                 <p className="mt-1.5 max-w-xl text-sm leading-6 text-text-secondary">{rule.body}</p>

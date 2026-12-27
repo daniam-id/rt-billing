@@ -32,7 +32,7 @@ export function CTAButton({
   const styles =
     variant === 'primary'
       ? 'border-brand bg-brand text-white hover:bg-brand-hover active:bg-brand-active'
-      : 'border-border-control bg-canvas text-text-primary hover:border-text-secondary hover:bg-surface active:bg-slate-100';
+      : 'border-border-control bg-canvas text-text-primary hover:border-text-secondary hover:bg-surface active:bg-border';
   return (
     <Link href={href} className={`${base} ${styles} ${className}`}>
       {label}
@@ -58,7 +58,7 @@ function RegistrationActions() {
         {open ? (
           <CTAButton label="Daftar RT" href="/daftar/" />
         ) : (
-          <a className="inline-flex min-h-11 w-[106px] items-center justify-center text-sm font-medium text-brand hover:underline" href="#cara-kerja">
+          <a className="inline-flex min-h-11 w-[106px] items-center justify-center text-sm font-medium text-brand transition-colors hover:underline active:text-brand-active" href="#cara-kerja">
             Cara kerja
           </a>
         )}
@@ -66,7 +66,7 @@ function RegistrationActions() {
       </div>
       <p role="status" className="mt-2 text-xs text-text-secondary">
         {registration.isError ? (
-          <>Status pendaftaran belum tersedia. <button disabled={registration.isFetching} className="text-brand underline" onClick={() => registration.refetch()}>Coba lagi</button></>
+          <>Status pendaftaran belum tersedia. <button disabled={registration.isFetching} className="text-brand underline transition-colors hover:text-brand-hover disabled:cursor-not-allowed disabled:opacity-60" onClick={() => registration.refetch()}>Coba lagi</button></>
         ) : registration.isSuccess && !open ? 'Pendaftaran RT sedang ditutup.' : null}
       </p>
     </div>

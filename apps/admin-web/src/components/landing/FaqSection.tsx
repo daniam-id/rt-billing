@@ -19,11 +19,10 @@ const faqs: { question: string; answer: ReactNode }[] = [
     question: 'Bagaimana jika lupa password?',
     answer: (
       <>
-        Buka halaman{' '}
-        <Link href="/lupa-password/" className="font-medium text-brand hover:underline">
-          Lupa password
-        </Link>{' '}
-        dari halaman masuk. Jika email terdaftar, kami mengirim link untuk membuat password baru.
+        <span className="block">Jika email terdaftar, kami mengirim link untuk membuat password baru.</span>
+        <Link href="/lupa-password/" className="mt-1 inline-flex min-h-11 items-center font-medium text-brand transition-colors hover:underline active:text-brand-active">
+          Buka halaman lupa password
+        </Link>
       </>
     ),
   },
@@ -40,11 +39,11 @@ export function FaqSection() {
         <div className="mt-8 divide-y divide-border border-y border-border">
           {faqs.map((item) => (
             <details key={item.question} className="group">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 py-4 text-left text-base font-medium text-text-primary [&::-webkit-details-marker]:hidden">
+              <summary className="group/summary flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 py-4 text-left text-base font-medium text-text-primary transition-colors hover:text-brand active:text-brand-active [&::-webkit-details-marker]:hidden">
                 <span>{item.question}</span>
                 <span
                   aria-hidden="true"
-                  className="shrink-0 text-text-muted transition-transform duration-200 ease-out group-open:rotate-45 motion-reduce:transition-none"
+                  className="shrink-0 text-text-muted transition-[transform,color] duration-200 ease-out group-open:rotate-45 group-hover/summary:text-brand motion-reduce:transition-none"
                 >
                   <IconPlus className="h-4 w-4" />
                 </span>

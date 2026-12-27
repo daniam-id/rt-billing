@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { HeroSection } from '@/components/landing/HeroSection';
+import { HeroSection, SiteHeader } from '@/components/landing/HeroSection';
 import { PreviewSection } from '@/components/landing/PreviewSection';
 import { DashboardPreviewSection } from '@/components/landing/DashboardPreviewSection';
 import { DataRulesSection } from '@/components/landing/DataRulesSection';
@@ -24,6 +24,7 @@ export const metadata: Metadata = {
 export default function LandingPage() {
   return (
     <>
+      <SiteHeader />
       <main>
         <HeroSection />
         <PreviewSection />
