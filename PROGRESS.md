@@ -33,6 +33,7 @@
 | 2026-12-26 | GSAP motion system | Full-app motion audit and refinement on `feat/motion-system`: GSAP 3.15 + `@gsap/react` tokens and plugin setup, route transitions, dialog/drawer timelines, sliding sidebar and tab indicators, FAQ and GettingStarted accordions, one-shot landing reveals, KPI count-up with progress continuity, row stagger and delete exit, QueryStatus pills, icon swap and press feedback. 53 web unit + 2 e2e, 72 API, 2 backup tests, typecheck, lint and builds pass; reduced motion skips every GSAP animation; CLS 0 on landing and ≤0.00004 on app page load. |
 | 2026-12-27 | Review fix 1 | Config test harness reads the CJS default export on Node 20; invalid-config tests assert the failing field and message; CI adds lint, Playwright Chromium install and the full test suite. |
 | 2026-12-27 | Review fix 2 | Re-registration re-reads the account inside a writer-locked transaction, so a stale pending snapshot cannot overwrite an activated profile; activation uses the same lock. Deterministic regression test added. |
+| 2026-12-27 | Review fix 3 | Unified case-insensitive email identity lookup with collision detection across login, reset, registration and email change; legacy mixed-case accounts can reset passwords without duplicate identities. |
 
 ---
 
@@ -328,3 +329,10 @@ After `npm install` and `docker compose up --build`, run:
 - `handleExistingRegistration` now re-reads the user and RT inside an `accountTransaction` that acquires the SQLite writer lock before reading eligibility. A stale pending snapshot cannot overwrite `fullName`, RT `name`, or `whatsapp` after activation; an already-active account receives only the 1h reset link. `setPassword` uses the same writer-locked transaction so activation and re-registration serialize.
 - Added a deterministic regression test that passes a stale pending snapshot after activation and asserts the profile is unchanged and a 1h reset link is issued. The legitimate pending re-registration and active-account flows remain covered by existing tests.
 - Baseline: the new test failed with `fullName` overwritten to `Nama Lain`. After the fix: the test passes.
+
+#### 3. Legacy mixed-case email lookup
+
+- Added `findEmailIdentityMatches` and `findUniqueEmailIdentity` in `lib/identity.ts`: email identities are matched case-insensitively, and any match count other than one is treated as ambiguous (no account chosen).
+- Login, forgot-password, registration, email-change request, link inspection and email-change completion now share that policy. Colliding accounts differing only by case are rejected with the generic 401, receive no reset mail, are not overwritten by registration, and are treated as taken by email change; no accounts are merged and no duplicate lowercase identity is created.
+- `requestPasswordLink`, `requestEmailChange` and `setPassword` use the writer-locked `accountTransaction` so identity checks and token/user changes are atomic. Public responses remain unchanged (202 for register/forgot/email-change, generic 401 for login).
+- Baseline: six new regression tests failed (lowercase login of legacy mixed-case account, duplicate registration, ambiguous login selection, pending collision overwrite, email-change link issued to a legacy mixed-case address, and email-change link claiming a later legacy address). After the fix: all six pass, along with the existing account and API tests.
