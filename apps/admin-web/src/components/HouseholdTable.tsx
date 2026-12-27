@@ -18,8 +18,8 @@ import { z } from 'zod';
 import { IconHouseholds, IconPencil, IconTrash } from './icons';
 
 const householdSchema = z.object({
-  houseNumber: z.string().trim().min(1, 'Enter a house number.'),
-  headOfFamily: z.string().trim().min(1, 'Enter the head of family.'),
+  houseNumber: z.string().trim().min(1, 'Isi nomor rumah.'),
+  headOfFamily: z.string().trim().min(1, 'Isi nama kepala keluarga.'),
 });
 
 interface Props {
@@ -89,7 +89,7 @@ function HouseholdForm({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor={`${id}-house`} className="mb-1.5 block text-xs font-medium text-text-secondary">
-            House Number <span aria-hidden="true" className="text-danger">*</span>
+            Nomor rumah <span aria-hidden="true" className="text-danger">*</span>
           </label>
           <Input
             id={`${id}-house`}
@@ -119,14 +119,14 @@ function HouseholdForm({
             value={form.status}
             onChange={(e) => setForm({ ...form, status: e.target.value as 'Active' | 'Vacant' })}
           >
-            <option value="Active">Active</option>
-            <option value="Vacant">Vacant</option>
+            <option value="Active">Aktif</option>
+            <option value="Vacant">Kosong</option>
           </Select>
         </div>
       </div>
       <div>
         <label htmlFor={`${id}-family`} className="mb-1.5 block text-xs font-medium text-text-secondary">
-          Head of Family <span aria-hidden="true" className="text-danger">*</span>
+          Kepala keluarga <span aria-hidden="true" className="text-danger">*</span>
         </label>
         <Input
           id={`${id}-family`}
@@ -150,7 +150,7 @@ function HouseholdForm({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor={`${id}-phone`} className="mb-1.5 block text-xs font-medium text-text-secondary">
-            Phone
+            Telepon
           </label>
           <Input
             id={`${id}-phone`}
@@ -163,7 +163,7 @@ function HouseholdForm({
         </div>
         <div>
           <label htmlFor={`${id}-address`} className="mb-1.5 block text-xs font-medium text-text-secondary">
-            Address
+            Alamat
           </label>
           <Input
             id={`${id}-address`}
@@ -176,7 +176,7 @@ function HouseholdForm({
       </div>
       <div>
         <label htmlFor={`${id}-notes`} className="mb-1.5 block text-xs font-medium text-text-secondary">
-          Notes
+          Catatan
         </label>
         <Input
           id={`${id}-notes`}
@@ -190,10 +190,10 @@ function HouseholdForm({
       )}
       <div className="flex justify-end gap-2 border-t border-border pt-4">
         <Button type="button" variant="secondary" onClick={onCancel} disabled={submitting}>
-          Cancel
+          Batal
         </Button>
         <Button type="submit" variant="primary" disabled={submitting}>
-          {submitting ? 'Saving…' : 'Save'}
+          {submitting ? 'Menyimpan…' : 'Simpan'}
         </Button>
       </div>
     </form>
@@ -283,7 +283,7 @@ export function HouseholdTable({ households, stale }: Props) {
       remove.mutate(target.id, {
         onError: (e) => {
           setDeleteError(
-            `Could not confirm deletion of household ${target.houseNumber}. ${getErrorMessage(e)} Refresh households before trying again.`
+            `Penghapusan belum terkonfirmasi untuk rumah ${target.houseNumber}. ${getErrorMessage(e)} Muat ulang data warga sebelum mencoba lagi.`
           );
           if (row?.isConnected) {
             gsap.to(row, {
@@ -307,7 +307,7 @@ export function HouseholdTable({ households, stale }: Props) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-text-secondary">
-          {households.length} {households.length === 1 ? 'household' : 'households'} registered
+          {households.length} rumah terdaftar
         </p>
         <Button
           variant="primary"
@@ -317,7 +317,7 @@ export function HouseholdTable({ households, stale }: Props) {
           }}
           disabled={stale}
         >
-          + Add Household
+          + Tambah warga
         </Button>
       </div>
       {deleteError && <Alert tone="error">{deleteError}</Alert>}
@@ -326,18 +326,18 @@ export function HouseholdTable({ households, stale }: Props) {
         <div
           className="overflow-x-auto focus-visible:outline-offset-[-2px]"
           role="region"
-          aria-label="Households"
+          aria-label="Warga"
           tabIndex={0}
         >
           <table>
-            <caption className="sr-only">Registered households</caption>
+            <caption className="sr-only">Daftar warga</caption>
             <thead>
               <tr>
-                <Th className="hidden lg:table-cell">House no.</Th>
-                <Th>Head of family</Th>
-                <Th className="hidden lg:table-cell">Phone</Th>
+                <Th className="hidden lg:table-cell">No. rumah</Th>
+                <Th>Kepala keluarga</Th>
+                <Th className="hidden lg:table-cell">Telepon</Th>
                 <Th>Status</Th>
-                <Th className="text-right">Actions</Th>
+                <Th className="text-right">Aksi</Th>
               </tr>
             </thead>
             <tbody>
@@ -346,8 +346,8 @@ export function HouseholdTable({ households, stale }: Props) {
                   <Td colSpan={5} className="p-0">
                     <EmptyState
                       icon={<IconHouseholds className="h-5 w-5" />}
-                      title="No households yet."
-                      hint="Add your first household to start billing."
+                      title="Belum ada warga."
+                      hint="Tambahkan warga pertama untuk mulai membuat tagihan."
                     />
                   </Td>
                 </tr>
@@ -364,13 +364,13 @@ export function HouseholdTable({ households, stale }: Props) {
                     {h.headOfFamily}
                   </Td>
                   <Td className="hidden whitespace-nowrap font-mono text-xs text-text-secondary lg:table-cell">
-                    {h.phone ?? 'Not provided'}
+                    {h.phone ?? 'Belum diisi'}
                   </Td>
                   <Td>
                     {h.status === 'Active' ? (
-                      <Badge variant="active" className="min-w-[76px] justify-center">Active</Badge>
+                      <Badge variant="active" className="min-w-[76px] justify-center">Aktif</Badge>
                     ) : (
-                      <Badge variant="vacant" className="min-w-[76px] justify-center">Vacant</Badge>
+                      <Badge variant="vacant" className="min-w-[76px] justify-center">Kosong</Badge>
                     )}
                   </Td>
                   <Td className="text-right">
@@ -382,11 +382,11 @@ export function HouseholdTable({ households, stale }: Props) {
                           setEditing(h);
                         }}
                         disabled={stale}
-                        aria-label="Edit"
+                        aria-label="Ubah"
                         className="min-w-11 justify-center !px-0 lg:min-w-0 lg:!px-2.5"
                       >
                         <IconPencil className="h-4 w-4" />
-                        <span className="hidden lg:inline">Edit</span>
+                        <span className="hidden lg:inline">Ubah</span>
                       </Button>
                       <Button
                         variant="danger"
@@ -395,11 +395,11 @@ export function HouseholdTable({ households, stale }: Props) {
                           setDeleting(h);
                         }}
                         disabled={stale || remove.isPending}
-                        aria-label="Delete"
+                        aria-label="Hapus"
                         className="min-w-11 justify-center !px-0 lg:min-w-0 lg:!px-2.5"
                       >
                         <IconTrash className="h-4 w-4" />
-                        <span className="hidden lg:inline">Delete</span>
+                        <span className="hidden lg:inline">Hapus</span>
                       </Button>
                     </div>
                   </Td>
@@ -410,7 +410,7 @@ export function HouseholdTable({ households, stale }: Props) {
         </div>
       </div>
 
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Add Household" panelClassName="max-w-lg">
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Tambah warga" panelClassName="max-w-lg">
         <HouseholdForm
           initial={emptyForm}
           onSubmit={handleCreate}
@@ -423,7 +423,7 @@ export function HouseholdTable({ households, stale }: Props) {
       <Modal
         open={Boolean(editing)}
         onClose={() => setEditing(null)}
-        title="Edit Household"
+        title="Ubah data warga"
         panelClassName="max-w-lg"
       >
         {editing && (
@@ -446,14 +446,13 @@ export function HouseholdTable({ households, stale }: Props) {
 
       <ConfirmDialog
         open={Boolean(deleting)}
-        title={`Delete household ${deleting?.houseNumber ?? ''}?`}
+        title={`Hapus warga ${deleting?.houseNumber ?? ''}?`}
         description={
           <>
-            <strong className="font-medium text-text-primary">{deleting?.headOfFamily}</strong> will be removed from the
-            household list. This cannot be undone. Households with existing bill records cannot be deleted.
+            <strong className="font-medium text-text-primary">{deleting?.headOfFamily}</strong> akan dihapus dari daftar warga. Tindakan ini tidak bisa dibatalkan. Warga yang memiliki tagihan tidak dapat dihapus.
           </>
         }
-        confirmLabel="Delete household"
+        confirmLabel="Hapus warga"
         pendingLabel="Deleting…"
         pending={remove.isPending}
         onConfirm={confirmDelete}

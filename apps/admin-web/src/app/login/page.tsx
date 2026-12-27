@@ -42,16 +42,16 @@ export default function LoginPage() {
     return (
       <main className="flex min-h-screen items-center justify-center gap-2 bg-surface text-sm text-text-secondary">
         <Spinner />
-        Loading…
+        Memuat…
       </main>
     );
   }
 
   return (
-    <PublicCard title="RT-Billing Admin" description="Sign in to manage neighborhood billing.">
+    <PublicCard title="RT-Billing Admin" description="Masuk untuk mengelola iuran warga.">
       <form onSubmit={onSubmit}>
         <label htmlFor="username" className="mb-1.5 block text-sm font-medium text-text-secondary">
-          Email or username
+          Email atau nama pengguna
         </label>
         <Input
           id="username"
@@ -93,22 +93,22 @@ export default function LoginPage() {
         )}
 
         <Button type="submit" disabled={login.isPending} className="w-full">
-          {login.isPending ? 'Signing in…' : 'Sign in'}
+          {login.isPending ? 'Memproses…' : 'Masuk'}
         </Button>
 
-        <div className="mt-4 flex items-center justify-between text-sm">
-          <Link href="/daftar/" className="inline-flex min-h-11 min-w-11 items-center font-medium text-brand hover:underline">
-            Daftar
-          </Link>
-          <Link href="/lupa-password/" className="inline-flex min-h-11 min-w-11 items-center font-medium text-brand hover:underline">
-            Lupa password
-          </Link>
-        </div>
-
-        {isDemo && (
+        {isDemo ? (
           <p className="mt-4 text-xs text-text-secondary">
-            Mode demo aktif. Masukkan password apa saja untuk masuk.
+            Mode demo aktif. Masukkan password fiktif untuk masuk. Data ilustrasi disimpan di peramban ini.
           </p>
+        ) : (
+          <div className="mt-4 flex items-center justify-between text-sm">
+            <Link href="/daftar/" className="inline-flex min-h-11 min-w-11 items-center font-medium text-brand hover:underline">
+              Daftar
+            </Link>
+            <Link href="/lupa-password/" className="inline-flex min-h-11 min-w-11 items-center font-medium text-brand hover:underline">
+              Lupa password
+            </Link>
+          </div>
         )}
       </form>
     </PublicCard>

@@ -5,7 +5,7 @@ import { useAuthStore } from '@/context/useAuthStore';
 import { demoAdapter } from './demoAdapter';
 import { queryClient } from './queryClient';
 
-const baseURL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+const baseURL = process.env.NEXT_PUBLIC_API_URL ?? (process.env.NODE_ENV === 'development' ? 'http://localhost:3001' : undefined);
 export const isDemo = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
 
 if (isDemo && typeof window !== 'undefined') {
@@ -71,5 +71,5 @@ export function getErrorMessage(err: unknown): string {
     return firstDetailMessage(data.details) ?? data.error ?? err.message;
   }
   if (err instanceof Error) return err.message;
-  return 'Unknown error';
+  return 'Terjadi kesalahan. Coba lagi.';
 }

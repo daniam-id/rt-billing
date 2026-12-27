@@ -18,8 +18,8 @@ Reading this as: a bookkeeping admin dashboard and public product page for RT/RW
 ## Dials
 
 - **ENERGY 1 (calm):** the product is a utility used monthly, often in daylight and often on a phone. The page states what it does and gets out of the way.
-- **RHYTHM 2 (consistent with a few breaks):** the app shell is consistent; landing sections alternate asymmetric copy-and-panel layouts, ruled lists, a centered FAQ, and a closing band instead of repeating one card grid.
-- **MOTION 2 (state transitions and feedback):** GSAP-driven transitions for route changes, dialogs, drawers, tabs, accordions, reveals, and data updates, all between 120ms and 500ms with power2/power3 easing. No decorative loops, parallax, or scroll-jacking.
+- **RHYTHM 2 (consistent with a few breaks):** the app shell is consistent; the landing uses a split hero, a three-step example, a dashboard preview, a ruled data-rules list, a short FAQ, and a compact service footer.
+- **MOTION 2 (state transitions and feedback):** GSAP-driven transitions for route changes, dialogs, drawers, accordions, reveals, and data updates, all between 120ms and 500ms with power2/power3 easing. No decorative loops, parallax, or scroll-jacking.
 
 ## Palette
 
@@ -59,8 +59,8 @@ R-21: light-only. Reason: the product is a paper-ledger replacement read in dayl
 
 - 4px base unit. Landing sections use `py-16` on mobile and `py-24` on desktop; app pages use `space-y-6`; cards use `p-4` to `p-8`.
 - Whitespace and hairline rules group content. Cards group a distinct record, form, or feature, never nested inside another bordered card.
-- Landing rhythm: asymmetric hero, product tour with a left heading and right panel, asymmetric feature cards, ruled workflow list, ruled guarantees list, centered FAQ, closing band, three-group footer.
-- App shell: 256px sidebar on desktop, drawer on mobile, sticky 56px mobile top bar, content capped at `max-w-7xl`. Tables hide secondary columns on narrow screens and scroll horizontally inside a labelled region.
+- Landing rhythm follows a split hero, a ruled three-step ledger example, a dashboard preview panel, a ruled data-rules list, a short FAQ, and service information alongside the closing actions. Each section uses a different composition: the story is a three-column grid, the preview pairs an intro with one admin-style panel, the rules pair a heading with a ruled numbered list, and the FAQ is a centered narrow column.
+- App shell: 256px sidebar on desktop, drawer on mobile, sticky 56px mobile top bar, content capped at `max-w-7xl`. Transaction rows become cards on narrow screens. The household table hides secondary columns.
 - Breakpoints follow content: `sm` 640, `md` 768, `lg` 1024, `xl` 1280. Touch targets are 44px up to `lg`; desktop controls may be 36px.
 
 ## Components
@@ -71,6 +71,7 @@ R-21: light-only. Reason: the product is a paper-ledger replacement read in dayl
 - **Tables:** sentence-case headers, ruled rows, tabular numerals, house numbers in monospace, row actions with text on desktop and accessible names on mobile.
 - **Cards and panels:** one container layer, no shadow, 12px radius. The dashboard summary is one panel with a primary collected figure and three supporting rows, not four identical stat cards.
 - **Modals:** native `<dialog>`, focus moved inside, Escape closes, backdrop click closes, focus returns to the trigger. Mobile navigation uses a drawer.
+- **Disclosures:** FAQ answers use native `<details>`/`<summary>` so they open with click, Enter, or Space without JavaScript. The plus icon rotates 45 degrees when open; no scripted height animation hides the answer.
 - **States:** every data view has empty, loading, and error states that name the cause and the next action.
 
 ## Motion
@@ -90,7 +91,7 @@ Motion is feedback, not decoration. Every animation either confirms an action, s
 | `duration.reveal` | 0.42s | Landing scroll reveal |
 | `duration.count` | 0.5s | KPI count-up |
 | `duration.exit` | 0.14s | Dialog and row exit |
-| `duration.accordion` | 0.28s | FAQ and GettingStarted expand and collapse |
+| `duration.accordion` | 0.28s | GettingStarted expand and collapse |
 | `ease.out` | `power2.out` | Default enter and state change |
 | `ease.outStrong` | `power3.out` | Reveals and count-up |
 | `ease.inOut` | `power2.inOut` | Sliding indicators, accordion height |
@@ -108,12 +109,12 @@ Motion is feedback, not decoration. Every animation either confirms an action, s
 ### What moves and why
 
 - **Route changes:** `PageTransition` fades and rises content 8px over 0.24s on pathname change in `ProtectedShell` and `PublicCard`; the main scroll area resets to top. The shell and sidebar stay still so navigation does not flash.
-- **Press and hover:** enabled buttons scale to 0.98 for 0.12s on press; hover and focus colors transition in 150ms; landing nav links draw a 1px underline with `scaleX`; table rows change background in 100ms.
+- **Press and hover:** enabled buttons scale to 0.98 for 0.12s on press; hover and focus colors transition in 150ms; landing navigation links change color or underline; table rows change background in 100ms.
 - **Dialogs:** native `<dialog>` stays mounted; opening runs a 0.24s timeline (backdrop alpha 0 to 0.4 via `--backdrop-alpha`, panel opacity 0 to 1, y 8 to 0, scale 0.98 to 1); closing runs a 0.14s exit (opacity to 0, scale to 0.99) while snapshot props keep content stable, then closes. Focus moves inside, Escape and backdrop click close, focus returns to the trigger, and body scroll locks while open. Hidden drawers close instantly.
 - **Sidebar and drawer:** the 3px active indicator slides between items with GSAP (x, y, height) instead of jumping; the mobile drawer opens and closes in 0.3s; the RT name line keeps a constant height so renaming does not shift the nav.
-- **Tabs:** the product-tour tab indicator slides in x, y, width, and height over 0.24s `power2.inOut`; the panel fades in.
-- **Accordion:** FAQ answers and the GettingStarted panel animate height with `power2.inOut` (0.28s) and rotate the chevron; collapse finishes before unmount.
-- **Scroll reveals:** landing section groups fade and rise 12px once when they enter the viewport (`ScrollTrigger` `once: true`, 0.42s `power3.out`, 0.06s stagger). Nothing is hidden in CSS: content is visible without JavaScript, and GSAP only sets the start state when it runs.
+- **Accordion:** The GettingStarted panel animates height with `power2.inOut` (0.28s) and rotates the chevron; collapse finishes before unmount.
+- **Scroll reveals** use one scoped GSAP timeline for the three steps. Keep the ledger readable before hydration.
+- **Dashboard preview:** the collection bar fills once from 0 to its stored rate (0.5s, `power2.out`) when it enters the viewport; the percentage, KPI figures, and bill rows are readable before hydration. The FAQ uses native `<details>` with no scripted height animation, so answers open without JavaScript.
 - **Numbers and progress:** KPI figures count from the previous value to the new one over 0.5s with `formatMoney` rounding so tabular numerals never jitter; the collection progress bar animates `scaleX` from its previous ratio so the change reads as continuity, not a reset.
 - **Loading, empty, and error states:** skeletons keep the 1.5s pulse; the loading pill sits on the skeleton's top border; background refreshes show a fixed bottom-right pill after a 180ms delay so fast refetches do not flash; notices, empty states, and error states fade in over 0.2s.
 - **Tables and rows:** rows stagger in at 0.04s when the filter or data set changes; a new household row enters; a deleted row fades out before the mutation and restores on error; status badges pop when they change; the payment control reserves its message line so marking paid does not shift the row.
@@ -121,11 +122,11 @@ Motion is feedback, not decoration. Every animation either confirms an action, s
 
 ### Reduced motion
 
-`prefersReducedMotion()` is checked before every GSAP animation: under `prefers-reduced-motion: reduce`, animations are skipped entirely and the final state is applied immediately (dialogs, accordions, tabs, reveals, count-up, and page transitions are instant). The global CSS rule also collapses animation and transition durations to near zero. Content is never gated on motion.
+`prefersReducedMotion()` is checked before every GSAP animation: under `prefers-reduced-motion: reduce`, animations are skipped entirely and the final state is applied immediately (dialogs, accordions, reveals, count-up, the preview collection bar, and page transitions are instant). The global CSS rule also collapses animation and transition durations to near zero. Content is never gated on motion.
 
 ### Performance and restraint
 
-Only `transform` and `opacity` are animated, except accordion height and the dialog backdrop color variable. `useGSAP` scopes and reverts every tween on unmount. There are no infinite decorative loops, parallax, scroll-jacking, or pinned sections. Reveals fire once and clear their inline styles. `ScrollTrigger.refresh()` runs after fonts load.
+Only `transform` and `opacity` are animated, except accordion height and the dialog backdrop color variable. `useGSAP` scopes and reverts every tween on unmount. There are no infinite decorative loops, parallax, scroll-jacking, or pinned sections. The story plays once per layout. Stacked steps trigger individually as they enter the viewport. `ScrollTrigger.refresh()` runs after fonts load.
 
 ## Icons
 
@@ -146,11 +147,8 @@ Custom 24px stroke icons at 1.75 weight, drawn for the product's objects: house,
 - **Why no arrows on buttons?** The label already names the action; arrows on every button are decoration.
 - **Why no gradients or glows?** They add no hierarchy to a bookkeeping tool and compete with the numbers.
 - **Why sentence-case labels?** Uppercase tracking slows reading and reads as a template; sentence case matches the plain-spoken voice.
-- **Why a product tour instead of a fake browser window?** The product is the dashboard itself; a fake browser chrome is costume, not evidence.
 - **Why a ruled workflow list instead of three icon cards?** The three steps are a real sequence; a ruled list shows order and outcome without the round-icon template.
 - **Why a summary panel instead of four stat cards?** The treasurer's first question is "how much is collected?", so one figure leads and three supporting metrics follow.
-- **Why a ruled guarantees list instead of four cards?** The guarantees are rules, not features; rules read better as a list with one shared container.
-- **Why a three-group footer?** The product has a brand block and two real link groups; a four-column template would add empty columns.
 - **Why GSAP?** One timeline and easing system covers React transitions, ScrollTrigger reveals, and `matchMedia` reduced-motion handling with scoped cleanup, without adding a second animation library.
 - **Why MOTION 2 instead of more?** The product is a monthly ledger; motion confirms state changes and never competes with the numbers.
 - **Why no parallax, scroll-jacking, or loops?** They slow a treasurer on a phone and add no information to a ledger.
@@ -158,3 +156,17 @@ Custom 24px stroke icons at 1.75 weight, drawn for the product's objects: house,
 - **Why a 0.98 press scale?** It is visible on a 44px touch target without looking bouncy; 0.95 reads as a toy.
 - **Why do reveals fire once?** Re-animating content on every scroll back is distraction; the reveal is an entrance, not a loop.
 - **Why instant under reduced motion?** Motion sensitivity is real, and the ledger must remain fully usable with zero animation.
+- **Why a single dashboard preview instead of tabs?** The landing only needs to show what the dashboard looks like; tabs added interaction without information. One panel mirrors the admin KPIGrid and TransactionTable, and its figures are derived from the same five illustrated rows.
+- **Why a ruled numbered list for data rules?** The three rules are statements, not a sequence; a ruled list reads like ledger clauses and avoids a third card grid.
+- **Why native `<details>` for the FAQ?** Answers must open without JavaScript and with keyboard; native disclosure needs no script and never hides content behind client state.
+- **Why only the collection bar animates in the preview?** It shows the collection rate as a proportion; the rest stays still so nothing competes with the numbers.
+
+## Buku iuran publik dan tinjauan pembayaran
+
+Gunakan Inter Latin variabel lokal (lisensi OFL di samping font). Landing memakai garis buku kas, nomor rumah dan ilustrasi rumah biru. Rumah A-07, Juni 2026 dan pembayaran air adalah data ilustrasi. Meter 120 hingga 145 menghasilkan 25 m³ × Rp3.500 = Rp87.500. Pertahankan angka, label dan tautan dasar pada HTML awal. Tampilkan Daftar RT hanya setelah status terbuka terkonfirmasi. Mode demo memakai Coba demo dan menjelaskan penyimpanan lokal.
+
+ScrollTrigger memicu satu urutan pada desktop dan tiap langkah saat terlihat pada ponsel. Catatan bergeser, garis meter terbentuk, lalu nominal dan tanda lunas mendapat penekanan. Gunakan token motion yang ada tanpa pin atau scrub. Semua informasi tersedia pada kondisi akhir tanpa gerakan.
+
+Di bawah 1024px, tampilkan baris transaksi sebagai kartu dengan nomor rumah dan status di atas, lalu keluarga, jenis iuran, nominal, meter bila perlu dan tindakan. Gunakan Belum dibayar untuk Pending dan Tunggakan untuk Overdue. Sebelum mutasi pembayaran, tampilkan dialog dengan fokus awal pada Batal. Perubahan data menutup tinjauan. Jika respons tidak pasti, minta pemeriksaan status sebelum menawarkan percobaan berikutnya.
+
+Setelah cerita tiga langkah, landing menambahkan tiga bagian ringkas sebelum penutup: pratinjau dashboard (satu panel dengan label Data ilustrasi, angka Terkumpul, Total tagihan, Tunggakan, dan Persentase terkumpul dihitung dari lima baris tagihan yang sama), aturan data (tiga poin yang cocok dengan kode: isolasi `rtId` per RT, kunci tagihan lunas, dan snapshot tarif per periode), dan FAQ empat pertanyaan dengan `<details>` native. Footer tetap memakai placeholder jujur. Identitas pengelola, kontak bantuan, kebijakan privasi, dan ketentuan layanan adalah prasyarat dari pemilik sebelum promosi publik dan tidak boleh dikarang.

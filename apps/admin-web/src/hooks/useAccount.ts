@@ -25,6 +25,9 @@ export function useRegistration() {
     queryKey: ['account', 'registration'],
     queryFn: async () => {
       const res = await api.get<{ ok: true; data: RegistrationStatus }>('/api/v1/auth/registration');
+      if (res.data?.ok !== true || typeof res.data.data?.open !== 'boolean') {
+        throw new Error('Status pendaftaran belum tersedia.');
+      }
       return res.data.data;
     },
     retry: false,

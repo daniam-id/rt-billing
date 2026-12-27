@@ -72,10 +72,10 @@ test('register shows the check-email message and submits once on double click', 
   });
 });
 
-test('closed registration shows Pendaftaran segera dibuka without a form', async ({ page }) => {
+test('closed registration shows Pendaftaran RT sedang ditutup without a form', async ({ page }) => {
   await fixture(page, { open: false });
   await page.goto('/daftar/');
-  await expect(page.getByText('Pendaftaran segera dibuka')).toBeVisible();
+  await expect(page.getByText('Pendaftaran RT sedang ditutup')).toBeVisible();
   await expect(page.locator('form')).toHaveCount(0);
   await expect(page.getByRole('textbox')).toHaveCount(0);
 });
@@ -166,7 +166,7 @@ test('public pages fit 360px and expose labels', async ({ page }) => {
 test('login starts empty and links to registration and forgot password', async ({ page }) => {
   await fixture(page);
   await page.goto('/login/');
-  await expect(page.getByLabel('Email or username')).toHaveValue('');
+  await expect(page.getByLabel('Email atau nama pengguna')).toHaveValue('');
   await expect(page.getByRole('link', { name: 'Daftar', exact: true })).toHaveAttribute('href', '/daftar/');
   await expect(page.getByRole('link', { name: 'Lupa password', exact: true })).toHaveAttribute('href', '/lupa-password/');
 });

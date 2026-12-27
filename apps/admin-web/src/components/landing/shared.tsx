@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import type { ReactNode } from 'react';
-import { IconCheck, IconHouseholds } from '@/components/icons';
+import { useRegistration } from '@/hooks/useAccount';
+import { isDemo } from '@/lib/axios';
+import { IconHouseholds } from '@/components/icons';
 
 export function BrandMark({ className = '' }: { className?: string }) {
   return (
@@ -39,38 +40,35 @@ export function CTAButton({
   );
 }
 
-export function SectionHeading({
-  title,
-  subtitle,
-  align = 'left',
-  size = 'lg',
-}: {
-  title: string;
-  subtitle?: string;
-  align?: 'center' | 'left';
-  size?: 'lg' | 'md';
-}) {
-  return (
-    <div className={align === 'center' ? 'mx-auto max-w-2xl text-center' : 'max-w-2xl'}>
-      <h2
-        className={`break-words text-balance font-semibold tracking-tight text-text-primary ${
-          size === 'lg' ? 'text-3xl md:text-4xl' : 'text-2xl md:text-3xl'
-        }`}
-      >
-        {title}
-      </h2>
-      {subtitle && <p className="mt-3 text-pretty text-base leading-relaxed text-text-secondary">{subtitle}</p>}
+export function Actions() {
+  return isDemo ? (
+    <div className="space-y-2">
+      <CTAButton label="Coba demo" href="/login/" />
+      <p className="text-xs text-text-secondary">Data ilustrasi tersimpan di peramban ini. Gunakan data fiktif.</p>
     </div>
-  );
+  ) : <RegistrationActions />;
 }
 
-export function CheckItem({ children }: { children: ReactNode }) {
+function RegistrationActions() {
+  const registration = useRegistration();
+  const open = registration.isSuccess && registration.data.open === true;
   return (
-    <li className="flex items-start gap-2.5 text-sm text-text-secondary">
-      <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
-        <IconCheck className="h-2.5 w-2.5" />
-      </span>
-      {children}
-    </li>
+    <div className="min-h-[76px]">
+      <div className="flex items-center gap-3">
+        {open ? (
+          <CTAButton label="Daftar RT" href="/daftar/" />
+        ) : (
+          <a className="inline-flex min-h-11 w-[106px] items-center justify-center text-sm font-medium text-brand hover:underline" href="#cara-kerja">
+            Cara kerja
+          </a>
+        )}
+        <CTAButton label="Masuk" href="/login/" variant="secondary" />
+      </div>
+      <p role="status" className="mt-2 text-xs text-text-secondary">
+        {registration.isError ? (
+          <>Status pendaftaran belum tersedia. <button disabled={registration.isFetching} className="text-brand underline" onClick={() => registration.refetch()}>Coba lagi</button></>
+        ) : registration.isSuccess && !open ? 'Pendaftaran RT sedang ditutup.' : null}
+      </p>
+    </div>
   );
 }

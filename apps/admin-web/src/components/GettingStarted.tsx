@@ -146,7 +146,7 @@ export function GettingStarted() {
             <StepCircle done={false}>3</StepCircle>
             <span>
               Buat tagihan bulan ini
-              <span className="block text-xs text-text-secondary">Gunakan tombol Initialize Period di atas.</span>
+              <span className="block text-xs text-text-secondary">Pilih bulan ini, lalu gunakan tombol buat tagihan di atas.</span>
             </span>
           </span>
         </li>

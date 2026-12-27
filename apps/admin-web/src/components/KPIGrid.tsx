@@ -47,17 +47,17 @@ export function KPIGrid({ kpi }: { kpi: DashboardKPI }) {
   );
 
   return (
-    <section aria-label="Billing summary" className="overflow-hidden rounded-xl border border-border bg-canvas">
+    <section aria-label="Ringkasan pembayaran" className="overflow-hidden rounded-xl border border-border bg-canvas">
       <div className="grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div className="flex flex-col justify-center p-5 sm:p-6">
-          <p className="text-xs font-medium text-text-secondary">Collected</p>
+          <p className="text-xs font-medium text-text-secondary">Terkumpul</p>
           <p className="mt-2 break-words text-3xl font-semibold tracking-tight tabular-nums text-success sm:text-4xl">
             <AnimatedNumber value={kpi.totalCollected} format={formatMoney} />
           </p>
           <div
             className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-slate-200"
             role="progressbar"
-            aria-label="Collection rate"
+            aria-label="Persentase terkumpul"
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(ratePct)}
@@ -65,40 +65,40 @@ export function KPIGrid({ kpi }: { kpi: DashboardKPI }) {
             <div ref={barRef} className="h-full origin-left rounded-full bg-brand" style={{ width: `${ratePct}%` }} />
           </div>
           <p className="mt-2 text-xs text-text-secondary">
-            {kpi.paidCount} paid of {kpi.totalCount} records
+            {kpi.paidCount} lunas dari {kpi.totalCount} tagihan
           </p>
         </div>
 
         <div className="grid border-t border-border lg:border-l lg:border-t-0">
           <div className="flex items-baseline justify-between gap-4 border-b border-border px-5 py-3.5 sm:px-6">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-text-secondary">Total billed</p>
+              <p className="text-xs font-medium text-text-secondary">Total tagihan</p>
               <p className="mt-0.5 break-words text-base font-semibold tabular-nums text-text-primary">
                 <AnimatedNumber value={kpi.totalBilled} format={formatMoney} />
               </p>
             </div>
-            <p className="shrink-0 text-right text-xs text-text-muted">Period {kpi.period}</p>
+            <p className="shrink-0 text-right text-xs text-text-muted">Periode {kpi.period}</p>
           </div>
           <div className="flex items-baseline justify-between gap-4 border-b border-border px-5 py-3.5 sm:px-6">
             <div className="min-w-0">
               <p className="flex items-center gap-1.5 text-xs font-medium text-text-secondary">
                 {kpi.overdueCount > 0 && <IconAlertTriangle className="h-3.5 w-3.5 text-danger" />}
-                Arrears
+                Tunggakan
               </p>
               <p className="mt-0.5 break-words text-base font-semibold tabular-nums text-danger">
                 <AnimatedNumber value={kpi.totalArrears} format={formatMoney} />
               </p>
             </div>
-            <p className="shrink-0 text-right text-xs text-text-muted">{kpi.overdueCount} overdue · Pending excluded</p>
+            <p className="shrink-0 text-right text-xs text-text-muted">{kpi.overdueCount} tertunggak</p>
           </div>
           <div className="flex items-baseline justify-between gap-4 px-5 py-3.5 sm:px-6">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-text-secondary">Collection rate</p>
+              <p className="text-xs font-medium text-text-secondary">Persentase terkumpul</p>
               <p className="mt-0.5 text-base font-semibold tabular-nums text-text-primary">
                 <AnimatedNumber value={kpi.collectionRate} format={formatPct} />
               </p>
             </div>
-            <p className="shrink-0 text-right text-xs text-text-muted">Share of billed amount</p>
+            <p className="shrink-0 text-right text-xs text-text-muted">Dari total tagihan</p>
           </div>
         </div>
       </div>

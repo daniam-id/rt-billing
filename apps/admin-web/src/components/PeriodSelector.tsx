@@ -11,7 +11,7 @@ interface Props {
   onChange: (v: string) => void;
 }
 
-function currentPeriod(): string {
+export function currentPeriod(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
@@ -37,7 +37,7 @@ export function PeriodSelector({ value, onChange }: Props) {
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex flex-col gap-1">
           <label htmlFor={inputId} className="text-xs font-medium text-text-secondary">
-            Period
+            Periode
           </label>
           {!manual ? (
             <FadeIn key="list" y={4}>
@@ -62,14 +62,14 @@ export function PeriodSelector({ value, onChange }: Props) {
           )}
         </div>
         <Button variant="ghost" type="button" onClick={() => setManual((m) => !m)} className="px-2.5 text-xs">
-          {manual ? 'Pick from list' : 'Custom…'}
+          {manual ? 'Pilih dari daftar' : 'Pilih bulan…'}
         </Button>
       </div>
       {periodsQuery.isError && (
         <Alert tone="error" className="max-w-xl">
           <div className="flex flex-wrap items-center gap-2">
             <span>
-              Period list unavailable: {getErrorMessage(periodsQuery.error)} You can still choose a custom period.
+              Daftar periode tidak tersedia. {getErrorMessage(periodsQuery.error)} Anda tetap dapat memilih bulan.
             </span>
             <Button
               variant="secondary"
@@ -77,7 +77,7 @@ export function PeriodSelector({ value, onChange }: Props) {
               disabled={periodsQuery.isFetching}
               className="px-2.5 py-1 text-xs"
             >
-              Retry periods
+              Coba lagi
             </Button>
           </div>
         </Alert>

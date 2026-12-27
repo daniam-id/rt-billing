@@ -187,8 +187,8 @@ test('a zero rate cannot be activated', async ({ page }) => {
   const state = await fixture(page, { types: [flatType, zeroType] });
   await page.goto('/invoices/');
   const editForm = page.getByRole('form', { name: 'Iuran Keamanan' });
-  await editForm.getByLabel('Active').check();
-  await editForm.getByRole('button', { name: 'Save rate' }).click();
+  await editForm.getByLabel('Aktif').check();
+  await editForm.getByRole('button', { name: 'Simpan tarif' }).click();
   await expect(editForm.getByRole('alert')).toContainText('Isi tarif lebih dari 0 sebelum mengaktifkan.');
   expect(state.rateWrites).toHaveLength(0);
 
@@ -227,8 +227,8 @@ test('getting started shows until the first bill exists and links to rates and h
   await expect(panel.getByRole('listitem').filter({ hasText: 'Tambah warga' }).getByText('Selesai')).toBeVisible();
   await expect(panel.getByText('Selesai')).toHaveCount(2);
 
-  await page.getByRole('button', { name: 'Initialize Period' }).click();
-  await expect(page.getByText('Initialized 3 record(s) for')).toBeVisible();
+  await page.getByRole('button', { name: 'Buat tagihan bulan ini' }).click();
+  await expect(page.getByText('Berhasil membuat 3 tagihan untuk')).toBeVisible();
   await expect(panel).toHaveCount(0);
   expect(state.initializeCalls).toHaveLength(1);
 

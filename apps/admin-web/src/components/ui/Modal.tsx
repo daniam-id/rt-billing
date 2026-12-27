@@ -151,7 +151,7 @@ export function Modal({ open, onClose, title, description, children, footer, pan
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close dialog"
+              aria-label="Tutup dialog"
               className="-mr-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-[background-color,color,transform] duration-150 ease-out hover:bg-surface hover:text-text-primary motion-safe:active:scale-[0.98] lg:h-9 lg:w-9"
             >
               <IconX className="h-4 w-4" />

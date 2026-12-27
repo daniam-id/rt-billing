@@ -90,7 +90,7 @@ function DaftarForm() {
     return (
       <PublicCard title="Daftar" description="Pendaftaran RT baru">
         <Alert tone="info" inline className="mb-4">
-          Pendaftaran segera dibuka.
+          Pendaftaran RT sedang ditutup.
         </Alert>
         <Link href="/login/" className="inline-flex min-h-11 w-full items-center justify-center text-sm font-medium text-brand hover:underline">
           Kembali ke halaman masuk

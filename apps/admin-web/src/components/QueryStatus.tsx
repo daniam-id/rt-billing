@@ -29,7 +29,7 @@ export function QueryStatus({ label, query, enabled = true, skeleton }: Props) {
   if (!enabled) {
     return (
       <FadeIn as="p" role="status" className="py-6 text-sm text-text-secondary">
-        Select a period to load {label}.
+        Pilih periode untuk memuat {label}.
       </FadeIn>
     );
   }
@@ -39,10 +39,10 @@ export function QueryStatus({ label, query, enabled = true, skeleton }: Props) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="font-medium">
-              {query.data === undefined ? `Could not load ${label}` : `Showing last loaded ${label}`}
+              {query.data === undefined ? `Gagal memuat ${label}` : `Menampilkan data terakhir untuk ${label}`}
             </p>
             <p className="mt-0.5 break-words">
-              {getErrorMessage(query.error)} {query.data !== undefined && 'Refresh failed; these values may be out of date.'}
+              {getErrorMessage(query.error)} {query.data !== undefined && 'Gagal memperbarui data. Angka ini mungkin sudah berubah.'}
             </p>
           </div>
           <Button
@@ -52,7 +52,7 @@ export function QueryStatus({ label, query, enabled = true, skeleton }: Props) {
             className="px-3 py-1.5 text-xs"
           >
             <IconRefresh className="h-3.5 w-3.5" />
-            Retry {label}
+            Coba lagi untuk {label}
           </Button>
         </div>
       </Alert>
@@ -66,7 +66,7 @@ export function QueryStatus({ label, query, enabled = true, skeleton }: Props) {
           className="absolute left-1/2 top-0 z-10 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-canvas px-3 py-1 text-xs text-text-secondary"
         >
           <Spinner className="h-3.5 w-3.5" />
-          <span>Loading {label}…</span>
+          <span>Memuat {label}…</span>
         </p>
         {skeleton}
       </div>
@@ -82,7 +82,7 @@ export function QueryStatus({ label, query, enabled = true, skeleton }: Props) {
           className="flex items-center gap-2 rounded-full border border-border bg-canvas px-3 py-1.5 text-xs text-text-secondary"
         >
           <Spinner className="h-3.5 w-3.5" />
-          <span>Refreshing {label}…</span>
+          <span>Memperbarui {label}…</span>
         </FadeIn>,
         region
       );

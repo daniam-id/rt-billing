@@ -63,7 +63,7 @@ function startApi(name, volume, image) {
 }
 try {
   if (!process.env.ACCEPTANCE_API_IMAGE) podman('build', '--format', 'docker', '--target', 'api', '-t', `${prefix}-api`, '.');
-  if (!process.env.ACCEPTANCE_WEB_IMAGE) podman('build', '--format', 'docker', '--target', 'web', '--build-arg', `NEXT_PUBLIC_API_URL=${apiOrigin}`, '-t', `${prefix}-web`, '.');
+  if (!process.env.ACCEPTANCE_WEB_IMAGE) podman('build', '--format', 'docker', '--target', 'web', '--build-arg', 'ALLOW_LOCAL_API=true', '--build-arg', `NEXT_PUBLIC_API_URL=${apiOrigin}`, '-t', `${prefix}-web`, '.');
   evidence.apiImage = podman('image', 'inspect', process.env.ACCEPTANCE_API_IMAGE || `${prefix}-api`, '--format', '{{.Id}}');
   evidence.webImage = podman('image', 'inspect', process.env.ACCEPTANCE_WEB_IMAGE || `${prefix}-web`, '--format', '{{.Id}}');
   evidence.rollbackApiImage = podman('image', 'inspect', process.env.ACCEPTANCE_ROLLBACK_API_IMAGE || evidence.apiImage, '--format', '{{.Id}}');

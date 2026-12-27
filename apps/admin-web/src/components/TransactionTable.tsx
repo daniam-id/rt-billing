@@ -5,6 +5,7 @@ import { BillRecord } from '@/hooks/useBilling';
 import { getErrorMessage, useCheckPayment, useMarkPaid, usePaymentState } from '@/hooks/useMutations';
 import { formatDateTime, formatIDR, metersReady } from '@/lib/billing';
 import { Badge, Button, EmptyState, Input, Select, Spinner, Td, Th } from './ui';
+import { ConfirmDialog } from './ui/ConfirmDialog';
 import { MeterEditor } from './MeterEditor';
 import { FadeIn } from './motion/FadeIn';
 import { gsap, useGSAP } from '@/lib/gsap';
@@ -33,7 +34,7 @@ function StatusBadge({ stat }: { stat: BillRecord['paymentStat'] }) {
   return (
     <span ref={ref} className="inline-flex">
       <Badge variant={stat === 'Paid' ? 'paid' : stat === 'Overdue' ? 'overdue' : 'pending'} className="min-w-[80px] justify-center">
-        {stat}
+        {stat === 'Paid' ? 'Lunas' : stat === 'Overdue' ? 'Tunggakan' : 'Belum dibayar'}
       </Badge>
     </span>
   );
@@ -46,37 +47,62 @@ function PaymentControl({ record, disabled }: { record: BillRecord; disabled: bo
   const pending = attempt?.status === 'pending';
   const checking = pending && attempt.checking;
   const needsCheck = attempt?.status === 'error' || checking;
-  const error =
-    attempt?.status === 'error'
-      ? `Payment ${record.id} not confirmed. ${attempt.checking ? 'Status check failed: ' : ''}${getErrorMessage(attempt.error)} Check payment status before trying again.`
-      : null;
-  const notice =
-    attempt?.status === 'success'
-      ? attempt.checking
-        ? record.paymentStat === 'Paid'
-          ? `Payment ${record.id} confirmed Paid.`
-          : `Transaction ${record.id} is ${record.paymentStat}. Payment is not recorded; you may try again.`
-        : `Payment ${record.id} saved.`
-      : null;
+  const [confirming, setConfirming] = useState(false);
+  const locked = useRef(false);
+  const blocked = disabled || needsCheck || pending || record.paymentStat === 'Paid';
+  const summary = `${record.billType.name} · Rumah ${record.household.houseNumber} · ${formatIDR(record.totalAmount)}`;
+  const error = attempt?.status === 'error'
+    ? `Pembayaran belum terkonfirmasi. ${attempt.checking ? 'Pemeriksaan gagal. ' : ''}${getErrorMessage(attempt.error)} Periksa status sebelum mencoba lagi.`
+    : null;
+  const notice = attempt?.status === 'success'
+    ? attempt.checking && record.paymentStat !== 'Paid'
+      ? 'Pembayaran belum tercatat. Anda dapat mencoba lagi.'
+      : `Pembayaran tercatat. ${summary}.`
+    : null;
+
+  function confirm() {
+    if (locked.current || blocked || !confirming) return;
+    locked.current = true;
+    setConfirming(false);
+    payment.mutate(record.id, { onSettled: () => { locked.current = false; } });
+  }
 
   const hasMessage = Boolean(error || notice);
   return (
     <div className="ml-auto flex min-h-11 min-w-[140px] max-w-xs flex-col items-end lg:min-h-9">
       {record.paymentStat !== 'Paid' && (
         <Button
-          disabled={disabled || needsCheck || pending}
-          onClick={() => payment.mutate(record.id)}
+          disabled={blocked}
+          onClick={() => setConfirming(true)}
           aria-describedby={`payment-${record.id}`}
         >
           {pending && !checking ? (
             <>
               <Spinner />
-              Saving payment…
+              Menyimpan pembayaran…
             </>
           ) : (
-            'Mark Paid'
+            'Tandai lunas'
           )}
         </Button>
+      )}
+      {confirming && !blocked && (
+        <ConfirmDialog
+          open
+          title="Konfirmasi pembayaran"
+          description={
+            <div className="space-y-2 break-words text-left">
+              <p>Rumah {record.household.houseNumber} · {record.periodMonth}</p>
+              <p>{record.billType.name}</p>
+              <p className="text-xl font-semibold tabular-nums text-text-primary">{formatIDR(record.totalAmount)}</p>
+              <p>Pastikan uang sudah diterima. Pembayaran yang tercatat tidak dapat dibatalkan di sini.</p>
+            </div>
+          }
+          tone="primary"
+          confirmLabel="Ya, tandai lunas"
+          onClose={() => setConfirming(false)}
+          onConfirm={confirm}
+        />
       )}
       {needsCheck && record.paymentStat !== 'Paid' && (
         <Button
@@ -85,7 +111,7 @@ function PaymentControl({ record, disabled }: { record: BillRecord; disabled: bo
           disabled={pending}
           className="mt-2"
         >
-          {checking ? 'Checking status…' : 'Check payment status'}
+          {checking ? 'Memeriksa status…' : 'Periksa status pembayaran'}
         </Button>
       )}
       <div id={`payment-${record.id}`} className={hasMessage ? 'mt-2' : undefined}>
@@ -101,7 +127,7 @@ function PaymentControl({ record, disabled }: { record: BillRecord; disabled: bo
         )}
         {record.paymentStat === 'Paid' && !notice && (
           <span className="inline-flex min-h-11 items-center text-xs text-text-secondary lg:min-h-9">
-            Payment recorded
+            Pembayaran tercatat
           </span>
         )}
       </div>
@@ -113,13 +139,13 @@ function TransactionRow({ record: r, readOnly, stale }: { record: BillRecord; re
   const [meterDirty, setMeterDirty] = useState(false);
   const ready = r.billType.chargeType === 'Flat' || metersReady(r);
   return (
-    <tr data-row className="transition-colors duration-100 hover:bg-surface/70">
-      {readOnly && <Td className="whitespace-nowrap font-mono text-xs text-text-secondary">{r.periodMonth}</Td>}
-      <Td className="whitespace-nowrap font-mono text-xs font-medium sm:text-sm">{r.household.houseNumber}</Td>
-      <Td className="min-w-[120px] max-w-xs break-words">{r.household.headOfFamily}</Td>
-      <Td className="max-w-[180px] break-words">{r.billType.name}</Td>
+    <tr data-row className="transition-colors duration-100 hover:bg-surface/70 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-2 max-lg:border-b max-lg:p-4 max-lg:last:border-0 max-lg:[&>td]:border-0 max-lg:[&>td]:p-0">
+      {readOnly && <Td className="whitespace-nowrap font-mono text-xs text-text-secondary max-lg:col-span-2 max-lg:order-1">{r.periodMonth}</Td>}
+      <Td className="font-mono text-xs font-medium sm:text-sm max-lg:break-words max-lg:text-base max-lg:font-semibold"><span className="lg:hidden">Rumah </span>{r.household.houseNumber}</Td>
+      <Td className="lg:min-w-[120px] max-w-xs break-words max-lg:col-span-2 max-lg:text-text-secondary">{r.household.headOfFamily}</Td>
+      <Td className="lg:max-w-[180px] break-words max-lg:font-medium">{r.billType.name}</Td>
       {!readOnly && (
-        <Td>
+        <Td className={r.billType.chargeType === 'Flat' ? 'max-lg:hidden' : 'max-lg:order-1 max-lg:col-span-2'}>
           <MeterEditor
             key={`${r.id}-${r.initialMeter}-${r.finalMeter}-${r.paymentStat}`}
             record={r}
@@ -128,22 +154,30 @@ function TransactionRow({ record: r, readOnly, stale }: { record: BillRecord; re
           />
         </Td>
       )}
-      <Td className="whitespace-nowrap text-right font-mono tabular-nums">{formatIDR(r.totalAmount)}</Td>
-      <Td>
+      <Td className="whitespace-nowrap text-right font-mono tabular-nums max-lg:font-semibold max-lg:max-w-[48vw] max-lg:whitespace-normal max-lg:break-words">{formatIDR(r.totalAmount)}</Td>
+      <Td className="max-lg:col-start-2 max-lg:row-start-1 max-lg:text-right">
         <StatusBadge stat={r.paymentStat} />
       </Td>
       {readOnly ? (
-        <Td className="whitespace-nowrap text-right text-xs text-text-secondary">
-          {r.paidAt ? formatDateTime(r.paidAt) : 'Not paid'}
+        <Td className="max-lg:col-span-2 whitespace-nowrap text-right text-xs text-text-secondary">
+          {r.paidAt ? formatDateTime(r.paidAt) : 'Belum dibayar'}
         </Td>
       ) : (
-        <Td className="text-right">
-          <PaymentControl record={r} disabled={!ready || meterDirty || stale} />
+        <Td className="text-right max-lg:order-2 max-lg:col-span-2 max-lg:mt-1">
+          {/* Invalidate an open review if the bill or its eligibility changes. */}
+          <PaymentControl
+            key={JSON.stringify([
+              r.id, r.periodMonth, r.household.houseNumber, r.billType.name, r.totalAmount,
+              r.initialMeter, r.finalMeter, r.paymentStat, stale, meterDirty, ready,
+            ])}
+            record={r}
+            disabled={!ready || meterDirty || stale}
+          />
           {!ready && r.paymentStat !== 'Paid' && (
-            <p className="mt-1 text-xs text-text-secondary">Enter and save both meters first.</p>
+            <p className="mt-1 text-xs text-text-secondary">Isi dan simpan kedua angka meter dahulu.</p>
           )}
           {stale && r.paymentStat !== 'Paid' && (
-            <p className="mt-1 text-xs text-text-secondary">Refresh transactions before making changes.</p>
+            <p className="mt-1 text-xs text-text-secondary">Muat ulang transaksi sebelum mengubah data.</p>
           )}
         </Td>
       )}
@@ -210,8 +244,8 @@ export function TransactionTable({
       <div className="rounded-xl border border-border bg-canvas">
         <EmptyState
           icon={<IconInbox className="h-5 w-5" />}
-          title="No transactions for this period"
-          hint={readOnly ? 'Choose another period to view its ledger.' : 'Initialize this period to generate bill records.'}
+          title="Belum ada transaksi pada periode ini"
+          hint={readOnly ? 'Pilih periode lain untuk melihat buku pembayaran.' : 'Gunakan tombol buat tagihan untuk periode ini.'}
         />
       </div>
     );
@@ -221,9 +255,9 @@ export function TransactionTable({
     <div ref={tableRef} className="overflow-hidden rounded-xl border border-border bg-canvas">
       <div className="flex flex-wrap items-end gap-3 border-b border-border bg-surface p-3 sm:p-4">
         <label className="w-full text-xs font-medium text-text-secondary sm:max-w-xs">
-          Search house or family
+          Cari nomor rumah atau nama
           <Input
-            placeholder="Search house or family…"
+            placeholder="Cari nomor rumah atau nama…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="mt-1"
@@ -232,20 +266,20 @@ export function TransactionTable({
         <label className="min-w-[130px] flex-1 text-xs font-medium text-text-secondary sm:flex-none">
           Status
           <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="mt-1">
-            <option value="all">All statuses</option>
-            <option value="Paid">Paid</option>
-            <option value="Pending">Pending</option>
-            <option value="Overdue">Overdue</option>
+            <option value="all">Semua status</option>
+            <option value="Paid">Lunas</option>
+            <option value="Pending">Belum dibayar</option>
+            <option value="Overdue">Tunggakan</option>
           </Select>
         </label>
         <label className="min-w-[150px] flex-1 text-xs font-medium text-text-secondary sm:flex-none">
-          Bill type
+          Jenis iuran
           <Select
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
             className="mt-1 sm:max-w-[200px]"
           >
-            <option value="all">All bill types</option>
+            <option value="all">Semua iuran</option>
             {billTypes.map(([id, name]) => (
               <option key={id} value={id}>
                 {name}
@@ -254,18 +288,18 @@ export function TransactionTable({
           </Select>
         </label>
         <p role="status" className="py-2 text-xs text-text-secondary sm:ml-auto">
-          Showing <span className="font-semibold text-text-primary">{filtered.length}</span> of {records.length}
+          Menampilkan <span className="font-semibold text-text-primary">{filtered.length}</span> dari {records.length}
         </p>
       </div>
       {filtered.length === 0 ? (
         <div className="p-4">
           <EmptyState
             icon={<IconSearch className="h-5 w-5" />}
-            title="No matching transactions"
-            hint="Clear the search and filters to see this period's transactions."
+            title="Transaksi tidak ditemukan"
+            hint="Hapus pencarian dan filter untuk melihat semua transaksi periode ini."
             action={
               <Button variant="secondary" onClick={clearFilters}>
-                Clear filters
+                Hapus filter
               </Button>
             }
           />
@@ -274,24 +308,24 @@ export function TransactionTable({
         <div
           className="overflow-x-auto focus-visible:outline-offset-[-2px]"
           role="region"
-          aria-label="Transactions"
+          aria-label="Transaksi"
           tabIndex={0}
         >
-          <table>
-            <caption className="sr-only">{readOnly ? 'Transaction ledger' : 'Billing transactions'}</caption>
-            <thead>
+          <table className="relative max-lg:block">
+            <caption className="sr-only">{readOnly ? 'Buku pembayaran' : 'Transaksi iuran'}</caption>
+            <thead className="max-lg:sr-only">
               <tr>
-                {readOnly && <Th>Period</Th>}
-                <Th>House no.</Th>
-                <Th>Head of family</Th>
-                <Th>Bill type</Th>
+                {readOnly && <Th>Periode</Th>}
+                <Th>No. rumah</Th>
+                <Th>Kepala keluarga</Th>
+                <Th>Jenis iuran</Th>
                 {!readOnly && <Th>Meter</Th>}
-                <Th className="text-right">Amount</Th>
+                <Th className="text-right">Nominal</Th>
                 <Th>Status</Th>
-                <Th className="text-right">{readOnly ? 'Paid at' : 'Action'}</Th>
+                <Th className="text-right">{readOnly ? 'Waktu bayar' : 'Aksi'}</Th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="relative max-lg:block">
               {filtered.map((r) => (
                 <TransactionRow key={r.id} record={r} readOnly={readOnly} stale={stale} />
               ))}

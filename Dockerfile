@@ -12,7 +12,10 @@ RUN npm -w @rt-billing/api-server run prisma:generate
 RUN npm -w @rt-billing/api-server run build
 
 FROM dependencies AS web-builder
-ARG NEXT_PUBLIC_API_URL=http://localhost:3001
+ARG NEXT_PUBLIC_API_URL
+ARG ALLOW_LOCAL_API=false
+ARG NEXT_PUBLIC_SITE_URL
+ARG INDEX_PUBLIC_SITE=false
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_DEMO_MODE=false
 ENV NEXT_TELEMETRY_DISABLED=1
