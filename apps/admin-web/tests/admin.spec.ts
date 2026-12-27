@@ -279,6 +279,7 @@ test('response lost after save requires status confirmation and never sends a se
   state.recordsError = 500;
   await flatRow(page).getByRole('button', { name: 'Periksa status pembayaran' }).click();
   await expect(flatRow(page).getByRole('alert')).toContainText('belum terkonfirmasi');
+  await expect(flatRow(page).getByRole('alert')).toContainText('Pemeriksaan gagal');
   await expect(flatRow(page).getByRole('button', { name: 'Tandai lunas' })).toBeDisabled();
   state.recordsError = 0;
   await flatRow(page).getByRole('button', { name: 'Periksa status pembayaran' }).click();

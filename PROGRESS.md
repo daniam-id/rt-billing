@@ -37,6 +37,7 @@
 | 2026-12-27 | Review fix 4 | Overdue lifecycle derived from the owner's due-date rule (due 10th of next month, Overdue from 00:00 WIB on the 11th); API, filter and KPI consistent; Paid stays Paid; RT isolation tested. |
 | 2026-12-27 | Review fix 1 CI pin | Pinned CI verify runner to `ubuntu-24.04` because Playwright 1.57 does not support Chromium on `ubuntu26.04` (`ubuntu-latest`). |
 | 2026-12-27 | Public readiness | Revised the A-07 ledger story and responsive GSAP, registration-aware actions, Indonesian admin labels, payment review, static export metadata and origin validation on feat/public-readiness-ui. See verification notes below. |
+| 2026-12-27 | Payment test flake | Waited for the failed status check (`Pemeriksaan gagal`) to settle before clearing `recordsError` in admin.spec.ts "response lost after save"; 20/20 repeats, full suite (web 87 + 2 e2e, API 85, backup 2), typecheck, lint and build (15 static pages) pass. |
 
 ---
 
