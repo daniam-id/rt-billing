@@ -16,6 +16,10 @@ html {
   }
 }
 
+.lenis {
+  scroll-behavior: auto !important;
+}
+
 body {
   height: 100%;
   background-color: #ffffff;
@@ -93,6 +97,21 @@ th {
 
 dialog::backdrop {
   background-color: rgb(15 23 42 / var(--backdrop-alpha, 0.4));
+}
+
+@keyframes disclosure-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+details[open] > .disclosure-body {
+  animation: disclosure-reveal 160ms ease-out;
 }
 
 ::-webkit-scrollbar {

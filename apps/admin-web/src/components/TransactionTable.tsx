@@ -24,8 +24,8 @@ function StatusBadge({ stat }: { stat: BillRecord['paymentStat'] }) {
       if (!el || prefersReducedMotion()) return;
       gsap.fromTo(
         el,
-        { scale: 0.9, opacity: 0.5 },
-        { scale: 1, opacity: 1, duration: 0.26, ease: MOTION.ease.out, clearProps: 'opacity,transform' }
+        { scale: MOTION.scale.badge, opacity: MOTION.scale.badgeOpacity },
+        { scale: 1, opacity: 1, duration: MOTION.duration.pop, ease: MOTION.ease.out, clearProps: 'opacity,transform' }
       );
     },
     { dependencies: [stat], scope: ref }
@@ -219,13 +219,13 @@ export function TransactionTable({
       if (!rows.length || prefersReducedMotion()) return;
       gsap.fromTo(
         rows,
-        { opacity: 0, y: 6 },
+        { opacity: 0, y: MOTION.distance.row },
         {
           opacity: 1,
           y: 0,
-          duration: 0.24,
+          duration: MOTION.duration.page,
           ease: MOTION.ease.out,
-          stagger: { amount: Math.min(0.28, Math.max(0, (rows.length - 1) * 0.025)) },
+          stagger: { amount: Math.min(MOTION.stagger.rowMax, Math.max(0, (rows.length - 1) * MOTION.stagger.row)) },
           clearProps: 'opacity,transform',
         }
       );
@@ -310,6 +310,7 @@ export function TransactionTable({
           role="region"
           aria-label="Transaksi"
           tabIndex={0}
+          data-lenis-horizontal
         >
           <table className="relative max-xl:block">
             <caption className="sr-only">{readOnly ? 'Buku pembayaran' : 'Transaksi iuran'}</caption>

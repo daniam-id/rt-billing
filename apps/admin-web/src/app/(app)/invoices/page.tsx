@@ -299,8 +299,8 @@ export default function InvoicesPage() {
         if (fresh.length) {
           gsap.fromTo(
             fresh,
-            { opacity: 0, y: 8 },
-            { opacity: 1, y: 0, duration: 0.28, ease: MOTION.ease.out, clearProps: 'opacity,transform' }
+            { opacity: 0, y: MOTION.distance.page },
+            { opacity: 1, y: 0, duration: MOTION.duration.enter, ease: MOTION.ease.out, clearProps: 'opacity,transform' }
           );
         }
       }

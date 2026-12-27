@@ -46,7 +46,15 @@ function SidebarNav({ pathname }: { pathname: string }) {
   const firstRun = useRef(true);
   const tweenRef = useRef<gsap.core.Tween | null>(null);
 
-  function place(animate: boolean) {
+  const { contextSafe } = useGSAP(
+    () => {
+      place(!firstRun.current);
+      firstRun.current = false;
+    },
+    { dependencies: [pathname], scope: listRef }
+  );
+
+  const place = contextSafe((animate: boolean) => {
     const list = listRef.current;
     const bar = barRef.current;
     if (!list || !bar) return;
@@ -65,19 +73,11 @@ function SidebarNav({ pathname }: { pathname: string }) {
     tweenRef.current?.kill();
     tweenRef.current = gsap.to(bar, {
       y,
-      duration: MOTION.duration.base + 0.06,
+      duration: MOTION.duration.pop,
       ease: MOTION.ease.outStrong,
       overwrite: 'auto',
     });
-  }
-
-  useGSAP(
-    () => {
-      place(!firstRun.current);
-      firstRun.current = false;
-    },
-    { dependencies: [pathname], scope: listRef }
-  );
+  });
 
   useEffect(() => {
     const list = listRef.current;
@@ -89,7 +89,7 @@ function SidebarNav({ pathname }: { pathname: string }) {
   }, []);
 
   return (
-    <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Utama">
+    <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Utama" data-lenis-prevent>
       <ul ref={listRef} className="relative space-y-1">
         <span
           ref={barRef}

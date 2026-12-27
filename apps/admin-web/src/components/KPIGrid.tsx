@@ -31,13 +31,13 @@ export function KPIGrid({ kpi }: { kpi: DashboardKPI }) {
         gsap.set(bar, { clearProps: 'transform' });
         return;
       }
-      const from = previous === null ? 0 : Math.min(1, Math.max(0, previous / ratePct));
+      const from = previous === null ? 0 : Math.max(0, previous / ratePct);
       gsap.fromTo(
         bar,
         { scaleX: from },
         {
           scaleX: 1,
-          duration: previous === null ? MOTION.duration.count : 0.45,
+          duration: previous === null ? MOTION.duration.count : MOTION.duration.barUpdate,
           ease: MOTION.ease.out,
           clearProps: 'transform',
         }

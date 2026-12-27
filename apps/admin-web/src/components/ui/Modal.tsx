@@ -30,16 +30,20 @@ export function Modal({ open, onClose, title, description, children, footer, pan
 
   const previousFocus = useRef<HTMLElement | null>(null);
   const previousOverflow = useRef('');
+  const timelineRef = useRef<gsap.core.Timeline | null>(null);
 
   useGSAP(
     () => {
       const el = dialog.current;
       if (!el || !visible) return;
+      timelineRef.current?.kill();
+      timelineRef.current = null;
       const reduce = prefersReducedMotion();
       const isDrawer = content.variant === 'drawer';
 
       if (open) {
-        if (!el.open) {
+        const wasOpen = el.open;
+        if (!wasOpen) {
           previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
           previousOverflow.current = document.body.style.overflow;
           document.body.style.overflow = 'hidden';
@@ -56,26 +60,37 @@ export function Modal({ open, onClose, title, description, children, footer, pan
           return;
         }
         const tl = gsap.timeline({ defaults: { ease: MOTION.ease.outStrong } });
-        tl.fromTo(
-          el,
-          { '--backdrop-alpha': 0 },
-          { '--backdrop-alpha': 0.4, duration: MOTION.duration.base, ease: MOTION.ease.out },
-          0
-        );
-        if (isDrawer) {
-          tl.fromTo(el, { xPercent: 100 }, { xPercent: 0, duration: MOTION.duration.drawer, ease: MOTION.ease.outStrong }, 0);
+        timelineRef.current = tl;
+        if (wasOpen) {
+          tl.to(el, { '--backdrop-alpha': 0.4, duration: MOTION.duration.base, ease: MOTION.ease.out }, 0);
+          if (isDrawer) {
+            tl.to(el, { xPercent: 0, duration: MOTION.duration.drawer, ease: MOTION.ease.outStrong, clearProps: 'transform' }, 0);
+          } else {
+            tl.to(el, { autoAlpha: 1, y: 0, scale: 1, duration: MOTION.duration.modal, ease: MOTION.ease.outStrong, clearProps: 'transform' }, 0);
+          }
         } else {
           tl.fromTo(
             el,
-            { autoAlpha: 0, y: MOTION.distance.dialog, scale: MOTION.scale.dialog },
-            { autoAlpha: 1, y: 0, scale: 1, duration: MOTION.duration.modal, ease: MOTION.ease.outStrong },
+            { '--backdrop-alpha': 0 },
+            { '--backdrop-alpha': 0.4, duration: MOTION.duration.base, ease: MOTION.ease.out },
             0
           );
+          if (isDrawer) {
+            tl.fromTo(el, { xPercent: 100 }, { xPercent: 0, duration: MOTION.duration.drawer, ease: MOTION.ease.outStrong, clearProps: 'transform' }, 0);
+          } else {
+            tl.fromTo(
+              el,
+              { autoAlpha: 0, y: MOTION.distance.dialog, scale: MOTION.scale.dialog },
+              { autoAlpha: 1, y: 0, scale: 1, duration: MOTION.duration.modal, ease: MOTION.ease.outStrong, clearProps: 'transform' },
+              0
+            );
+          }
         }
         return;
       }
 
       const finish = () => {
+        timelineRef.current = null;
         if (el.open) el.close();
         document.body.style.overflow = previousOverflow.current;
         const prev = previousFocus.current;
@@ -91,23 +106,31 @@ export function Modal({ open, onClose, title, description, children, footer, pan
       }
 
       const tl = gsap.timeline({ onComplete: finish });
+      timelineRef.current = tl;
       tl.to(el, { '--backdrop-alpha': 0, duration: MOTION.duration.exit, ease: MOTION.ease.in }, 0);
       if (isDrawer) {
-        tl.to(el, { xPercent: 100, duration: MOTION.duration.exit + 0.04, ease: MOTION.ease.in }, 0);
+        tl.to(el, { xPercent: 100, duration: MOTION.duration.drawerExit, ease: MOTION.ease.in }, 0);
       } else {
         tl.to(
           el,
-          { autoAlpha: 0, y: 6, scale: MOTION.scale.dialogExit, duration: MOTION.duration.exit, ease: MOTION.ease.in },
+          {
+            autoAlpha: 0,
+            y: MOTION.distance.dialogExit,
+            scale: MOTION.scale.dialogExit,
+            duration: MOTION.duration.exit,
+            ease: MOTION.ease.in,
+          },
           0
         );
       }
     },
-    { dependencies: [open, visible], revertOnUpdate: true, scope: dialog }
+    { dependencies: [open, visible], scope: dialog }
   );
 
   useEffect(() => {
     const el = dialog.current;
     return () => {
+      timelineRef.current?.kill();
       if (el?.open) el.close();
       document.body.style.overflow = previousOverflow.current || '';
       const prev = previousFocus.current;
@@ -127,8 +150,9 @@ export function Modal({ open, onClose, title, description, children, footer, pan
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
+      data-lenis-prevent
       className={clsx(
-        'm-auto border border-border bg-canvas p-0 text-text-primary',
+        'm-auto overscroll-contain border border-border bg-canvas p-0 text-text-primary',
         content.variant === 'drawer'
           ? 'ml-auto mr-0 my-0 h-dvh max-h-dvh w-72 max-w-[85vw] overflow-hidden rounded-none border-y-0 border-r-0 md:hidden'
           : 'max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-md overflow-y-auto rounded-xl',

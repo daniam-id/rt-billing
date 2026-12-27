@@ -1,4 +1,12 @@
+'use client';
+
+import { useRef } from 'react';
+import { gsap, useGSAP } from '@/lib/gsap';
+import { MOTION, prefersReducedMotion } from '@/lib/motion';
 import { Actions, BrandMark } from './shared';
+
+const NAV_LINK =
+  'relative inline-flex min-h-11 items-center px-1 transition-colors hover:text-brand active:text-brand-active after:absolute after:inset-x-1 after:bottom-2 after:h-px after:origin-left after:scale-x-0 after:bg-current after:transition-transform after:duration-200 after:ease-out hover:after:scale-x-100 focus-visible:after:scale-x-100 motion-reduce:after:transition-none';
 
 function House() {
   return (
@@ -20,9 +28,9 @@ export function SiteHeader() {
       <div className="flex items-center justify-between border-b py-5">
         <BrandMark />
         <nav aria-label="Navigasi utama" className="flex items-center gap-4 text-sm font-medium text-text-secondary sm:gap-6">
-          <a className="inline-flex min-h-11 items-center px-1 transition-colors hover:text-brand active:text-brand-active" href="#cara-kerja">Cara kerja</a>
-          <a className="hidden min-h-11 items-center px-1 transition-colors hover:text-brand active:text-brand-active sm:inline-flex" href="#layanan">Info</a>
-          <a className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-brand transition-colors hover:underline active:text-brand-active" href="/login/">Masuk</a>
+          <a className={NAV_LINK} href="#cara-kerja">Cara kerja</a>
+          <a className={`hidden sm:inline-flex ${NAV_LINK}`} href="#layanan">Info</a>
+          <a className={`${NAV_LINK} min-w-11 justify-center text-brand`} href="/login/">Masuk</a>
         </nav>
       </div>
     </header>
@@ -30,19 +38,44 @@ export function SiteHeader() {
 }
 
 export function HeroSection() {
+  const root = useRef<HTMLElement>(null);
+
+  useGSAP(
+    () => {
+      if (prefersReducedMotion()) return;
+      const items = gsap.utils.toArray<HTMLElement>('[data-hero-item]', root.current);
+      if (!items.length) return;
+      gsap.fromTo(
+        items,
+        { opacity: 0, y: MOTION.distance.reveal },
+        {
+          opacity: 1,
+          y: 0,
+          duration: MOTION.duration.reveal,
+          ease: MOTION.ease.out,
+          stagger: MOTION.stagger.base,
+          clearProps: 'opacity,transform',
+        }
+      );
+    },
+    { scope: root }
+  );
+
   return (
-    <section className="mx-auto max-w-[1240px] px-5 sm:px-10">
+    <section ref={root} className="mx-auto max-w-[1240px] px-5 sm:px-10">
       <div className="grid items-center gap-8 py-12 md:py-20 lg:grid-cols-2 lg:gap-16 lg:py-28">
         <div>
-          <h1 className="text-[clamp(2.55rem,5.2vw,3.75rem)] font-semibold leading-[1.06] tracking-[-0.055em]">
+          <h1 data-hero-item className="text-[clamp(2.55rem,5.2vw,3.75rem)] font-semibold leading-[1.06] tracking-[-0.055em]">
             Setiap rumah,<br /><span className="text-brand">jelas iurannya.</span>
           </h1>
-          <p className="mb-7 mt-6 max-w-md text-base leading-relaxed text-text-secondary md:text-lg">
+          <p data-hero-item className="mb-7 mt-6 max-w-md text-base leading-relaxed text-text-secondary md:text-lg">
             Buat tagihan bulanan, hitung pemakaian air, dan lihat siapa yang sudah membayar dalam satu buku pembayaran.
           </p>
-          <Actions />
+          <div data-hero-item>
+            <Actions />
+          </div>
         </div>
-        <figure className="overflow-hidden rounded-xl border border-brand-border bg-brand-soft tabular-nums">
+        <figure data-hero-item className="overflow-hidden rounded-xl border border-brand-border bg-brand-soft tabular-nums">
           <figcaption className="flex items-center justify-between bg-brand px-5 py-4 text-sm font-medium text-white sm:px-8">
             Buku pembayaran <span className="text-xs">Data ilustrasi</span>
           </figcaption>

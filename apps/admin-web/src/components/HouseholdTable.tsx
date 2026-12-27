@@ -213,7 +213,7 @@ export function HouseholdTable({ households, stale }: Props) {
   const tableRef = useRef<HTMLDivElement>(null);
   const seenRef = useRef<Set<string> | null>(null);
 
-  useGSAP(
+  const { contextSafe } = useGSAP(
     () => {
       const root = tableRef.current;
       if (!root) return;
@@ -227,13 +227,13 @@ export function HouseholdTable({ households, stale }: Props) {
         if (rows.length) {
           gsap.fromTo(
             rows,
-            { opacity: 0, y: 6 },
+            { opacity: 0, y: MOTION.distance.row },
             {
               opacity: 1,
               y: 0,
-              duration: 0.24,
+              duration: MOTION.duration.page,
               ease: MOTION.ease.out,
-              stagger: { amount: Math.min(0.24, Math.max(0, (rows.length - 1) * 0.03)) },
+              stagger: { amount: Math.min(MOTION.stagger.rowMax, Math.max(0, (rows.length - 1) * MOTION.stagger.row)) },
               clearProps: 'opacity,transform',
             }
           );
@@ -243,8 +243,8 @@ export function HouseholdTable({ households, stale }: Props) {
         if (fresh.length) {
           gsap.fromTo(
             fresh,
-            { opacity: 0, y: -6 },
-            { opacity: 1, y: 0, duration: 0.28, ease: MOTION.ease.out, clearProps: 'opacity,transform' }
+            { opacity: 0, y: -MOTION.distance.row },
+            { opacity: 1, y: 0, duration: MOTION.duration.enter, ease: MOTION.ease.out, clearProps: 'opacity,transform' }
           );
         }
       }
@@ -252,6 +252,20 @@ export function HouseholdTable({ households, stale }: Props) {
     },
     { dependencies: [households], scope: tableRef }
   );
+
+  const fadeRowOut = contextSafe((row: HTMLElement, onComplete: () => void) => {
+    gsap.to(row, { opacity: 0, x: 8, duration: MOTION.duration.rowExit, ease: MOTION.ease.in, onComplete });
+  });
+
+  const restoreRow = contextSafe((row: HTMLElement) => {
+    gsap.to(row, {
+      opacity: 1,
+      x: 0,
+      duration: MOTION.duration.base,
+      ease: MOTION.ease.out,
+      clearProps: 'opacity,transform',
+    });
+  });
 
   function handleCreate(input: HouseholdInput) {
     setFormError(null);
@@ -285,19 +299,11 @@ export function HouseholdTable({ households, stale }: Props) {
           setDeleteError(
             `Penghapusan belum terkonfirmasi untuk rumah ${target.houseNumber}. ${getErrorMessage(e)} Muat ulang data warga sebelum mencoba lagi.`
           );
-          if (row?.isConnected) {
-            gsap.to(row, {
-              opacity: 1,
-              x: 0,
-              duration: MOTION.duration.base,
-              ease: MOTION.ease.out,
-              clearProps: 'opacity,transform',
-            });
-          }
+          if (row?.isConnected) restoreRow(row);
         },
       });
     if (row && !prefersReducedMotion()) {
-      gsap.to(row, { opacity: 0, x: 8, duration: 0.16, ease: MOTION.ease.in, onComplete: run });
+      fadeRowOut(row, run);
     } else {
       run();
     }
@@ -328,6 +334,7 @@ export function HouseholdTable({ households, stale }: Props) {
           role="region"
           aria-label="Warga"
           tabIndex={0}
+          data-lenis-horizontal
         >
           <table>
             <caption className="sr-only">Daftar warga</caption>
