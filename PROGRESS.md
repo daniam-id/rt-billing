@@ -31,6 +31,7 @@
 | 2026-12-25 | Multi-RT final review fixes | Fixed Indonesian validation messages (details-first error extraction, Indonesian email/rate/duplicate-name messages), config test isolation and SMTP/MAIL_FROM guard, legacy @-username login fallback, seed RT reuse on migrated DBs, link inspection email uniqueness, registration rate-limit ordering, noValidate forms and stale docs. 71 API, 52 web, 2 e2e and 2 backup tests, typecheck, lint and builds pass. |
 | 2026-12-26 | Impeccable UI/UX polish | Total admin-web polish on `feat/ui-polish`: semantic tokens, icon set, rewritten UI primitives, accessible modals/confirm dialogs, responsive KPI/table layouts, truthful Indonesian landing rewrite, framer-motion removed, demo seed and favicon fixes. 53 web unit + 2 e2e, 72 API, 2 backup tests, typecheck, lint and builds pass; 0 issues across 10 pages × 8 widths. |
 | 2026-12-26 | GSAP motion system | Full-app motion audit and refinement on `feat/motion-system`: GSAP 3.15 + `@gsap/react` tokens and plugin setup, route transitions, dialog/drawer timelines, sliding sidebar and tab indicators, FAQ and GettingStarted accordions, one-shot landing reveals, KPI count-up with progress continuity, row stagger and delete exit, QueryStatus pills, icon swap and press feedback. 53 web unit + 2 e2e, 72 API, 2 backup tests, typecheck, lint and builds pass; reduced motion skips every GSAP animation; CLS 0 on landing and ≤0.00004 on app page load. |
+| 2026-12-27 | Review fix 1 | Config test harness reads the CJS default export on Node 20; invalid-config tests assert the failing field and message; CI adds lint, Playwright Chromium install and the full test suite. |
 
 ---
 
@@ -312,3 +313,11 @@ After `npm install` and `docker compose up --build`, run:
 - `QueryStatus` keeps the loading pill on the skeleton border and moves the refreshing pill into a fixed bottom-right portal after a 180ms delay, so background refetches no longer shift layout. `login` uses `IconSwap` for the password toggle; `ErrorBoundary`, `EmptyState`, `Alert` and `MeterEditor` notices fade in.
 - Reduced motion skips every GSAP animation: dialogs, accordions, tabs, reveals, count-up and transitions apply their final state immediately, and CSS durations collapse globally. Content is visible without JavaScript.
 - Verification: `npm run typecheck`, `npm run lint`, `npm run build`, `npm test` (admin-web 53 unit + 2 e2e, API 72, backup 2) pass. Chromium scripts confirm 44/44 landing and 51/51 app checks, CLS 0 on landing and ≤0.00004 on app page load, zero horizontal overflow at 1440/1024/768/390/320, reduced-motion behavior, and no console errors. `npm run test:acceptance` remains unverified because Podman is absent.
+
+### Review fixes (2026-12-27)
+
+#### 1. Config tests and CI
+
+- `apps/api-server/tests/config.test.ts` resolves the dynamic import namespace as `m.env ? m : m.default`, so the CJS-transpiled module works on Node 20.20.2 (`default.env`) and Node 24 (`env`). Invalid-config cases now assert the `Invalid environment variables` header, the failing field and the specific validation message instead of only a nonzero exit.
+- `.github/workflows/ci.yml` adds `npm run lint`, `npx playwright install --with-deps chromium` in `apps/admin-web`, and `npm test` before `npm run build`; Node 20 and the existing checks remain.
+- Baseline on Node 20.20.2: 4/5 config tests failed because `m.env` was undefined. After the fix: 5/5 pass on Node 20.20.2 and Node 24.24.0.
