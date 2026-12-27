@@ -1,13 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useHydratedAuth } from '@/context/useAuthStore';
 import { isDemo } from '@/lib/axios';
+import { resetAdminScroll, setAdminScroller } from '@/lib/smoothScroll';
 import { Sidebar } from './Sidebar';
 import { PageTransition } from './motion/PageTransition';
 import { Spinner } from './ui';
 import { IconHouseholds, IconMenu } from './icons';
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 const PAGE_TITLES: [string, string][] = [
   ['/dashboard', 'Dashboard'],
@@ -30,9 +33,18 @@ export function ProtectedShell({ children }: { children: React.ReactNode }) {
     if (ready && !token) router.replace('/login');
   }, [ready, token, router]);
 
-  useEffect(() => {
-    if (mainRef.current) mainRef.current.scrollTop = 0;
-  }, [pathname]);
+  useIsomorphicLayoutEffect(() => {
+    if (!ready || !token) return;
+    const main = mainRef.current;
+    if (!main) return;
+    setAdminScroller(main);
+    return () => setAdminScroller(null);
+  }, [ready, token]);
+
+  useIsomorphicLayoutEffect(() => {
+    if (!ready || !token) return;
+    resetAdminScroll();
+  }, [pathname, ready, token]);
 
   if (!ready) {
     return (
