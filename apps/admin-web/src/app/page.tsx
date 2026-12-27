@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import { HeroSection } from '@/components/landing/HeroSection';
 import { PreviewSection } from '@/components/landing/PreviewSection';
+import { DashboardPreviewSection } from '@/components/landing/DashboardPreviewSection';
+import { DataRulesSection } from '@/components/landing/DataRulesSection';
+import { FaqSection } from '@/components/landing/FaqSection';
 import { ClosingSection } from '@/components/landing/ClosingSection';
 
 const title = 'RT-Billing | Buku iuran dan pembayaran warga';
@@ -24,6 +27,9 @@ export default function LandingPage() {
       <main>
         <HeroSection />
         <PreviewSection />
+        <DashboardPreviewSection />
+        <DataRulesSection />
+        <FaqSection />
       </main>
       <ClosingSection />
     </>

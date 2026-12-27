@@ -42,6 +42,7 @@ for (const javaScriptEnabled of [false, true]) {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByText('25 m³ × Rp3.500 = Rp87.500')).toBeVisible();
     await expect(page.locator('[data-paid]')).toHaveCSS('transform', 'none');
+    await expect(page.locator('[data-collection-bar]')).toHaveCSS('transform', 'none');
     await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.getByRole('link', { name: 'Masuk' }).first().click();
@@ -63,4 +64,146 @@ test('landing reveals stacked steps on scroll and clears motion when preferences
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(paid).toHaveCSS('transform', 'none');
   await expect(page.locator('[data-meter]')).toHaveCSS('transform', 'none');
+  await expect(page.locator('[data-collection-bar]')).toHaveCSS('transform', 'none');
+});
+
+test('landing adds dashboard preview, data rules, and short FAQ in order', async ({ page }) => {
+  await page.route('**/auth/registration', route => route.fulfill({ json: { ok: true, data: { open: true } } }));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Setiap rumah');
+  await expect(page.getByText('25 m³ × Rp3.500 = Rp87.500')).toBeVisible();
+  await expect(page.locator('#cara-kerja')).toBeVisible();
+  await expect(page.locator('#pratinjau')).toBeVisible();
+  await expect(page.locator('#aturan')).toBeVisible();
+  await expect(page.locator('#faq')).toBeVisible();
+  await expect(page.locator('#layanan')).toBeVisible();
+  const order = await page.evaluate(() => {
+    const ids = ['cara-kerja', 'pratinjau', 'aturan', 'faq', 'layanan'];
+    const els = ids.map((id) => document.getElementById(id));
+    if (els.some((el) => !el)) return false;
+    return els.every((el, i) => i === 0 || (els[i - 1]!.compareDocumentPosition(el!) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+  });
+  expect(order).toBe(true);
+  await expect(page.locator('#pratinjau').getByRole('heading', { level: 2 })).toHaveText('Ringkasan iuran di satu halaman.');
+  await expect(page.locator('#aturan').getByRole('heading', { level: 2 })).toHaveText('Aturan data yang dijaga sistem.');
+  await expect(page.locator('#faq').getByRole('heading', { level: 2 })).toHaveText('Pertanyaan singkat');
+  await expect(page.locator('#aturan li h3')).toHaveText([
+    'Data tiap RT terpisah',
+    'Tagihan lunas terkunci',
+    'Tarif tersimpan per periode',
+  ]);
+  await expect(page.locator('#faq details')).toHaveCount(4);
+  await expect(page.locator('#faq summary')).toHaveText([
+    'Bagaimana tagihan air dihitung?',
+    'Bagaimana iuran tetap seperti keamanan dan kebersihan diatur?',
+    'Bisakah periode lunas di-reset?',
+    'Bagaimana jika lupa password?',
+  ]);
+});
+
+test('dashboard preview numbers match its illustrated rows', async ({ page }) => {
+  await page.route('**/auth/registration', route => route.fulfill({ json: { ok: true, data: { open: true } } }));
+  await page.goto('/');
+  const preview = page.locator('#pratinjau');
+  await expect(preview.getByText('Data ilustrasi', { exact: true })).toBeVisible();
+  const rows = preview.locator('tbody tr');
+  await expect(rows).toHaveCount(5);
+  const parsed = await rows.evaluateAll((trs) => trs.map((tr) => {
+    const cells = [...tr.querySelectorAll('td')].map((td) => td.textContent?.trim() ?? '');
+    return {
+      house: cells[0]?.replace(/^Rumah\s+/, ''),
+      resident: cells[1],
+      type: cells[2],
+      amount: Number(cells[3]?.replace(/\D/g, '')),
+      status: cells[4],
+    };
+  }));
+  expect(parsed).toEqual([
+    { house: 'A-01', resident: 'Warga A-01', type: 'PDAM', amount: 87500, status: 'Lunas' },
+    { house: 'A-01', resident: 'Warga A-01', type: 'Keamanan', amount: 50000, status: 'Lunas' },
+    { house: 'A-02', resident: 'Warga A-02', type: 'Kebersihan', amount: 25000, status: 'Belum dibayar' },
+    { house: 'A-03', resident: 'Warga A-03', type: 'PDAM', amount: 52500, status: 'Tunggakan' },
+    { house: 'B-01', resident: 'Warga B-01', type: 'Keamanan', amount: 50000, status: 'Lunas' },
+  ]);
+  const total = parsed.reduce((sum, row) => sum + row.amount, 0);
+  const collected = parsed.filter((row) => row.status === 'Lunas').reduce((sum, row) => sum + row.amount, 0);
+  const arrears = parsed.filter((row) => row.status === 'Tunggakan').reduce((sum, row) => sum + row.amount, 0);
+  const rate = `${(Math.round((collected / total) * 1000) / 10).toFixed(1).replace('.', ',')}%`;
+  expect({ total, collected, arrears, rate }).toEqual({ total: 265000, collected: 187500, arrears: 52500, rate: '70,8%' });
+  await expect(preview.locator('[data-kpi="collected"]')).toHaveText('Rp187.500');
+  await expect(preview.locator('[data-kpi="total"]')).toHaveText('Rp265.000');
+  await expect(preview.locator('[data-kpi="arrears"]')).toHaveText('Rp52.500');
+  await expect(preview.locator('[data-kpi="rate"]')).toHaveText('70,8%');
+  await expect(preview.getByText('3 lunas dari 5 tagihan')).toBeVisible();
+  await expect(preview.getByText('1 tertunggak')).toBeVisible();
+  await expect(preview.getByRole('progressbar', { name: 'Persentase terkumpul' })).toHaveAttribute('aria-valuenow', '71');
+  await expect(preview.locator('[data-collection-bar]')).toHaveAttribute('style', /width:\s*70\.8%/);
+});
+
+for (const javaScriptEnabled of [false, true]) {
+  test(`FAQ opens with click and keyboard when JS=${javaScriptEnabled}`, async ({ browser, baseURL }) => {
+    const page = await browser.newPage({ baseURL, javaScriptEnabled, viewport: { width: 390, height: 844 } });
+    await page.route('**/auth/registration', route => route.fulfill({ json: { ok: true, data: { open: true } } }));
+    await page.goto('/');
+    const faq = page.locator('#faq');
+    const items = faq.locator('details');
+    await expect(items).toHaveCount(4);
+    await expect(faq.locator('a')).toHaveAttribute('href', '/lupa-password/');
+    const first = items.nth(0);
+    await expect(first).toHaveJSProperty('open', false);
+    await first.locator('summary').click();
+    await expect(first).toHaveJSProperty('open', true);
+    await expect(first.locator('p')).toBeVisible();
+    await expect(first.locator('p')).toContainText('meter awal dan akhir');
+    await first.locator('summary').click();
+    await expect(first).toHaveJSProperty('open', false);
+    const second = items.nth(1);
+    await second.locator('summary').focus();
+    await expect(second.locator('summary')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(second).toHaveJSProperty('open', true);
+    await expect(second.locator('p')).toBeVisible();
+    await page.keyboard.press('Space');
+    await expect(second).toHaveJSProperty('open', false);
+    await page.close();
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`landing has no horizontal overflow at ${width}px`, async ({ browser, baseURL }) => {
+    const page = await browser.newPage({ baseURL, reducedMotion: 'reduce', viewport: { width, height: 900 } });
+    await page.route('**/auth/registration', route => route.fulfill({ json: { ok: true, data: { open: true } } }));
+    await page.goto('/');
+    const metrics = await page.evaluate(() => {
+      const measure = (selector: string) => {
+        const el = document.querySelector(selector);
+        return el ? [el.scrollWidth, el.clientWidth] : null;
+      };
+      return {
+        doc: [document.documentElement.scrollWidth, document.documentElement.clientWidth],
+        preview: measure('#pratinjau'),
+        table: measure('#pratinjau table'),
+        rules: measure('#aturan'),
+        faq: measure('#faq'),
+      };
+    });
+    expect(metrics.doc[0]).toBeLessThanOrEqual(metrics.doc[1]);
+    for (const key of ['preview', 'table', 'rules', 'faq'] as const) {
+      const pair = metrics[key];
+      expect(pair, key).not.toBeNull();
+      expect(pair![0], key).toBeLessThanOrEqual(pair![1]);
+    }
+    await page.close();
+  });
+}
+
+test('collection bar fills once when scrolled into view', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.route('**/auth/registration', route => route.fulfill({ json: { ok: true, data: { open: true } } }));
+  await page.goto('/');
+  const bar = page.locator('[data-collection-bar]');
+  await expect(bar).toHaveCSS('transform', /matrix/);
+  await bar.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(bar).toHaveCSS('transform', 'none');
 });
