@@ -35,6 +35,7 @@
 | 2026-12-27 | Review fix 2 | Re-registration re-reads the account inside a writer-locked transaction, so a stale pending snapshot cannot overwrite an activated profile; activation uses the same lock. Deterministic regression test added. |
 | 2026-12-27 | Review fix 3 | Unified case-insensitive email identity lookup with collision detection across login, reset, registration and email change; legacy mixed-case accounts can reset passwords without duplicate identities. |
 | 2026-12-27 | Review fix 4 | Overdue lifecycle derived from the owner's due-date rule (due 10th of next month, Overdue from 00:00 WIB on the 11th); API, filter and KPI consistent; Paid stays Paid; RT isolation tested. |
+| 2026-12-27 | Review fix 1 CI pin | Pinned CI verify runner to `ubuntu-24.04` because Playwright 1.57 does not support Chromium on `ubuntu26.04` (`ubuntu-latest`). |
 
 ---
 
@@ -323,6 +324,7 @@ After `npm install` and `docker compose up --build`, run:
 
 - `apps/api-server/tests/config.test.ts` resolves the dynamic import namespace as `m.env ? m : m.default`, so the CJS-transpiled module works on Node 20.20.2 (`default.env`) and Node 24 (`env`). Invalid-config cases now assert the `Invalid environment variables` header, the failing field and the specific validation message instead of only a nonzero exit.
 - `.github/workflows/ci.yml` adds `npm run lint`, `npx playwright install --with-deps chromium` in `apps/admin-web`, and `npm test` before `npm run build`; Node 20 and the existing checks remain.
+- CI verify pins `runs-on: ubuntu-24.04` because Playwright 1.57 does not support Chromium on `ubuntu26.04` (`ubuntu-latest`); no dependency upgrade or test weakening.
 - Baseline on Node 20.20.2: 4/5 config tests failed because `m.env` was undefined. After the fix: 5/5 pass on Node 20.20.2 and Node 24.24.0.
 
 #### 2. Re-registration vs activation race
