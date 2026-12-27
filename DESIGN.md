@@ -8,7 +8,7 @@ RT-Billing is the ledger for a neighborhood's monthly dues. It replaces the trea
 
 - Calm, not sterile. Plenty of white space, one clear action per screen, and no decoration that competes with the numbers.
 - Exact, not cold. Money, meters, and dates use tabular numerals and consistent formats. Empty values say what they are.
-- Local, not corporate. Indonesian copy on the public pages and newer panels, plain English on the older admin screens. No marketing voice.
+- Local, not corporate. Indonesian copy across the public pages and admin screens. No marketing voice.
 - Plain-spoken. Labels name the object or the action. No buzzwords, no em dashes, no invented claims.
 
 ## Design Read
