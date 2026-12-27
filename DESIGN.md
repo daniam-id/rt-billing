@@ -85,48 +85,87 @@ Motion is feedback, not decoration. Every animation either confirms an action, s
 | Token | Value | Use |
 |---|---|---|
 | `duration.base` | 0.2s | Fade-in for notices, empty and error states; modal backdrop; row restore |
-| `duration.page` | 0.24s | Route transition |
+| `duration.page` | 0.24s | Route transition, table row enter |
 | `duration.modal` | 0.24s | Dialog open |
 | `duration.drawer` | 0.3s | Mobile navigation drawer open |
-| `duration.reveal` | 0.42s | Landing scroll reveal |
+| `duration.reveal` | 0.42s | Landing scroll reveal and hero entrance |
 | `duration.count` | 0.5s | KPI count-up, KPI bar first fill, preview collection bar |
-| `duration.exit` | 0.14s | Dialog and row exit (drawer close adds 0.04s) |
+| `duration.exit` | 0.14s | Dialog exit and backdrop fade |
 | `duration.accordion` | 0.28s | GettingStarted expand and collapse |
+| `duration.pop` | 0.26s | Sidebar indicator, status badge pop, step circle pop |
+| `duration.enter` | 0.28s | New household row and new rate card enter |
+| `duration.rowExit` | 0.16s | Household row delete fade |
+| `duration.barUpdate` | 0.45s | KPI bar update after the first fill |
+| `duration.drawerExit` | 0.18s | Mobile drawer close |
 | `ease.out` | `power2.out` | Default enter and state change, reveals, count-up |
 | `ease.outStrong` | `power3.out` | Dialog and drawer open, sidebar indicator |
 | `ease.inOut` | `power2.inOut` | GettingStarted collapse |
 | `ease.in` | `power2.in` | Exits |
 | `distance.micro` | 4px | FadeIn rise |
 | `distance.page` | 8px | Route transition and preview total rise |
-| `distance.reveal` | 12px | Scroll reveal slide |
+| `distance.reveal` | 12px | Scroll reveal slide and hero entrance |
 | `distance.dialog` | 8px | Dialog rise |
+| `distance.dialogExit` | 6px | Dialog exit drop |
+| `distance.row` | 6px | Table row enter and exit offset |
 | `scale.dialog` | 0.98 | Dialog open start |
 | `scale.dialogExit` | 0.99 | Dialog exit end |
-| `stagger.base` | 0.06s | Preview notes reveal |
+| `scale.badge` | 0.9 | Status badge pop start |
+| `scale.badgeOpacity` | 0.5 | Status badge pop start opacity |
+| `scale.paidPop` | 1.15 | Preview paid badge reveal start |
+| `stagger.base` | 0.06s | Preview notes reveal and hero entrance |
+| `stagger.row` | 0.025s | Table row stagger step |
+| `stagger.rowMax` | 0.28s | Table row stagger cap |
 
-CSS handles hover and focus color transitions (150ms), button press scale (0.98 via `active`, 150ms), FAQ plus rotation (200ms), icon swap (200ms), skeleton pulse (1.5s), and spinner spin.
+CSS handles hover and focus color transitions (150ms), button press scale (0.98 via `active`, 150ms), landing nav underline draw (200ms), FAQ disclosure fade (160ms), FAQ plus rotation (200ms), icon swap (200ms), skeleton pulse (1.5s), and spinner spin.
 
 ### What moves and why
 
-- **Route changes:** `PageTransition` fades and rises content 8px over 0.24s on pathname change in `ProtectedShell` and `PublicCard`; the main scroll area resets to top. The shell and sidebar stay still so navigation does not flash.
-- **Press and hover:** enabled buttons scale to 0.98 on press via the CSS `active` state (150ms transition); hover and focus colors transition in 150ms; landing navigation links change color or underline; table rows change background in 100ms.
-- **Dialogs:** native `<dialog>` stays mounted; opening runs a 0.2s backdrop fade and a 0.24s panel timeline (panel opacity 0 to 1, y 8 to 0, scale 0.98 to 1); closing runs a 0.14s exit (opacity to 0, scale to 0.99; drawer 0.18s) while snapshot props keep content stable, then closes. Focus moves inside, Escape and backdrop click close, focus returns to the trigger, and body scroll locks while open. Hidden drawers close instantly.
+- **Route changes:** `PageTransition` fades and rises content 8px over 0.24s on pathname change in `ProtectedShell` and `PublicCard`; the admin main scroll area resets to top before paint. The shell and sidebar stay still so navigation does not flash.
+- **Press and hover:** enabled buttons scale to 0.98 on press via the CSS `active` state (150ms transition); hover and focus colors transition in 150ms; landing navigation links draw a 1px underline from the left on hover and keyboard focus (200ms); table rows change background in 100ms.
+- **Hero entrance:** the four hero items (headline, paragraph, actions, ledger figure) fade and rise 12px over 0.42s with a 0.06s stagger on first paint; the HTML ships visible and the tween starts from opacity 0 only after hydration, so content is never gated on motion.
+- **Dialogs:** native `<dialog>` stays mounted; opening runs a 0.2s backdrop fade and a 0.24s panel timeline (panel opacity 0 to 1, y 8 to 0, scale 0.98 to 1) and clears the inline transform when settled; closing runs a 0.14s exit (opacity to 0, y 6, scale to 0.99; drawer 0.18s) while snapshot props keep content stable, then closes. Reopening during the exit kills the exit timeline and animates from the current state, so the panel reverses without jumping. Focus moves inside, Escape and backdrop click close, focus returns to the trigger, and body scroll locks while open. Hidden drawers close instantly.
 - **Sidebar and drawer:** the 3px active indicator slides between items with GSAP (y, 0.26s, `power3.out`) instead of jumping; the mobile drawer opens in 0.3s and closes in 0.18s; the RT name line keeps a constant height so renaming does not shift the nav.
-- **Accordion:** the GettingStarted panel expands and collapses its height with `power2.out` and `power2.inOut` (0.28s); collapse finishes before unmount.
-- **Scroll reveals:** one scoped GSAP timeline reveals the three steps with `power2.out` (0.42s) and 0.06s stagger; stacked steps trigger individually as they enter the viewport. Keep the ledger readable before hydration.
-- **Dashboard preview:** the collection bar fills once from 0 to its stored rate (0.5s, `power2.out`) when it enters the viewport; the percentage, KPI figures, and bill rows are readable before hydration. The FAQ uses native `<details>` with no scripted height animation, so answers open without JavaScript.
-- **Numbers and progress:** KPI figures count from the previous value to the new one over 0.5s with `formatMoney` rounding so tabular numerals never jitter; the collection progress bar animates `scaleX` from its previous ratio (0.5s on first fill, 0.45s on updates) so the change reads as continuity, not a reset.
+- **Accordion:** the GettingStarted panel expands and collapses its height with `power2.out` and `power2.inOut` (0.28s); collapse finishes before unmount; a completed step circle pops from 0.7 scale over 0.26s.
+- **Scroll reveals:** one scoped GSAP timeline reveals the three steps with `power2.out` (0.42s) and 0.06s stagger; stacked steps trigger individually as they enter the viewport. Each reveal clears its inline transform and opacity when it finishes. Keep the ledger readable before hydration.
+- **Dashboard preview:** the collection bar fills once from 0 to its stored rate (0.5s, `power2.out`) when it enters the viewport; the percentage, KPI figures, and bill rows are readable before hydration. The FAQ uses native `<details>` with a 160ms fade and 4px rise on the answer body, so answers open without JavaScript and without a scripted height animation.
+- **Numbers and progress:** KPI figures count from the value currently on screen to the new one over 0.5s with `formatMoney` rounding so tabular numerals never jitter and a mid-flight update continues from the displayed number instead of restarting at zero; the collection progress bar animates `scaleX` from its previous ratio (0.5s on first fill, 0.45s on updates), including shrinking from a higher previous rate so the change reads as continuity, not a reset.
 - **Loading, empty, and error states:** skeletons keep the 1.5s pulse; the loading pill sits on the skeleton's top border; background refreshes show a fixed bottom-right pill after a 180ms delay so fast refetches do not flash; notices, empty states, and error states fade in over 0.2s.
-- **Tables and rows:** rows stagger in at 0.025s each (capped at 0.28s total) when the filter or data set changes; a new household row enters from above; a deleted row fades out before the mutation and restores on error; a new rate card enters; status badges pop when they change; the payment control reserves its message line so marking paid does not shift the row.
+- **Tables and rows:** rows stagger in at 0.025s each (capped at 0.28s total) when the filter or data set changes; a new household row enters from above (0.28s); a deleted row fades and slides 6px over 0.16s before the mutation and restores on error; a new rate card enters over 0.28s; status badges pop from 0.9 scale and 0.5 opacity over 0.26s when they change; the payment control reserves its message line so marking paid does not shift the row.
 - **Icon swap:** the password visibility toggle crossfades and scales between eye and eye-off over 0.2s.
+
+### Smooth scrolling (Lenis)
+
+Desktop pointer devices get Lenis 1.3 smooth wheel scrolling on both scroll surfaces: the window on landing and public pages, and the `main#admin-content` container in the admin shell. The controller lives in `apps/admin-web/src/lib/smoothScroll.ts` and mounts through `components/motion/SmoothScroll.tsx` in the root layout. It activates only when `(min-width: 1024px) and (pointer: fine) and (hover: hover) and (prefers-reduced-motion: no-preference)` matches; phones, tablets, touch laptops, and reduced-motion users keep native scrolling.
+
+| Option | Value | Why |
+|---|---|---|
+| `autoRaf` | `false` | Lenis advances from the GSAP ticker so scroll and GSAP animations share one frame clock |
+| `lerp` | `0.14` | Tuned on slow, fast, reversal, and stop gestures: settles in about 0.6s without feeling floaty or sluggish |
+| `wheelMultiplier` | `1` | One wheel notch moves the same distance as native scrolling |
+| `smoothWheel` | `true` | Smooths mouse wheel and trackpad vertical deltas |
+| `syncTouch` | `false` | Touch stays native; no scroll hijacking on phones or tablets |
+| `overscroll` | `true` | Stops at the top and bottom without rubber-band bounce |
+| `autoResize` | `true` | Recomputes the scroll limit when content or viewport height changes |
+| `anchors` | `false` | Anchor clicks use the controller's own handler so the browser never jumps a frame before smoothing |
+| `stopInertiaOnNavigate` | `true` | A route change stops leftover wheel momentum |
+| `allowNestedScroll` | `false` | Nested scrollers opt in explicitly with `data-lenis-prevent` |
+| `smoothKeyboard` | `false` | Arrow, Page, Space, Home, and End keys stay native and interrupt any smooth scroll in progress |
+| `virtualScroll` | horizontal tables | Wheel over `[data-lenis-horizontal]` scrolls the table sideways (Shift+wheel converts vertical to horizontal) and passes the remaining vertical delta to the page |
+
+- **Ticker and ScrollTrigger:** the window instance calls `ScrollTrigger.update` on every Lenis scroll event; both surfaces drive `lenis.raf(time * 1000)` from `gsap.ticker` with `lagSmoothing(0)` while active and restore `lagSmoothing(500, 33)` on destroy. `ScrollTrigger.refresh()` runs when the window instance is created or destroyed.
+- **Anchors and skip link:** same-page hash links (`#cara-kerja`, `#layanan`) call `lenis.scrollTo` with a 0.6s quadratic-out ease, update the hash with `history.pushState`, and leave back/forward to the browser's scroll restoration. The admin skip link `#admin-content` focuses `main` and scrolls it to the top immediately, with or without Lenis. `hashchange` and `popstate` resync the instance.
+- **Nested scrollers:** dialogs, the sidebar navigation, and the mobile drawer carry `data-lenis-prevent` and `overscroll-contain`, so wheel input inside them scrolls the panel natively while the admin main scroller stays put. Horizontal table regions carry `data-lenis-horizontal`; vertical wheel over them still scrolls the page.
+- **Native takeover:** scrollbar drags, keyboard scrolling, and programmatic native scrolls are respected. A pointer down on the scroll root resets Lenis, and a native scroll event that differs from Lenis's animated position resets the instance so the two never fight.
+- **Lifecycle:** the controller listens to the media query, destroys and recreates the instance when the viewport crosses 1024px or the pointer, hover, or reduced-motion preference changes, and never keeps two instances alive. The admin shell registers its `main` element in a layout effect and resets scroll to the top on route change before paint. The window instance resets on public route changes. All listeners and instances are removed on unmount.
+- **CSS:** `lenis/dist/lenis.css` supplies the `.lenis` height and stopped-state rules; `globals.css` adds `.lenis { scroll-behavior: auto !important; }` so the global smooth scroll rule never double-smooths.
 
 ### Reduced motion
 
-`prefersReducedMotion()` is checked before every GSAP animation: under `prefers-reduced-motion: reduce`, animations are skipped entirely and the final state is applied immediately (dialogs, accordions, reveals, count-up, the preview collection bar, and page transitions are instant). The global CSS rule also collapses animation and transition durations to near zero. Content is never gated on motion.
+`prefersReducedMotion()` is checked before every GSAP animation: under `prefers-reduced-motion: reduce`, animations are skipped entirely and the final state is applied immediately (dialogs, accordions, reveals, hero entrance, count-up, the preview collection bar, and page transitions are instant). Lenis is inactive under reduced motion and the controller destroys an active instance if the preference changes at runtime. The global CSS rule also collapses animation and transition durations to near zero. Content is never gated on motion.
 
 ### Performance and restraint
 
-Only `transform` and `opacity` are animated, except accordion height and margin, the dialog backdrop color variable, and the KPI count-up text. `useGSAP` scopes and reverts every tween on unmount. There are no infinite decorative loops, parallax, scroll-jacking, or pinned sections. The story plays once per layout. Stacked steps trigger individually as they enter the viewport. `ScrollTrigger.refresh()` runs after fonts load.
+Only `transform` and `opacity` are animated, except accordion height and margin, the dialog backdrop color variable, and the KPI count-up text. `useGSAP` scopes and reverts every tween on unmount, and completed reveals and dialogs clear their inline transforms. There are no infinite decorative loops, parallax, scroll-jacking, or pinned sections. Lenis smooths wheel input on desktop only; it does not pin, scrub, or take over touch or keyboard scrolling. The story plays once per layout. Stacked steps trigger individually as they enter the viewport. `ScrollTrigger.refresh()` runs after fonts load.
 
 ## Icons
 
@@ -167,6 +206,18 @@ Custom 24px stroke icons at 1.75 weight, drawn for the product's objects: dashbo
 - **Why 44px footer summary and FAQ link?** Treasurers use phones; every control meets the 44px thumb target.
 - **Why no first-load animation on rate cards?** Motion is feedback for a change; the initial list is not a change. New rate cards still enter.
 - **Why no unused motion tokens?** Tokens that nothing consumes are dead code; the table lists only what moves.
+- **Why Lenis?** Wheel smoothing on desktop makes long landing and ledger pages feel continuous, and Lenis is small, respects reduced motion, and exposes a ticker hook that shares GSAP's frame clock without a second animation system.
+- **Why desktop only?** Touch scrolling is already native and smooth; syncing touch would add latency and fight the OS. Phones and tablets keep native scrolling.
+- **Why lerp 0.14?** Slower values felt floaty on fast reversals; faster values lost the smoothing benefit. 0.14 settles in about 0.6s and tracks the wheel one-to-one.
+- **Why custom anchor handling?** Lenis's built-in anchor mode does not prevent the browser's native jump, so the page flashes the target for a frame before snapping back. The controller prevents the default, resets any in-flight scroll, and animates to the target with the hash and history intact.
+- **Why native keyboard and touch?** Keyboard scrolling is an accessibility tool; overriding it adds latency and breaks expectations. Scroll keys interrupt smooth motion instead of queuing behind it.
+- **Why `data-lenis-prevent` instead of nested-scroll detection?** Explicit opt-in on dialogs, the sidebar, and the drawer keeps the wheel handler cheap and makes every nested scroller visible in the markup.
+- **Why a hero entrance?** The landing's first paint is the one moment the eye needs to land on the headline and ledger figure; a short stagger does that without delaying content, which ships visible in HTML.
+- **Why a nav underline draw?** The underline confirms the link target on hover and keyboard focus without moving layout or adding a second color.
+- **Why a FAQ disclosure fade?** Native `<details>` opens instantly; a 160ms fade on the answer body softens the jump while keeping the disclosure script-free and reduced-motion safe.
+- **Why clear inline transforms after reveals and dialogs?** A settled element should not keep an identity matrix or compositing layer; clearing props returns it to plain layout and makes the reduced-motion and no-JS states identical.
+- **Why continue the KPI number from the displayed value?** Restarting from zero on every refresh makes a small change look like a full recount; continuing from the number on screen keeps the eye on the delta.
+- **Why let the KPI bar shrink from its previous ratio?** Clamping the start scale to 1 made a falling collection rate jump to the new width; starting from the previous ratio shows the decrease as a continuous move.
 
 ## Buku iuran publik dan tinjauan pembayaran
 
