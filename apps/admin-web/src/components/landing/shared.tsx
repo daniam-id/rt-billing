@@ -20,53 +20,56 @@ export function CTAButton({
   label,
   href = '/login',
   variant = 'primary',
-  className = '',
+  inverse = false,
 }: {
   label: string;
   href?: string;
   variant?: 'primary' | 'secondary';
-  className?: string;
+  inverse?: boolean;
 }) {
   const base =
-    'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-5 py-2.5 text-sm font-medium transition-[background-color,border-color,color,transform] duration-150 ease-out motion-safe:active:scale-[0.98]';
+    'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-5 py-2.5 transition-[background-color,border-color,color,transform] duration-150 ease-out motion-safe:active:scale-[0.98]';
+  const onBlue = variant === 'primary'
+    ? 'border-white bg-white text-brand-active hover:bg-brand-soft'
+    : 'border-transparent text-white hover:underline';
   const styles =
     variant === 'primary'
       ? 'border-brand bg-brand text-white hover:bg-brand-hover active:bg-brand-active'
       : 'border-border-control bg-canvas text-text-primary hover:border-text-secondary hover:bg-surface active:bg-border';
   return (
-    <Link href={href} className={`${base} ${styles} ${className}`}>
+    <Link href={href} className={`${base} ${inverse ? `text-base font-semibold focus-visible:outline-white ${onBlue}` : `text-sm font-medium ${styles}`}`}>
       {label}
     </Link>
   );
 }
 
-export function Actions() {
+export function Actions({ inverse = false }: { inverse?: boolean }) {
   return isDemo ? (
     <div className="space-y-2">
-      <CTAButton label="Coba demo" href="/login/" />
-      <p className="text-xs text-text-secondary">Data ilustrasi tersimpan di peramban ini. Gunakan data fiktif.</p>
+      <CTAButton inverse={inverse} label="Coba demo" href="/login/" />
+      <p className={inverse ? 'text-brand-soft' : 'text-sm text-text-secondary'}>Data ilustrasi tersimpan di peramban ini. Gunakan data fiktif.</p>
     </div>
-  ) : <RegistrationActions />;
+  ) : <RegistrationActions inverse={inverse} />;
 }
 
-function RegistrationActions() {
+function RegistrationActions({ inverse }: { inverse: boolean }) {
   const registration = useRegistration();
   const open = registration.isSuccess && registration.data.open === true;
   return (
-    <div className="min-h-[76px]">
+    <div className={inverse ? '[&_a:focus-visible]:outline-white [&_button:focus-visible]:outline-white' : 'min-h-[76px]'}>
       <div className="flex items-center gap-3">
         {open ? (
-          <CTAButton label="Daftar RT" href="/daftar/" />
+          <CTAButton inverse={inverse} label="Daftar RT" href="/daftar/" />
         ) : (
-          <a className="inline-flex min-h-11 w-[106px] items-center justify-center text-sm font-medium text-brand transition-colors hover:underline active:text-brand-active" href="#cara-kerja">
+          <a className={`inline-flex min-h-11 w-[106px] items-center justify-center font-medium hover:underline ${inverse ? 'text-white' : 'text-sm text-brand'}`} href="#cara-kerja">
             Cara kerja
           </a>
         )}
-        <CTAButton label="Masuk" href="/login/" variant="secondary" />
+        <CTAButton inverse={inverse} label="Masuk" href="/login/" variant="secondary" />
       </div>
-      <p role="status" className="mt-2 text-xs text-text-secondary">
+      <p role="status" className={inverse ? 'mt-2 empty:hidden' : 'mt-2 text-sm text-text-secondary'}>
         {registration.isError ? (
-          <>Status pendaftaran belum tersedia. <button disabled={registration.isFetching} className="text-brand underline transition-colors hover:text-brand-hover disabled:cursor-not-allowed disabled:opacity-60" onClick={() => registration.refetch()}>Coba lagi</button></>
+          <>Status pendaftaran belum tersedia. <button disabled={registration.isFetching} className="underline disabled:cursor-not-allowed" onClick={() => registration.refetch()}>Coba lagi</button></>
         ) : registration.isSuccess && !open ? 'Pendaftaran RT sedang ditutup.' : null}
       </p>
     </div>

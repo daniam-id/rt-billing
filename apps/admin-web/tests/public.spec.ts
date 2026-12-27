@@ -119,7 +119,7 @@ test('dashboard preview numbers match its illustrated rows', async ({ page }) =>
     };
   }));
   expect(parsed).toEqual([
-    { house: 'A-01', resident: 'Warga A-01', type: 'PDAM', amount: 87500, status: 'Lunas' },
+    { house: 'A-07', resident: 'Warga A-07', type: 'PDAM', amount: 87500, status: 'Lunas' },
     { house: 'A-01', resident: 'Warga A-01', type: 'Keamanan', amount: 50000, status: 'Lunas' },
     { house: 'A-02', resident: 'Warga A-02', type: 'Kebersihan', amount: 25000, status: 'Belum dibayar' },
     { house: 'A-03', resident: 'Warga A-03', type: 'PDAM', amount: 52500, status: 'Tunggakan' },
@@ -135,8 +135,8 @@ test('dashboard preview numbers match its illustrated rows', async ({ page }) =>
   await expect(preview.locator('[data-kpi="arrears"]')).toHaveText('Rp52.500');
   await expect(preview.locator('[data-kpi="rate"]')).toHaveText('70,8%');
   await expect(preview.getByText('3 lunas dari 5 tagihan')).toBeVisible();
-  await expect(preview.getByText('1 tertunggak')).toBeVisible();
-  await expect(preview.getByRole('progressbar', { name: 'Persentase terkumpul' })).toHaveAttribute('aria-valuenow', '71');
+  await expect(preview.locator('[data-kpi="pending"]')).toHaveText('Rp25.000');
+  await expect(preview.getByRole('progressbar', { name: '70,8% nominal terkumpul' })).toHaveAttribute('aria-valuenow', '70.8');
   await expect(preview.locator('[data-collection-bar]')).toHaveAttribute('style', /width:\s*70\.8%/);
 });
 
@@ -207,3 +207,37 @@ test('collection bar fills once when scrolled into view', async ({ page }) => {
   await bar.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await expect(bar).toHaveCSS('transform', 'none');
 });
+
+for (const javaScriptEnabled of [false, true]) {
+  test(`mobile dashboard keeps totals for all five bills with JS=${javaScriptEnabled}`, async ({ browser, baseURL }) => {
+    const page = await browser.newPage({ baseURL, javaScriptEnabled, reducedMotion: 'reduce', viewport: { width: 390, height: 844 } });
+    await page.route('**/auth/registration', route => route.fulfill({ json: { ok: true, data: { open: true } } }));
+    await page.goto('/');
+    const preview = page.locator('#pratinjau');
+    const bills = preview.getByRole('listitem');
+    await expect(bills).toHaveCount(3);
+    await expect(bills.first()).toContainText('Rumah A-07');
+    await expect(bills.first()).toContainText('Rp87.500');
+    await expect(preview.getByText(/mencakup kelima tagihan/)).toBeVisible();
+    const toggle = preview.locator('summary');
+    await expect(toggle).toHaveAccessibleName('Lihat 2 tagihan lainnya');
+    await toggle.focus();
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(bills).toHaveCount(5);
+    await expect(bills.nth(3)).toContainText('Rp52.500');
+    await expect(bills.last()).toContainText('B-01');
+    await expect(preview.locator('[data-kpi="total"]')).toHaveText('Rp265.000');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.keyboard.press('Space');
+    await expect(bills).toHaveCount(3);
+    await expect(page.locator('#layanan a[href="/login/"]')).toBeVisible();
+    if (javaScriptEnabled) {
+      for (const scope of ['main', 'footer']) {
+        await expect(page.locator(scope).getByRole('link', { name: 'Daftar RT' })).toHaveAttribute('href', '/daftar/');
+        await expect(page.locator(scope).getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/login/');
+      }
+    }
+    await page.close();
+  });
+}

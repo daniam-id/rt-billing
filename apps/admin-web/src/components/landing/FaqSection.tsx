@@ -31,7 +31,7 @@ const faqs: { question: string; answer: ReactNode }[] = [
 export function FaqSection() {
   return (
     <section id="faq" className="border-b border-border bg-canvas">
-      <div className="mx-auto max-w-3xl px-5 py-16 sm:px-10 lg:py-24">
+      <div className="mx-auto max-w-3xl px-5 py-12 sm:px-10 lg:py-16">
         <div className="text-center">
           <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Pertanyaan singkat</h2>
           <p className="mt-3 text-base leading-relaxed text-text-secondary">Empat pertanyaan seputar iuran dan akun.</p>
@@ -48,7 +48,7 @@ export function FaqSection() {
                   <IconPlus className="h-4 w-4" />
                 </span>
               </summary>
-              <p className="disclosure-body pb-4 text-sm leading-6 text-text-secondary">{item.answer}</p>
+              <p className="disclosure-body pb-4 text-base leading-relaxed text-text-secondary">{item.answer}</p>
             </details>
           ))}
         </div>
