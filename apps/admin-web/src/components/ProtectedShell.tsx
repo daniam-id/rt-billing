@@ -62,20 +62,20 @@ export function ProtectedShell({ children }: { children: React.ReactNode }) {
             aria-label="Buka menu"
             aria-expanded={mobileOpen}
             aria-haspopup="dialog"
-            className="-ml-2 inline-flex h-11 w-11 items-center justify-center rounded-lg text-text-secondary transition-[background-color,color,transform] duration-150 ease-out hover:bg-surface hover:text-text-primary motion-safe:active:scale-[0.98]"
+            className="-ml-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-[background-color,color,transform] duration-150 ease-out hover:bg-surface hover:text-text-primary motion-safe:active:scale-[0.98]"
           >
             <IconMenu className="h-5 w-5" />
           </button>
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-brand text-white" aria-hidden="true">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brand text-white" aria-hidden="true">
             <IconHouseholds className="h-3.5 w-3.5" />
           </div>
-          <span className="text-sm font-semibold text-text-primary">RT-Billing</span>
+          <span className="shrink-0 text-sm font-semibold text-text-primary">RT-Billing</span>
           {pageTitle && (
             <>
-              <span className="text-text-muted" aria-hidden="true">
+              <span className="shrink-0 text-text-muted" aria-hidden="true">
                 /
               </span>
-              <span className="truncate text-sm text-text-secondary">{pageTitle}</span>
+              <span className="min-w-0 truncate text-sm text-text-secondary">{pageTitle}</span>
             </>
           )}
         </header>

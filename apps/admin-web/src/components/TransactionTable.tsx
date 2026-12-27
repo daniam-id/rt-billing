@@ -139,13 +139,13 @@ function TransactionRow({ record: r, readOnly, stale }: { record: BillRecord; re
   const [meterDirty, setMeterDirty] = useState(false);
   const ready = r.billType.chargeType === 'Flat' || metersReady(r);
   return (
-    <tr data-row className="transition-colors duration-100 hover:bg-surface/70 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-2 max-lg:border-b max-lg:p-4 max-lg:last:border-0 max-lg:[&>td]:border-0 max-lg:[&>td]:p-0">
-      {readOnly && <Td className="whitespace-nowrap font-mono text-xs text-text-secondary max-lg:col-span-2 max-lg:order-1">{r.periodMonth}</Td>}
-      <Td className="font-mono text-xs font-medium sm:text-sm max-lg:break-words max-lg:text-base max-lg:font-semibold"><span className="lg:hidden">Rumah </span>{r.household.houseNumber}</Td>
-      <Td className="lg:min-w-[120px] max-w-xs break-words max-lg:col-span-2 max-lg:text-text-secondary">{r.household.headOfFamily}</Td>
-      <Td className="lg:max-w-[180px] break-words max-lg:font-medium">{r.billType.name}</Td>
+    <tr data-row className="transition-colors duration-100 hover:bg-surface/70 max-xl:grid max-xl:grid-cols-[minmax(0,1fr)_auto] max-xl:items-center max-xl:gap-2 max-xl:border-b max-xl:p-4 max-xl:last:border-0 max-xl:[&>td]:border-0 max-xl:[&>td]:p-0">
+      {readOnly && <Td className="whitespace-nowrap font-mono text-xs text-text-secondary max-xl:col-span-2 max-xl:order-1">{r.periodMonth}</Td>}
+      <Td className="font-mono text-xs font-medium sm:text-sm max-xl:break-words max-xl:text-base max-xl:font-semibold"><span className="xl:hidden">Rumah </span>{r.household.houseNumber}</Td>
+      <Td className="xl:min-w-[120px] max-w-xs break-words max-xl:col-span-2 max-xl:text-text-secondary">{r.household.headOfFamily}</Td>
+      <Td className="xl:max-w-[180px] break-words max-xl:font-medium">{r.billType.name}</Td>
       {!readOnly && (
-        <Td className={r.billType.chargeType === 'Flat' ? 'max-lg:hidden' : 'max-lg:order-1 max-lg:col-span-2'}>
+        <Td className={r.billType.chargeType === 'Flat' ? 'max-xl:hidden' : 'max-xl:order-1 max-xl:col-span-2'}>
           <MeterEditor
             key={`${r.id}-${r.initialMeter}-${r.finalMeter}-${r.paymentStat}`}
             record={r}
@@ -154,16 +154,16 @@ function TransactionRow({ record: r, readOnly, stale }: { record: BillRecord; re
           />
         </Td>
       )}
-      <Td className="whitespace-nowrap text-right font-mono tabular-nums max-lg:font-semibold max-lg:max-w-[48vw] max-lg:whitespace-normal max-lg:break-words">{formatIDR(r.totalAmount)}</Td>
-      <Td className="max-lg:col-start-2 max-lg:row-start-1 max-lg:text-right">
+      <Td className="whitespace-nowrap text-right font-mono tabular-nums max-xl:font-semibold max-xl:max-w-[48vw] max-xl:whitespace-normal max-xl:break-words">{formatIDR(r.totalAmount)}</Td>
+      <Td className="max-xl:col-start-2 max-xl:row-start-1 max-xl:text-right">
         <StatusBadge stat={r.paymentStat} />
       </Td>
       {readOnly ? (
-        <Td className="max-lg:col-span-2 whitespace-nowrap text-right text-xs text-text-secondary">
+        <Td className="max-xl:col-span-2 whitespace-nowrap text-right text-xs text-text-secondary">
           {r.paidAt ? formatDateTime(r.paidAt) : 'Belum dibayar'}
         </Td>
       ) : (
-        <Td className="text-right max-lg:order-2 max-lg:col-span-2 max-lg:mt-1">
+        <Td className="text-right max-xl:order-2 max-xl:col-span-2 max-xl:mt-1">
           {/* Invalidate an open review if the bill or its eligibility changes. */}
           <PaymentControl
             key={JSON.stringify([
@@ -311,9 +311,9 @@ export function TransactionTable({
           aria-label="Transaksi"
           tabIndex={0}
         >
-          <table className="relative max-lg:block">
+          <table className="relative max-xl:block">
             <caption className="sr-only">{readOnly ? 'Buku pembayaran' : 'Transaksi iuran'}</caption>
-            <thead className="max-lg:sr-only">
+            <thead className="max-xl:sr-only">
               <tr>
                 {readOnly && <Th>Periode</Th>}
                 <Th>No. rumah</Th>
@@ -325,7 +325,7 @@ export function TransactionTable({
                 <Th className="text-right">{readOnly ? 'Waktu bayar' : 'Aksi'}</Th>
               </tr>
             </thead>
-            <tbody className="relative max-lg:block">
+            <tbody className="relative max-xl:block">
               {filtered.map((r) => (
                 <TransactionRow key={r.id} record={r} readOnly={readOnly} stale={stale} />
               ))}
@@ -341,17 +341,17 @@ export function TableSkeleton({ rows = 5 }: { rows?: number }) {
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-canvas" aria-hidden="true">
       <div className="flex flex-wrap items-end gap-3 border-b border-border bg-surface p-4">
-        <div className="h-9 w-full max-w-xs rounded-lg bg-slate-200 motion-safe:animate-pulse" />
-        <div className="h-9 w-32 rounded-lg bg-slate-200 motion-safe:animate-pulse" />
-        <div className="h-9 w-36 rounded-lg bg-slate-200 motion-safe:animate-pulse" />
+        <div className="h-9 w-full max-w-xs rounded-lg bg-border motion-safe:animate-pulse" />
+        <div className="h-9 w-32 rounded-lg bg-border motion-safe:animate-pulse" />
+        <div className="h-9 w-36 rounded-lg bg-border motion-safe:animate-pulse" />
       </div>
       <div className="divide-y divide-border">
         {Array.from({ length: rows }).map((_, i) => (
           <div key={i} className="flex items-center gap-4 px-4 py-3.5">
-            <div className="h-3.5 w-12 rounded bg-slate-200 motion-safe:animate-pulse" />
-            <div className="h-3.5 flex-1 rounded bg-slate-100 motion-safe:animate-pulse" />
-            <div className="h-3.5 w-20 rounded bg-slate-200 motion-safe:animate-pulse" />
-            <div className="h-5 w-16 rounded-full bg-slate-100 motion-safe:animate-pulse" />
+            <div className="h-3.5 w-12 rounded bg-border motion-safe:animate-pulse" />
+            <div className="h-3.5 flex-1 rounded bg-border/60 motion-safe:animate-pulse" />
+            <div className="h-3.5 w-20 rounded bg-border motion-safe:animate-pulse" />
+            <div className="h-5 w-16 rounded-full bg-border/60 motion-safe:animate-pulse" />
           </div>
         ))}
       </div>

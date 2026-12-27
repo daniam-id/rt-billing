@@ -105,7 +105,7 @@ export default function DashboardPage() {
 
       <GettingStarted />
 
-      <section aria-label="Kinerja pembayaran" className="space-y-3">
+      <section aria-label="Ringkasan pembayaran" className="space-y-3">
         <QueryStatus
           label="KPI"
           query={dashboard}

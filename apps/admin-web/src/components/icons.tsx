@@ -118,40 +118,6 @@ export const IconSearch = (p: IconProps) => (
   </Icon>
 );
 
-export const IconDroplet = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M12 3.5c3 3.5 6 6.5 6 10a6 6 0 0 1-12 0c0-3.5 3-6.5 6-10Z" />
-  </Icon>
-);
-
-export const IconShield = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M12 3 5 5.5v5c0 4.5 3 7.8 7 9.5 4-1.7 7-5 7-9.5v-5L12 3Z" />
-    <path d="m9 11.5 2 2 4-4" />
-  </Icon>
-);
-
-export const IconLock = (p: IconProps) => (
-  <Icon {...p}>
-    <rect x="5" y="10.5" width="14" height="9" rx="2" />
-    <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
-  </Icon>
-);
-
-export const IconLayers = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="m12 3 9 5-9 5-9-5 9-5Z" />
-    <path d="m3 13 9 5 9-5" />
-  </Icon>
-);
-
-export const IconCalendar = (p: IconProps) => (
-  <Icon {...p}>
-    <rect x="4" y="5.5" width="16" height="14" rx="2" />
-    <path d="M8 3.5v4M16 3.5v4M4 10h16" />
-  </Icon>
-);
-
 export const IconLogOut = (p: IconProps) => (
   <Icon {...p}>
     <path d="M10 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H10" />
@@ -201,44 +167,9 @@ export const IconInbox = (p: IconProps) => (
   </Icon>
 );
 
-export const IconWallet = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M4 7.5A2 2 0 0 1 6 5.5h11.5a1.5 1.5 0 0 1 1.5 1.5v1" />
-    <rect x="4" y="7.5" width="16" height="11" rx="2" />
-    <path d="M16 13h1.5" />
-  </Icon>
-);
-
-export const IconTrendingUp = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="m4 16 5-5 3.5 3.5L20 7" />
-    <path d="M15 7h5v5" />
-  </Icon>
-);
-
-export const IconClock = (p: IconProps) => (
-  <Icon {...p}>
-    <circle cx="12" cy="12" r="8.5" />
-    <path d="M12 7.5V12l3 2" />
-  </Icon>
-);
-
 export const IconRefresh = (p: IconProps) => (
   <Icon {...p}>
     <path d="M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1" />
     <path d="M17.5 3.5v3.5H14M6.5 20.5V17H10" />
-  </Icon>
-);
-
-export const IconUser = (p: IconProps) => (
-  <Icon {...p}>
-    <circle cx="12" cy="8.5" r="3.5" />
-    <path d="M5 20a7 7 0 0 1 14 0" />
-  </Icon>
-);
-
-export const IconChevronDown = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="m6 9 6 6 6-6" />
   </Icon>
 );

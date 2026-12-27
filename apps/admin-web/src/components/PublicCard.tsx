@@ -21,7 +21,7 @@ export function PublicCard({
         <header>
           <Link
             href="/"
-            className="mb-6 flex min-h-11 items-center justify-center gap-2.5 rounded-lg py-1 text-text-primary"
+            className="mb-6 flex min-h-11 items-center justify-center gap-2.5 rounded-lg py-1 text-text-primary transition-colors hover:text-brand active:text-brand-active"
           >
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-white" aria-hidden="true">
               <IconHouseholds className="h-[18px] w-[18px]" />
@@ -52,7 +52,7 @@ export function DemoNotice() {
       </Alert>
       <Link
         href="/login/"
-        className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-brand bg-brand px-3.5 py-2 text-sm font-medium text-white transition-[background-color,border-color,color,transform] duration-150 ease-out hover:bg-brand-hover motion-safe:active:scale-[0.98]"
+        className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-brand bg-brand px-3.5 py-2 text-sm font-medium text-white transition-[background-color,border-color,color,transform] duration-150 ease-out hover:bg-brand-hover active:bg-brand-active motion-safe:active:scale-[0.98]"
       >
         Coba demo
       </Link>

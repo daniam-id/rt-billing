@@ -30,7 +30,7 @@ function InvalidLink({ message }: { message: string }) {
       </Alert>
       <Link
         href="/lupa-password/"
-        className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-brand bg-brand px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-hover"
+        className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-brand bg-brand px-3.5 py-2 text-sm font-medium text-white transition-[background-color,border-color,color,transform] duration-150 ease-out hover:bg-brand-hover active:bg-brand-active motion-safe:active:scale-[0.98]"
       >
         Minta link baru
       </Link>
