@@ -43,28 +43,28 @@ export function PreviewSection() {
         </div>
         <div className="grid gap-12 pt-10 tabular-nums lg:grid-cols-3">
           <div>
-            <h3 className="font-semibold"><span className="mr-3 text-brand">01</span>Satukan catatan</h3>
-            <div className="relative my-6 h-32 text-sm font-medium">
-              <span data-note className="absolute left-2 top-3 -rotate-3 border border-blue-200 bg-blue-100 px-6 py-5 text-blue-900">A-07 · Air PDAM</span>
-              <span data-note className="absolute left-[38%] top-10 rotate-3 border bg-white p-4">Meter lalu · 120</span>
-              <span data-note className="absolute left-5 top-20 -rotate-2 border bg-white px-6 py-3">Juni · 145</span>
+            <h3 className="font-semibold"><span className="mr-3 font-mono text-brand">01</span>Satukan catatan</h3>
+            <div className="relative my-6 h-40 text-xs font-medium sm:h-32 sm:text-sm lg:text-xs xl:text-sm">
+              <span data-note className="absolute left-0.5 top-0 -rotate-3 border border-brand-border bg-brand-soft px-4 py-3 text-brand-active sm:left-2 sm:top-3 sm:px-5 sm:py-4 lg:left-0 lg:top-0 lg:px-3 lg:py-2 xl:left-2 xl:top-3 xl:px-5 xl:py-4">A-07 · Air PDAM</span>
+              <span data-note className="absolute left-[45%] top-14 rotate-3 border bg-canvas px-3 py-2.5 sm:left-[42%] sm:top-10 sm:px-4 sm:py-3 lg:left-1/2 lg:top-10 lg:px-3 lg:py-2 xl:left-[42%] xl:top-10 xl:px-4 xl:py-3">Meter lalu · 120</span>
+              <span data-note className="absolute left-3 top-[108px] -rotate-2 border bg-canvas px-4 py-2.5 sm:left-5 sm:top-20 sm:px-5 sm:py-3 lg:left-3 lg:top-20 lg:px-3 lg:py-2 xl:left-5 xl:top-20 xl:px-5 xl:py-3">Juni · 145</span>
             </div>
             <p className="text-sm leading-6 text-text-secondary">Cocokkan nomor rumah dengan angka meter bulan lalu dan bulan ini.</p>
           </div>
           <div>
-            <h3 className="font-semibold"><span className="mr-3 text-brand">02</span>Hitung pemakaian</h3>
+            <h3 className="font-semibold"><span className="mr-3 font-mono text-brand">02</span>Hitung pemakaian</h3>
             <div className="my-6 flex h-32 flex-col justify-center">
               <div className="flex items-center justify-between text-2xl font-medium">120 <span className="text-sm text-brand">+25 m³</span> 145</div>
-              <div data-meter className="my-3 h-2 border-x-2 border-brand bg-blue-200" />
+              <div data-meter className="my-3 h-2 border-x-2 border-brand bg-brand-border" />
               <p className="text-sm">25 m³ × Rp3.500 = <strong data-total className="inline-block text-brand">Rp87.500</strong></p>
             </div>
             <p className="text-sm leading-6 text-text-secondary">Selisih meter dikalikan tarif per m³ yang tersimpan pada tagihan.</p>
           </div>
           <div>
-            <h3 className="font-semibold"><span className="mr-3 text-brand">03</span>Catat pembayaran</h3>
+            <h3 className="font-semibold"><span className="mr-3 font-mono text-brand">03</span>Catat pembayaran</h3>
             <div className="my-6 flex h-32 flex-col justify-center">
               <div className="flex justify-between border-y py-3 text-sm"><strong>A-07</strong> Air PDAM</div>
-              <div className="flex items-center justify-between border-b py-3 text-xl font-semibold">Rp87.500 <span data-paid className="text-sm text-emerald-800">✓ Lunas</span></div>
+              <div className="flex items-center justify-between border-b py-3 text-xl font-semibold">Rp87.500 <span data-paid className="inline-flex items-center gap-1.5 text-sm font-medium text-success"><span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />Lunas</span></div>
             </div>
             <p className="text-sm leading-6 text-text-secondary">Setelah menerima uang, periksa rumah dan nominal sebelum menandai tagihan lunas.</p>
           </div>

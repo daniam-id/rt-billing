@@ -60,7 +60,7 @@ function RateForm({ type, stale }: { type: BillType; stale: boolean }) {
         },
         onError: (e) =>
           setError(
-            `Rate not confirmed saved. ${getErrorMessage(e)} Reload rates to confirm the current value before retrying.`
+            `Penyimpanan tarif belum terkonfirmasi. ${getErrorMessage(e)} Muat ulang tarif untuk memastikan nilai saat ini sebelum mencoba lagi.`
           ),
       }
     );
@@ -81,7 +81,7 @@ function RateForm({ type, stale }: { type: BillType; stale: boolean }) {
       </div>
       <p className="text-sm text-text-secondary">
         Tarif saat ini: <span className="font-medium text-text-primary">{formatIDR(type.ratePerUnit)}</span>
-        {type.unit ? ` / ${type.unit}` : ' per bill'}
+        {type.unit ? ` / ${type.unit}` : ' per tagihan'}
       </p>
       <div className="flex flex-wrap items-end gap-4">
         <label className="w-full text-xs font-medium text-text-secondary sm:w-56">
@@ -294,22 +294,7 @@ export default function InvoicesPage() {
         seenRef.current = new Set(ids);
         return;
       }
-      if (seenRef.current === null) {
-        if (cards.length) {
-          gsap.fromTo(
-            cards,
-            { opacity: 0, y: 8 },
-            {
-              opacity: 1,
-              y: 0,
-              duration: 0.26,
-              ease: MOTION.ease.out,
-              stagger: { amount: Math.min(0.2, Math.max(0, (cards.length - 1) * 0.04)) },
-              clearProps: 'opacity,transform',
-            }
-          );
-        }
-      } else {
+      if (seenRef.current !== null) {
         const fresh = cards.filter((card) => !seenRef.current!.has(card.dataset.rateCard ?? ''));
         if (fresh.length) {
           gsap.fromTo(

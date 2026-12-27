@@ -23,10 +23,10 @@ export function Button({
     'inline-flex min-h-11 lg:min-h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-3.5 py-2 text-sm font-medium transition-[background-color,border-color,color,transform] duration-150 ease-out select-none disabled:cursor-not-allowed disabled:opacity-50 motion-safe:enabled:active:scale-[0.98]';
   const variants = {
     primary: 'border-brand bg-brand text-white hover:bg-brand-hover active:bg-brand-active',
-    secondary: 'border-border-control bg-canvas text-text-primary hover:border-text-secondary hover:bg-surface active:bg-slate-100',
-    danger: 'border-border-control bg-canvas text-danger hover:border-danger hover:bg-danger-soft active:bg-red-100',
-    ghost: 'border-transparent bg-transparent text-text-secondary hover:bg-surface hover:text-text-primary active:bg-slate-100',
-    'danger-solid': 'border-danger bg-danger text-white hover:bg-red-800 active:bg-red-900',
+    secondary: 'border-border-control bg-canvas text-text-primary hover:border-text-secondary hover:bg-surface active:bg-border',
+    danger: 'border-border-control bg-canvas text-danger hover:border-danger hover:bg-danger-soft active:bg-danger-border',
+    ghost: 'border-transparent bg-transparent text-text-secondary hover:bg-surface hover:text-text-primary active:bg-border',
+    'danger-solid': 'border-danger bg-danger text-white hover:bg-danger-hover active:bg-danger-active',
   };
   return <button className={clsx(base, variants[variant], className)} {...props} />;
 }
@@ -57,8 +57,8 @@ export function Badge({
     pending: 'border-warning-border bg-warning-soft text-warning',
     overdue: 'border-danger-border bg-danger-soft text-danger',
     active: 'border-success-border bg-success-soft text-success',
-    vacant: 'border-border bg-slate-100 text-text-secondary',
-    neutral: 'border-border bg-slate-100 text-text-secondary',
+    vacant: 'border-border bg-surface text-text-secondary',
+    neutral: 'border-border bg-surface text-text-secondary',
   };
   const showDot = variant !== 'neutral';
   return (

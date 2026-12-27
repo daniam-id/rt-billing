@@ -91,7 +91,7 @@ export function DashboardPreviewSection() {
                 {formatRupiah(collected)}
               </p>
               <div
-                className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-slate-200"
+                className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-border"
                 role="progressbar"
                 aria-label="Persentase terkumpul"
                 aria-valuemin={0}

@@ -59,7 +59,7 @@ export function Modal({ open, onClose, title, description, children, footer, pan
         tl.fromTo(
           el,
           { '--backdrop-alpha': 0 },
-          { '--backdrop-alpha': 0.4, duration: MOTION.duration.base, ease: 'power1.out' },
+          { '--backdrop-alpha': 0.4, duration: MOTION.duration.base, ease: MOTION.ease.out },
           0
         );
         if (isDrawer) {
@@ -91,7 +91,7 @@ export function Modal({ open, onClose, title, description, children, footer, pan
       }
 
       const tl = gsap.timeline({ onComplete: finish });
-      tl.to(el, { '--backdrop-alpha': 0, duration: MOTION.duration.exit, ease: 'power1.in' }, 0);
+      tl.to(el, { '--backdrop-alpha': 0, duration: MOTION.duration.exit, ease: MOTION.ease.in }, 0);
       if (isDrawer) {
         tl.to(el, { xPercent: 100, duration: MOTION.duration.exit + 0.04, ease: MOTION.ease.in }, 0);
       } else {

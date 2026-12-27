@@ -453,7 +453,7 @@ export function HouseholdTable({ households, stale }: Props) {
           </>
         }
         confirmLabel="Hapus warga"
-        pendingLabel="Deleting…"
+        pendingLabel="Menghapus…"
         pending={remove.isPending}
         onConfirm={confirmDelete}
         onClose={() => setDeleting(null)}

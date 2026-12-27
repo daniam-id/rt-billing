@@ -118,7 +118,7 @@ export function GettingStarted() {
                 <Badge variant="active">Selesai</Badge>
               </FadeIn>
             )}
-            <Link href="/invoices/" className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline">
+            <Link href="/invoices/" className="inline-flex min-h-11 items-center text-sm font-medium text-brand transition-colors hover:underline active:text-brand-active">
               Buka tarif
             </Link>
           </span>
@@ -136,7 +136,7 @@ export function GettingStarted() {
                 <Badge variant="active">Selesai</Badge>
               </FadeIn>
             )}
-            <Link href="/households/" className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline">
+            <Link href="/households/" className="inline-flex min-h-11 items-center text-sm font-medium text-brand transition-colors hover:underline active:text-brand-active">
               Buka warga
             </Link>
           </span>

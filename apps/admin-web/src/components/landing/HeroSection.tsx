@@ -14,22 +14,26 @@ function House() {
   );
 }
 
+export function SiteHeader() {
+  return (
+    <header className="mx-auto max-w-[1240px] px-5 sm:px-10">
+      <div className="flex items-center justify-between border-b py-5">
+        <BrandMark />
+        <nav aria-label="Navigasi utama" className="flex items-center gap-4 text-sm font-medium text-text-secondary sm:gap-6">
+          <a className="inline-flex min-h-11 items-center px-1 transition-colors hover:text-brand active:text-brand-active" href="#cara-kerja">Cara kerja</a>
+          <a className="hidden min-h-11 items-center px-1 transition-colors hover:text-brand active:text-brand-active sm:inline-flex" href="#layanan">Info</a>
+          <a className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-brand transition-colors hover:underline active:text-brand-active" href="/login/">Masuk</a>
+        </nav>
+      </div>
+    </header>
+  );
+}
+
 export function HeroSection() {
   return (
-    <div className="mx-auto max-w-[1240px] px-5 sm:px-10">
-      <header className="flex items-center justify-between border-b py-5">
-        <BrandMark />
-        <nav className="flex gap-6 text-sm font-medium text-text-secondary">
-          <a className="py-3 hover:text-brand" href="#cara-kerja">Cara kerja</a>
-          <a className="hidden py-3 hover:text-brand sm:block" href="#layanan">Layanan</a>
-          <a className="py-3 text-brand hover:underline" href="/login/">Masuk</a>
-        </nav>
-      </header>
-      <section className="grid items-center gap-8 py-12 md:py-20 lg:grid-cols-2 lg:gap-16 lg:py-28">
+    <section className="mx-auto max-w-[1240px] px-5 sm:px-10">
+      <div className="grid items-center gap-8 py-12 md:py-20 lg:grid-cols-2 lg:gap-16 lg:py-28">
         <div>
-          <p className="mb-5 flex items-center gap-3 font-semibold text-sm text-brand">
-            <span className="h-0.5 w-8 bg-brand" /> Buku iuran RT
-          </p>
           <h1 className="text-[clamp(2.55rem,5.2vw,3.75rem)] font-semibold leading-[1.06] tracking-[-0.055em]">
             Setiap rumah,<br /><span className="text-brand">jelas iurannya.</span>
           </h1>
@@ -38,28 +42,31 @@ export function HeroSection() {
           </p>
           <Actions />
         </div>
-        <figure className="overflow-hidden rounded-2xl border border-blue-200 bg-blue-50 tabular-nums">
+        <figure className="overflow-hidden rounded-xl border border-brand-border bg-brand-soft tabular-nums">
           <figcaption className="flex items-center justify-between bg-brand px-5 py-4 text-sm font-medium text-white sm:px-8">
             Buku pembayaran <span className="text-xs">Data ilustrasi</span>
           </figcaption>
           <div className="flex items-center justify-between gap-2 px-5 pt-7 sm:px-8">
             <div>
-              <p className="text-sm text-blue-800">Rumah</p>
-              <p className="text-4xl font-semibold tracking-tighter text-blue-950 sm:text-6xl">A-07</p>
+              <p className="text-sm text-text-secondary">Rumah</p>
+              <p className="text-4xl font-semibold tracking-tighter text-text-primary sm:text-6xl">A-07</p>
             </div>
             <House />
           </div>
-          <div className="border-t border-blue-200 bg-white px-5 py-3 text-sm sm:px-8">
+          <div className="border-t border-brand-border bg-canvas px-5 py-3 text-sm sm:px-8">
             <div className="flex justify-between border-b py-4 font-semibold"><span>Air PDAM</span><span>Juni 2026</span></div>
             <div className="flex justify-between border-b py-4 text-text-secondary"><span>Meter awal → akhir</span><span>120 → 145 m³</span></div>
             <div className="flex justify-between border-b py-4 text-text-secondary"><span>Pemakaian</span><span>25 m³ × Rp3.500</span></div>
             <div className="flex items-center justify-between py-4">
-              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-800">✓ Lunas</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-success-border bg-success-soft px-3 py-1 text-sm font-medium text-success">
+                <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+                Lunas
+              </span>
               <strong className="text-2xl tracking-tight">Rp87.500</strong>
             </div>
           </div>
         </figure>
-      </section>
-    </div>
+      </div>
+    </section>
   );
 }

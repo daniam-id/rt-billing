@@ -103,7 +103,7 @@ export function MeterEditor({
       {dirty && complete && values.success && hasSnapshot && (
         <FadeIn as="p" className="text-xs text-text-secondary">
           Pratinjau: <span className="font-medium text-text-primary">{formatIDR(meterTotal(record.ratePerUnitSnapshot, values.data.finalMeter - values.data.initialMeter))}</span> · tarif tersimpan{' '}
-          {formatIDR(record.ratePerUnitSnapshot)}/{record.billType.unit ?? 'unit'}
+          {formatIDR(record.ratePerUnitSnapshot)}/{record.billType.unit ?? 'satuan'}
         </FadeIn>
       )}
       {!hasSnapshot && (

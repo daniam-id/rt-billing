@@ -37,7 +37,7 @@ export function KPIGrid({ kpi }: { kpi: DashboardKPI }) {
         { scaleX: from },
         {
           scaleX: 1,
-          duration: previous === null ? 0.6 : 0.45,
+          duration: previous === null ? MOTION.duration.count : 0.45,
           ease: MOTION.ease.out,
           clearProps: 'transform',
         }
@@ -55,7 +55,7 @@ export function KPIGrid({ kpi }: { kpi: DashboardKPI }) {
             <AnimatedNumber value={kpi.totalCollected} format={formatMoney} />
           </p>
           <div
-            className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-slate-200"
+            className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-border"
             role="progressbar"
             aria-label="Persentase terkumpul"
             aria-valuemin={0}
@@ -111,19 +111,19 @@ export function KPISkeleton() {
     <div className="overflow-hidden rounded-xl border border-border bg-canvas" aria-hidden="true">
       <div className="grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div className="p-5 sm:p-6">
-          <div className="h-3 w-16 rounded bg-slate-200 motion-safe:animate-pulse" />
-          <div className="mt-3.5 h-10 w-44 rounded bg-slate-200 motion-safe:animate-pulse" />
-          <div className="mt-4 h-1.5 w-full rounded-full bg-slate-100 motion-safe:animate-pulse" />
-          <div className="mt-2 h-3 w-28 rounded bg-slate-100 motion-safe:animate-pulse" />
+          <div className="h-3 w-16 rounded bg-border motion-safe:animate-pulse" />
+          <div className="mt-3.5 h-10 w-44 rounded bg-border motion-safe:animate-pulse" />
+          <div className="mt-4 h-1.5 w-full rounded-full bg-border/60 motion-safe:animate-pulse" />
+          <div className="mt-2 h-3 w-28 rounded bg-border/60 motion-safe:animate-pulse" />
         </div>
         <div className="grid border-t border-border lg:border-l lg:border-t-0">
           {[0, 1, 2].map((i) => (
             <div key={i} className="flex items-center justify-between gap-4 border-b border-border px-5 py-4 last:border-b-0 sm:px-6">
               <div>
-                <div className="h-3 w-20 rounded bg-slate-200 motion-safe:animate-pulse" />
-                <div className="mt-2.5 h-4 w-24 rounded bg-slate-100 motion-safe:animate-pulse" />
+                <div className="h-3 w-20 rounded bg-border motion-safe:animate-pulse" />
+                <div className="mt-2.5 h-4 w-24 rounded bg-border/60 motion-safe:animate-pulse" />
               </div>
-              <div className="h-3 w-16 rounded bg-slate-100 motion-safe:animate-pulse" />
+              <div className="h-3 w-16 rounded bg-border/60 motion-safe:animate-pulse" />
             </div>
           ))}
         </div>

@@ -107,8 +107,8 @@ function SidebarNav({ pathname }: { pathname: string }) {
                 className={
                   'group flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ' +
                   (active
-                    ? 'bg-brand-soft font-semibold text-brand'
-                    : 'text-text-secondary hover:bg-surface hover:text-text-primary')
+                    ? 'bg-brand-soft font-semibold text-brand active:bg-brand-border'
+                    : 'text-text-secondary hover:bg-surface hover:text-text-primary active:bg-border')
                 }
               >
                 <Icon

@@ -36,7 +36,7 @@ export function meterTotal(rate: string, consumption: number): string {
 
 const meterValue = z.number().int().min(0).max(2147483647);
 export const meterSchema = z.object({ initialMeter: meterValue, finalMeter: meterValue })
-  .refine((value) => value.finalMeter >= value.initialMeter, 'Final meter must be at least the initial meter.');
+  .refine((value) => value.finalMeter >= value.initialMeter, 'Meter akhir tidak boleh kurang dari meter awal.');
 
 export function metersReady(record: { initialMeter: number | null; finalMeter: number | null }): boolean {
   return meterSchema.safeParse(record).success;

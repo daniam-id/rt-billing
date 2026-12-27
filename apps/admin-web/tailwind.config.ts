@@ -35,6 +35,8 @@ const config: Config = {
         },
         danger: {
           DEFAULT: '#B91C1C',
+          hover: '#991B1B',
+          active: '#7F1D1D',
           soft: '#FEF2F2',
           border: '#FECACA',
         },

@@ -1,7 +1,5 @@
 export const MOTION = {
   duration: {
-    press: 0.12,
-    fast: 0.15,
     base: 0.2,
     page: 0.24,
     modal: 0.24,
@@ -16,7 +14,6 @@ export const MOTION = {
     outStrong: 'power3.out',
     inOut: 'power2.inOut',
     in: 'power2.in',
-    linear: 'none',
   },
   distance: {
     micro: 4,
@@ -25,12 +22,10 @@ export const MOTION = {
     dialog: 8,
   },
   scale: {
-    press: 0.98,
     dialog: 0.98,
     dialogExit: 0.99,
   },
   stagger: {
-    tight: 0.04,
     base: 0.06,
   },
 } as const;

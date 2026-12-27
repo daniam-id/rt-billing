@@ -47,7 +47,7 @@ function LupaPasswordForm() {
         <Alert tone="success" inline className="mb-4">
           {sent}
         </Alert>
-        <Link href="/login/" className="inline-flex min-h-11 w-full items-center justify-center text-sm font-medium text-brand hover:underline">
+        <Link href="/login/" className="inline-flex min-h-11 w-full items-center justify-center text-sm font-medium text-brand transition-colors hover:underline active:text-brand-active">
           Kembali ke halaman masuk
         </Link>
       </PublicCard>
@@ -86,7 +86,7 @@ function LupaPasswordForm() {
       </form>
 
       <p className="mt-4 text-center text-sm text-text-secondary">
-        <Link href="/login/" className="font-medium text-brand hover:underline">
+        <Link href="/login/" className="inline-flex min-h-11 items-center font-medium text-brand transition-colors hover:underline active:text-brand-active">
           Kembali ke halaman masuk
         </Link>
       </p>

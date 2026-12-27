@@ -102,10 +102,10 @@ export default function LoginPage() {
           </p>
         ) : (
           <div className="mt-4 flex items-center justify-between text-sm">
-            <Link href="/daftar/" className="inline-flex min-h-11 min-w-11 items-center font-medium text-brand hover:underline">
+            <Link href="/daftar/" className="inline-flex min-h-11 min-w-11 items-center font-medium text-brand transition-colors hover:underline active:text-brand-active">
               Daftar
             </Link>
-            <Link href="/lupa-password/" className="inline-flex min-h-11 min-w-11 items-center font-medium text-brand hover:underline">
+            <Link href="/lupa-password/" className="inline-flex min-h-11 min-w-11 items-center font-medium text-brand transition-colors hover:underline active:text-brand-active">
               Lupa password
             </Link>
           </div>
