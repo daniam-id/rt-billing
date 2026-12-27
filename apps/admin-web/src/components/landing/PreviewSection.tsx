@@ -16,13 +16,13 @@ export function PreviewSection() {
       const root = story.current;
       if (!root || conditions?.reduced) return;
       const timeline = (trigger: Element) => gsap.timeline({
-        scrollTrigger: { trigger, start: 'top 75%', once: true },
+        scrollTrigger: { trigger, start: 'center 80%', once: true },
         defaults: { duration: MOTION.duration.reveal, ease: MOTION.ease.out, clearProps: 'transform,opacity' },
       });
 
       // Stacked steps enter the viewport separately on phones.
-      const sequence = conditions?.desktop ? timeline(root) : null;
-      const step = (selector: string) => sequence ?? timeline(root.querySelector(selector) ?? root);
+      const sequence = conditions?.desktop ? timeline(root.querySelector('[data-visual]') ?? root) : null;
+      const step = (selector: string) => sequence ?? timeline(root.querySelector(selector)?.closest('[data-visual]') ?? root);
       step('[data-note]').from('[data-note]', {
         x: -MOTION.distance.reveal, rotation: -8, stagger: MOTION.stagger.base,
       });
@@ -36,40 +36,81 @@ export function PreviewSection() {
 
   return (
     <section id="cara-kerja" ref={story} className="border-y bg-surface">
-      <div className="mx-auto max-w-[1240px] px-5 py-16 sm:px-10 lg:py-24">
+      <div className="mx-auto max-w-[1240px] px-5 py-12 sm:px-10 lg:py-20">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b pb-6">
-          <h2 className="max-w-xl text-3xl font-semibold tracking-tight sm:text-4xl">Dari catatan lepas ke buku pembayaran.</h2>
-          <p className="text-sm text-text-secondary">Rumah A-07 · Data ilustrasi</p>
+          <h2 className="max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">Dari catatan lepas ke buku pembayaran.</h2>
+          <p className="text-base text-text-secondary">Rumah A-07 · Data ilustrasi</p>
         </div>
-        <div className="grid gap-12 pt-10 tabular-nums lg:grid-cols-3">
-          <div>
-            <h3 className="font-semibold"><span className="mr-3 font-mono text-brand">01</span>Satukan catatan</h3>
-            <div className="relative my-6 h-40 text-xs font-medium sm:h-32 sm:text-sm lg:text-xs xl:text-sm">
-              <span data-note className="absolute left-0.5 top-0 -rotate-3 border border-brand-border bg-brand-soft px-4 py-3 text-brand-active sm:left-2 sm:top-3 sm:px-5 sm:py-4 lg:left-0 lg:top-0 lg:px-3 lg:py-2 xl:left-2 xl:top-3 xl:px-5 xl:py-4">A-07 · Air PDAM</span>
-              <span data-note className="absolute left-[45%] top-14 rotate-3 border bg-canvas px-3 py-2.5 sm:left-[42%] sm:top-10 sm:px-4 sm:py-3 lg:left-1/2 lg:top-10 lg:px-3 lg:py-2 xl:left-[42%] xl:top-10 xl:px-4 xl:py-3">Meter lalu · 120</span>
-              <span data-note className="absolute left-3 top-[108px] -rotate-2 border bg-canvas px-4 py-2.5 sm:left-5 sm:top-20 sm:px-5 sm:py-3 lg:left-3 lg:top-20 lg:px-3 lg:py-2 xl:left-5 xl:top-20 xl:px-5 xl:py-3">Juni · 145</span>
+        <ol className="mx-auto mt-9 grid max-w-md gap-10 tabular-nums lg:max-w-none lg:grid-cols-3 lg:gap-12">
+          <li className="relative">
+            <StepTitle number="01">Satukan catatan</StepTitle>
+            <div data-visual className="relative my-5 h-56 font-medium">
+              <div data-note className="absolute left-[3%] top-2 -rotate-3 border border-brand-border bg-brand-soft px-5 py-3 text-brand-active">
+                <strong className="mr-2 font-mono text-2xl">A-07</strong> Air PDAM
+              </div>
+              <div data-note className="absolute right-[3%] top-[4.5rem] rotate-3 border border-border-strong bg-canvas px-5 py-3">
+                <span className="text-text-secondary">Meter lalu</span>
+                <strong className="ml-4 font-mono text-2xl">120</strong>
+              </div>
+              <div data-note className="absolute bottom-4 left-[8%] -rotate-2 border border-border-strong bg-canvas px-5 py-3">
+                <span className="text-text-secondary">Juni</span>
+                <strong className="ml-4 font-mono text-2xl">145</strong>
+              </div>
             </div>
-            <p className="text-sm leading-6 text-text-secondary">Cocokkan nomor rumah dengan angka meter bulan lalu dan bulan ini.</p>
-          </div>
-          <div>
-            <h3 className="font-semibold"><span className="mr-3 font-mono text-brand">02</span>Hitung pemakaian</h3>
-            <div className="my-6 flex h-32 flex-col justify-center">
-              <div className="flex items-center justify-between text-2xl font-medium">120 <span className="text-sm text-brand">+25 m³</span> 145</div>
-              <div data-meter className="my-3 h-2 border-x-2 border-brand bg-brand-border" />
-              <p className="text-sm">25 m³ × Rp3.500 = <strong data-total className="inline-block text-brand">Rp87.500</strong></p>
+            <p className="leading-relaxed text-text-secondary">Cocokkan nomor rumah dengan angka meter bulan lalu dan bulan ini.</p>
+          </li>
+          <li className="relative">
+            <StepTitle number="02">Hitung pemakaian</StepTitle>
+            <div data-visual className="my-5 flex h-56 flex-col justify-center">
+              <div className="flex items-center justify-between font-mono text-4xl font-semibold sm:text-5xl">
+                120 <span className="font-sans text-xl text-brand-active">+25 m³</span> 145
+              </div>
+              <div data-meter className="mb-6 mt-3 flex items-start justify-between border-t-4 border-brand" aria-hidden="true">
+                {Array.from({ length: 26 }, (_, i) => (
+                  <span key={i} className={i % 5 === 0 ? 'h-6 w-0.5 bg-brand' : 'h-3 w-px bg-border-control'} />
+                ))}
+              </div>
+              <p className="text-lg font-medium leading-snug">
+                25 m³ × Rp3.500 = <strong data-total className="block text-3xl font-semibold tracking-tight text-brand-active">Rp87.500</strong>
+              </p>
             </div>
-            <p className="text-sm leading-6 text-text-secondary">Selisih meter dikalikan tarif per m³ yang tersimpan pada tagihan.</p>
-          </div>
-          <div>
-            <h3 className="font-semibold"><span className="mr-3 font-mono text-brand">03</span>Catat pembayaran</h3>
-            <div className="my-6 flex h-32 flex-col justify-center">
-              <div className="flex justify-between border-y py-3 text-sm"><strong>A-07</strong> Air PDAM</div>
-              <div className="flex items-center justify-between border-b py-3 text-xl font-semibold">Rp87.500 <span data-paid className="inline-flex items-center gap-1.5 text-sm font-medium text-success"><span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />Lunas</span></div>
+            <p className="leading-relaxed text-text-secondary">Kalikan selisih meter dengan tarif per m³ yang tersimpan pada tagihan.</p>
+          </li>
+          <li>
+            <StepTitle number="03">Catat pembayaran</StepTitle>
+            <div data-visual className="my-5 flex h-56 items-center">
+              <div className="w-full border border-t-4 border-t-brand bg-canvas px-5 py-4">
+                <div className="flex items-baseline justify-between border-b border-dashed border-border-strong pb-3">
+                  <strong className="font-mono text-2xl">A-07</strong>
+                  <span className="text-text-secondary">Juni 2026</span>
+                </div>
+                <div className="mt-4 flex items-center justify-between">
+                  Air PDAM
+                  <span className="inline-flex items-center gap-2 rounded-full border border-success-border bg-success-soft px-3 py-1 font-medium text-success">
+                    <span data-paid className="h-2 w-2 rounded-full bg-current" aria-hidden="true" />Lunas
+                  </span>
+                </div>
+                <strong className="mt-1 block text-3xl font-semibold tracking-tight">Rp87.500</strong>
+              </div>
             </div>
-            <p className="text-sm leading-6 text-text-secondary">Setelah menerima uang, periksa rumah dan nominal sebelum menandai tagihan lunas.</p>
-          </div>
-        </div>
+            <p className="leading-relaxed text-text-secondary">Setelah menerima uang, periksa rumah dan nominal sebelum menandai tagihan lunas.</p>
+          </li>
+        </ol>
       </div>
     </section>
+  );
+}
+
+function StepTitle({ number, children }: { number: string; children: string }) {
+  return (
+    <h3 className="flex items-center gap-3 text-xl font-semibold tracking-tight">
+      <span className="font-mono text-brand">{number}</span>
+      {children}
+      {number !== '03' && (
+        <svg aria-hidden="true" className="absolute -bottom-8 left-0 h-6 w-6 rotate-90 text-brand lg:-right-9 lg:left-auto lg:top-32 lg:rotate-0" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" fill="none">
+          <path d="M1 12h20m-7-7 7 7-7 7" />
+        </svg>
+      )}
+    </h3>
   );
 }

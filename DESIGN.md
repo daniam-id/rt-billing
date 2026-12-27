@@ -59,7 +59,7 @@ R-21: light-only. Reason: the product is a paper-ledger replacement read in dayl
 
 ## Spacing and Layout
 
-- 4px base unit. Landing sections use `py-16` on mobile and `py-24` on desktop; app pages use `space-y-6`; cards use `p-4` to `p-8`.
+- 4px base unit. The landing story, dashboard and rules use 48px vertical padding on phones and 80px on desktop. FAQ and closing actions use 48px and 64px respectively. App pages use `space-y-6`; cards use `p-4` to `p-8`.
 - Whitespace and hairline rules group content. Cards group a distinct record, form, or feature, never nested inside another bordered card.
 - Landing rhythm follows a split hero, a ruled three-step ledger example, a dashboard preview panel, a ruled data-rules list, a short FAQ, and service information alongside the closing actions. Each section uses a different composition: the story is a three-column grid, the preview pairs an intro with one admin-style panel, the rules pair a heading with a ruled numbered list, and the FAQ is a centered narrow column.
 - App shell: 256px sidebar on desktop, drawer on mobile, sticky 56px mobile top bar, content capped at `max-w-7xl`. Transaction rows become cards below `xl` (1280px) so all seven columns stay visible without horizontal scrolling; the household table hides secondary columns.
@@ -227,4 +227,10 @@ ScrollTrigger memicu satu urutan pada desktop dan tiap langkah saat terlihat pad
 
 Di bawah 1280px, tampilkan baris transaksi sebagai kartu dengan nomor rumah dan status di atas, lalu keluarga, jenis iuran, nominal, meter bila perlu dan tindakan. Gunakan Belum dibayar untuk Pending dan Tunggakan untuk Overdue. Sebelum mutasi pembayaran, tampilkan dialog dengan fokus awal pada Batal. Perubahan data menutup tinjauan. Jika respons tidak pasti, minta pemeriksaan status sebelum menawarkan percobaan berikutnya.
 
-Setelah cerita tiga langkah, landing menambahkan tiga bagian ringkas sebelum penutup: pratinjau dashboard (satu panel dengan label Data ilustrasi, angka Terkumpul, Total tagihan, Tunggakan, dan Persentase terkumpul dihitung dari lima baris tagihan yang sama), aturan data (tiga poin yang cocok dengan kode: isolasi `rtId` per RT, kunci tagihan lunas, dan snapshot tarif per periode), dan FAQ empat pertanyaan dengan `<details>` native. Footer tetap memakai placeholder jujur. Identitas pengelola, kontak bantuan, kebijakan privasi, dan ketentuan layanan adalah prasyarat dari pemilik sebelum promosi publik dan tidak boleh dikarang.
+### Alur visual A-07
+
+- Tiga visual setinggi 224px menghubungkan catatan A-07, skala dengan 25 interval, lalu bukti pembayaran. Panah mengarah ke kanan pada desktop dan ke bawah saat langkah bertumpuk. GSAP mulai ketika tengah visual mencapai 80% tinggi layar. Teks Lunas selalu terlihat.
+- Gunakan `brand-border/60` di atas putih untuk area dashboard dan `brand-soft` untuk baris PDAM A-07. Baris ini tanpa aksi. Lima tagihan berjumlah Rp265.000, dengan Rp187.500 terkumpul, Rp52.500 tunggakan dan Rp25.000 belum dibayar. Pisahkan label “70,8% nominal terkumpul” dari hitungan “3 lunas dari 5 tagihan”.
+- Di bawah 1024px, tampilkan tiga tagihan lalu dua lainnya dalam `details` native. Ringkasan selalu mencakup kelima tagihan. Empat FAQ dan informasi layanan juga menggunakan kontrol native agar dapat dibuka tanpa JavaScript.
+- Teks penjelasan, tiga aturan data dan jawaban FAQ memakai 16px. Tutup dengan bidang `brand-active`, judul setara bagian lain, aksi utama putih dan tautan Masuk sekunder. Pertahankan status pendaftaran dari layanan dan pilihan Coba demo pada mode demo.
+- Pemilik masih perlu mengonfirmasi identitas pengelola, kontak bantuan, kebijakan privasi, ketentuan layanan dan syarat masa gratis.

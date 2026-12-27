@@ -231,10 +231,11 @@ test('resizing across the breakpoint keeps a single Lenis instance', async ({ br
 
 test('anchor links smooth-scroll with hash and history', async ({ browser }) => {
   const { context, page } = await openLanding(browser);
+  await expect(page.locator('html')).toHaveClass(/lenis/);
   const targetTop = (id: string) =>
     page.evaluate((id) => Math.round(document.getElementById(id)!.getBoundingClientRect().top + window.scrollY), id);
   const cara = await targetTop('cara-kerja');
-  await page.getByRole('link', { name: 'Cara kerja' }).click();
+  await page.getByLabel('Navigasi utama').getByRole('link', { name: 'Cara kerja' }).click();
   await expect(page).toHaveURL(/#cara-kerja$/);
   await page.waitForFunction(() => window.scrollY > 0);
   const early = await page.evaluate(() => window.scrollY);
@@ -558,7 +559,7 @@ test('hero entrance, nav underline, and FAQ disclosure respect motion preference
   );
   expect(hero.length).toBe(4);
   expect(hero.every((item) => item.opacity === '1' && item.transform === 'none')).toBe(true);
-  const link = page.getByRole('link', { name: 'Cara kerja' });
+  const link = page.getByLabel('Navigasi utama').getByRole('link', { name: 'Cara kerja' });
   await link.hover();
   await page.waitForTimeout(300);
   expect(await link.evaluate((el) => getComputedStyle(el, '::after').transform)).toContain('matrix(1');
