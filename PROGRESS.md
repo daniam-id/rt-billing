@@ -31,6 +31,11 @@
 | 2026-12-25 | Multi-RT final review fixes | Fixed Indonesian validation messages (details-first error extraction, Indonesian email/rate/duplicate-name messages), config test isolation and SMTP/MAIL_FROM guard, legacy @-username login fallback, seed RT reuse on migrated DBs, link inspection email uniqueness, registration rate-limit ordering, noValidate forms and stale docs. 71 API, 52 web, 2 e2e and 2 backup tests, typecheck, lint and builds pass. |
 | 2026-12-26 | Impeccable UI/UX polish | Total admin-web polish on `feat/ui-polish`: semantic tokens, icon set, rewritten UI primitives, accessible modals/confirm dialogs, responsive KPI/table layouts, truthful Indonesian landing rewrite, framer-motion removed, demo seed and favicon fixes. 53 web unit + 2 e2e, 72 API, 2 backup tests, typecheck, lint and builds pass; 0 issues across 10 pages × 8 widths. |
 | 2026-12-26 | GSAP motion system | Full-app motion audit and refinement on `feat/motion-system`: GSAP 3.15 + `@gsap/react` tokens and plugin setup, route transitions, dialog/drawer timelines, sliding sidebar and tab indicators, FAQ and GettingStarted accordions, one-shot landing reveals, KPI count-up with progress continuity, row stagger and delete exit, QueryStatus pills, icon swap and press feedback. 53 web unit + 2 e2e, 72 API, 2 backup tests, typecheck, lint and builds pass; reduced motion skips every GSAP animation; CLS 0 on landing and ≤0.00004 on app page load. |
+| 2026-12-27 | Review fix 1 | Config test harness reads the CJS default export on Node 20; invalid-config tests assert the failing field and message; CI adds lint, Playwright Chromium install and the full test suite. |
+| 2026-12-27 | Review fix 2 | Re-registration re-reads the account inside a writer-locked transaction, so a stale pending snapshot cannot overwrite an activated profile; activation uses the same lock. Deterministic regression test added. |
+| 2026-12-27 | Review fix 3 | Unified case-insensitive email identity lookup with collision detection across login, reset, registration and email change; legacy mixed-case accounts can reset passwords without duplicate identities. |
+| 2026-12-27 | Review fix 4 | Overdue lifecycle derived from the owner's due-date rule (due 10th of next month, Overdue from 00:00 WIB on the 11th); API, filter and KPI consistent; Paid stays Paid; RT isolation tested. |
+| 2026-12-27 | Review fix 1 CI pin | Pinned CI verify runner to `ubuntu-24.04` because Playwright 1.57 does not support Chromium on `ubuntu26.04` (`ubuntu-latest`). |
 
 ---
 
@@ -312,3 +317,32 @@ After `npm install` and `docker compose up --build`, run:
 - `QueryStatus` keeps the loading pill on the skeleton border and moves the refreshing pill into a fixed bottom-right portal after a 180ms delay, so background refetches no longer shift layout. `login` uses `IconSwap` for the password toggle; `ErrorBoundary`, `EmptyState`, `Alert` and `MeterEditor` notices fade in.
 - Reduced motion skips every GSAP animation: dialogs, accordions, tabs, reveals, count-up and transitions apply their final state immediately, and CSS durations collapse globally. Content is visible without JavaScript.
 - Verification: `npm run typecheck`, `npm run lint`, `npm run build`, `npm test` (admin-web 53 unit + 2 e2e, API 72, backup 2) pass. Chromium scripts confirm 44/44 landing and 51/51 app checks, CLS 0 on landing and ≤0.00004 on app page load, zero horizontal overflow at 1440/1024/768/390/320, reduced-motion behavior, and no console errors. `npm run test:acceptance` remains unverified because Podman is absent.
+
+### Review fixes (2026-12-27)
+
+#### 1. Config tests and CI
+
+- `apps/api-server/tests/config.test.ts` resolves the dynamic import namespace as `m.env ? m : m.default`, so the CJS-transpiled module works on Node 20.20.2 (`default.env`) and Node 24 (`env`). Invalid-config cases now assert the `Invalid environment variables` header, the failing field and the specific validation message instead of only a nonzero exit.
+- `.github/workflows/ci.yml` adds `npm run lint`, `npx playwright install --with-deps chromium` in `apps/admin-web`, and `npm test` before `npm run build`; Node 20 and the existing checks remain.
+- CI verify pins `runs-on: ubuntu-24.04` because Playwright 1.57 does not support Chromium on `ubuntu26.04` (`ubuntu-latest`); no dependency upgrade or test weakening.
+- Baseline on Node 20.20.2: 4/5 config tests failed because `m.env` was undefined. After the fix: 5/5 pass on Node 20.20.2 and Node 24.24.0.
+
+#### 2. Re-registration vs activation race
+
+- `handleExistingRegistration` now re-reads the user and RT inside an `accountTransaction` that acquires the SQLite writer lock before reading eligibility. A stale pending snapshot cannot overwrite `fullName`, RT `name`, or `whatsapp` after activation; an already-active account receives only the 1h reset link. `setPassword` uses the same writer-locked transaction so activation and re-registration serialize.
+- Added a deterministic regression test that passes a stale pending snapshot after activation and asserts the profile is unchanged and a 1h reset link is issued. The legitimate pending re-registration and active-account flows remain covered by existing tests.
+- Baseline: the new test failed with `fullName` overwritten to `Nama Lain`. After the fix: the test passes.
+
+#### 3. Legacy mixed-case email lookup
+
+- Added `findEmailIdentityMatches` and `findUniqueEmailIdentity` in `lib/identity.ts`: email identities are matched case-insensitively, and any match count other than one is treated as ambiguous (no account chosen).
+- Login, forgot-password, registration, email-change request, link inspection and email-change completion now share that policy. Colliding accounts differing only by case are rejected with the generic 401, receive no reset mail, are not overwritten by registration, and are treated as taken by email change; no accounts are merged and no duplicate lowercase identity is created.
+- `requestPasswordLink`, `requestEmailChange` and `setPassword` use the writer-locked `accountTransaction` so identity checks and token/user changes are atomic. Public responses remain unchanged (202 for register/forgot/email-change, generic 401 for login).
+- Baseline: six new regression tests failed (lowercase login of legacy mixed-case account, duplicate registration, ambiguous login selection, pending collision overwrite, email-change link issued to a legacy mixed-case address, and email-change link claiming a later legacy address). After the fix: all six pass, along with the existing account and API tests.
+
+#### 4. Overdue lifecycle
+
+- Added `lib/overdue.ts`: period `YYYY-MM` is due through 23:59:59 WIB on the 10th of the next month; from 00:00 WIB on the 11th (UTC+7) a stored Pending bill is reported as Overdue. Paid and stored Overdue statuses are preserved; invalid periods leave the stored status unchanged.
+- `billing.service.ts` (`listRecords`, `updateMeter`) and `dashboard.service.ts` (`getDashboard`) derive the effective status at read time, so API responses, the UI status filter and KPI arrears/counts agree. `demoDb.ts` mirrors the same rule for demo mode. Stored amounts, tariff snapshots, `paidAt` and payment history are not rewritten.
+- Tests cover before/exactly/after the WIB boundary (including the December-to-January rollover), Paid bills staying Paid and excluded from arrears, the January 2020 fixture of 100 now producing 100 arrears, stored-row immutability, API consistency, RT isolation, the UI status filter and demo-mode parity.
+- Baseline: a 2020-01 bill of 100 was returned as Pending with `totalArrears: 0`. After the fix: it is Overdue with `totalArrears: 100`.

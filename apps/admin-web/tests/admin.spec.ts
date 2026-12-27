@@ -175,6 +175,21 @@ test('no filter matches has a reset that preserves the selected period', async (
   expect(state.recordPeriods).not.toContain(null);
 });
 
+test('status filter narrows rows to the selected payment status', async ({ page }) => {
+  await fixture(page);
+  await dashboard(page);
+  const status = page.getByRole('combobox', { name: 'Status', exact: true });
+  await status.selectOption('Overdue');
+  await expect(page.getByRole('row').filter({ hasText: 'TEST-02' })).toBeVisible();
+  await expect(flatRow(page)).toHaveCount(0);
+  await status.selectOption('Pending');
+  await expect(flatRow(page)).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: 'TEST-02' })).toHaveCount(0);
+  await status.selectOption('Paid');
+  await expect(page.getByRole('row').filter({ hasText: 'TEST-PAID' })).toBeVisible();
+  await expect(flatRow(page)).toHaveCount(0);
+});
+
 test('blank meters cannot be saved or paid, zero consumption is payable and uses snapshot', async ({ page }) => {
   const state = await fixture(page);
   await dashboard(page);

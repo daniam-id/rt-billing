@@ -16,7 +16,8 @@ concurrency:
 jobs:
   verify:
     name: verify
-    runs-on: ubuntu-latest
+    # Playwright 1.57 does not support Chromium on ubuntu26.04 (ubuntu-latest).
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -28,4 +29,8 @@ jobs:
       - run: npx prisma generate
         working-directory: apps/api-server
       - run: npm run typecheck
+      - run: npm run lint
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/admin-web
+      - run: npm test
       - run: npm run build

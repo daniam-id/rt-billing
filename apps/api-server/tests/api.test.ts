@@ -197,3 +197,63 @@ test('payment response and GET records confirm a lost-response replay without ch
   assert.equal((await request('/billing/reset/2027-01', 'DELETE')).status, 200);
   assert.equal((await request('/billing/pay/missing', 'PUT')).status, 404);
 });
+
+test('API records, meter updates and KPI expose the same overdue status', async () => {
+  const rt = await prisma.rt.create({ data: { id: 'rt-overdue-api', name: 'RT Overdue API' } });
+  await prisma.user.create({
+    data: {
+      id: 'overdue-admin', rtId: rt.id, username: 'overdue-admin',
+      passwordHash: await bcrypt.hash('synthetic-password', 12),
+    },
+  });
+  await prisma.household.create({
+    data: { id: 'overdue-house', rtId: rt.id, houseNumber: 'OV-01', headOfFamily: 'Synthetic Overdue' },
+  });
+  await prisma.billType.createMany({ data: [
+    { id: 'overdue-flat', rtId: rt.id, name: 'Overdue Flat', chargeType: 'Flat', ratePerUnit: '100.25' },
+    { id: 'overdue-water', rtId: rt.id, name: 'Overdue Water', chargeType: 'Variable', ratePerUnit: '1.25' },
+  ] });
+  const login = await request('/auth/login', 'POST', { username: 'overdue-admin', password: 'synthetic-password' }, null);
+  assert.equal(login.status, 200);
+  const overdueToken = (await json(login, z.object({
+    ok: z.literal(true), data: z.object({ token: z.string() }),
+  }))).data.token;
+  const overdueRequest = (route: string, method = 'GET', body?: unknown) =>
+    request(route, method, body, overdueToken);
+
+  assert.equal((await overdueRequest('/billing/initialize', 'POST', { period: '2020-01' })).status, 201);
+  const past = await json(await overdueRequest('/billing/records?period=2020-01'), rowsResponse);
+  assert.equal(past.data.length, 2);
+  assert.ok(past.data.every((row) => row.paymentStat === 'Overdue'));
+  const kpiSchema = z.object({
+    ok: z.literal(true),
+    data: z.object({
+      totalBilled: z.number(), totalCollected: z.number(), totalArrears: z.number(),
+      paidCount: z.number(), pendingCount: z.number(), overdueCount: z.number(), totalCount: z.number(),
+    }),
+  });
+  const kpi = await json(await overdueRequest('/dashboard?period=2020-01'), kpiSchema);
+  assert.deepEqual(kpi.data, {
+    totalBilled: 100.25, totalCollected: 0, totalArrears: 100.25,
+    paidCount: 0, pendingCount: 0, overdueCount: 2, totalCount: 2,
+  });
+  const water = past.data.find((row) => row.billTypeId === 'overdue-water')!;
+  const meter = await overdueRequest(`/billing/meter/${water.id}`, 'PUT', { initialMeter: 0, finalMeter: 1 });
+  assert.equal(meter.status, 200);
+  assert.equal((await json(meter, entityResponse)).data.paymentStat, 'Overdue');
+  const flat = past.data.find((row) => row.billTypeId === 'overdue-flat')!;
+  const paid = await overdueRequest(`/billing/pay/${flat.id}`, 'PUT');
+  assert.equal(paid.status, 200);
+  assert.equal((await json(paid, entityResponse)).data.paymentStat, 'Paid');
+  const after = await json(await overdueRequest('/dashboard?period=2020-01'), kpiSchema);
+  assert.equal(after.data.totalBilled, 101.5);
+  assert.equal(after.data.totalCollected, 100.25);
+  assert.equal(after.data.totalArrears, 1.25);
+  assert.equal(after.data.paidCount, 1);
+  assert.equal(after.data.overdueCount, 1);
+  assert.equal(after.data.pendingCount, 0);
+
+  assert.equal((await overdueRequest('/billing/initialize', 'POST', { period: '2099-01' })).status, 201);
+  const future = await json(await overdueRequest('/billing/records?period=2099-01'), rowsResponse);
+  assert.ok(future.data.every((row) => row.paymentStat === 'Pending'));
+});

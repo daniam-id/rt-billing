@@ -181,7 +181,7 @@ Docker Compose is the intended deployment unit; Coolify is a future target, not 
 1. **Initialize period:** Admin selects strict YYYY-MM → `POST /billing/initialize` → records for Active households × active BillTypes, with tariff/type snapshots. Flat types get immediate totals; PDAM awaits meter entry.
 2. **Enter meters:** Admin inputs bounded integral readings → `PUT /billing/meter/:id` → validates `final >= initial`, computes `totalAmount = delta * ratePerUnitSnapshot` with Decimal. Paid records cannot be edited.
 3. **Collect payments:** As residents pay, admin clicks "Mark Paid" → `PUT /billing/pay/:id`.
-4. **Monitor:** Dashboard refreshes on mutation, showing collection rate, revenue and arrears from Overdue only, with separate Paid/Pending/Overdue counts.
+4. **Monitor:** Dashboard refreshes on mutation, showing collection rate, revenue and arrears from Overdue only, with separate Paid/Pending/Overdue counts. Bills for period YYYY-MM are due through 23:59:59 WIB on the 10th of the next month; from 00:00 WIB on the 11th (UTC+7) unpaid Pending bills are reported as Overdue. Paid bills stay Paid, and the derived status does not rewrite stored amounts, tariff snapshots or payment history.
 5. **Reset (if needed):** Admin can delete a period's records ONLY if none are marked "Paid" → `DELETE /billing/reset/:period`.
 
 ### 4.4 Error Handling

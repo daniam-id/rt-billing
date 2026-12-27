@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { env } from '../config/env';
-import { emailSchema, normalizeEmail } from '../lib/identity';
+import { emailSchema, findEmailIdentityMatches, normalizeEmail } from '../lib/identity';
 import { sendMail } from '../lib/mailer';
 import { prisma } from '../lib/prisma';
 import { HttpError } from '../types';
@@ -65,6 +65,14 @@ function hashToken(token: string): string {
 
 function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+}
+
+function accountTransaction<T>(operation: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  return prisma.$transaction(async (tx) => {
+    // SQLite deferred transactions must acquire the writer lock before reading account state.
+    await tx.$executeRaw`UPDATE "User" SET "id" = "id" WHERE 0`;
+    return operation(tx);
+  }, { maxWait: 10000, timeout: 15000 });
 }
 
 function isEmailAddress(value: string): boolean {
@@ -201,46 +209,46 @@ async function createRegistration(input: RegisterInput): Promise<void> {
   sendPasswordMail(input.email, input.rtName, url, DAY_MS, 'register');
 }
 
-async function handleExistingRegistration(
+export async function handleExistingRegistration(
   user: Prisma.UserGetPayload<{ include: { rt: true } }>,
   input: RegisterInput
 ): Promise<void> {
-  if (user.passwordHash === null) {
-    const url = await prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: user.id }, data: { fullName: input.name } });
+  const outcome = await accountTransaction(async (tx) => {
+    const matches = await findEmailIdentityMatches(tx, input.email);
+    if (matches.length !== 1 || matches[0].id !== user.id) return null;
+    const current = matches[0];
+    if (current.passwordHash === null) {
+      await tx.user.update({ where: { id: current.id }, data: { fullName: input.name } });
       await tx.rt.update({
-        where: { id: user.rtId },
+        where: { id: current.rtId },
         data: { name: input.rtName, whatsapp: input.whatsapp ?? null },
       });
-      return issueLink(tx, user.id, 'password', DAY_MS);
-    });
-    sendPasswordMail(user.username, input.rtName, url, DAY_MS, 'register');
-    return;
-  }
-  const url = await prisma.$transaction((tx) => issueLink(tx, user.id, 'password', HOUR_MS));
-  sendPasswordMail(user.username, user.rt.name, url, HOUR_MS, 'reset');
+      const url = await issueLink(tx, current.id, 'password', DAY_MS);
+      return { username: current.username, rtName: input.rtName, url, ttlMs: DAY_MS, kind: 'register' as const };
+    }
+    const url = await issueLink(tx, current.id, 'password', HOUR_MS);
+    return { username: current.username, rtName: current.rt.name, url, ttlMs: HOUR_MS, kind: 'reset' as const };
+  });
+  if (!outcome) return;
+  sendPasswordMail(outcome.username, outcome.rtName, outcome.url, outcome.ttlMs, outcome.kind);
 }
 
 export async function register(input: RegisterInput): Promise<void> {
   const parsed = registerSchema.parse(input);
-  const existing = await prisma.user.findUnique({
-    where: { username: parsed.email },
-    include: { rt: true },
-  });
-  if (existing) {
-    await handleExistingRegistration(existing, parsed);
+  const matches = await findEmailIdentityMatches(prisma, parsed.email);
+  if (matches.length > 1) return;
+  if (matches.length === 1) {
+    await handleExistingRegistration(matches[0], parsed);
     return;
   }
   try {
     await createRegistration(parsed);
   } catch (error) {
     if (isUniqueViolation(error)) {
-      const raced = await prisma.user.findUnique({
-        where: { username: parsed.email },
-        include: { rt: true },
-      });
-      if (raced) {
-        await handleExistingRegistration(raced, parsed);
+      const raced = await findEmailIdentityMatches(prisma, parsed.email);
+      if (raced.length > 1) return;
+      if (raced.length === 1) {
+        await handleExistingRegistration(raced[0], parsed);
         return;
       }
     }
@@ -249,15 +257,22 @@ export async function register(input: RegisterInput): Promise<void> {
 }
 
 export async function requestPasswordLink(email: string): Promise<void> {
-  const username = normalizeEmail(email);
-  const user = await prisma.user.findUnique({
-    where: { username },
-    include: { rt: true },
+  const outcome = await accountTransaction(async (tx) => {
+    const matches = await findEmailIdentityMatches(tx, email);
+    if (matches.length !== 1) return null;
+    const user = matches[0];
+    const ttlMs = user.passwordHash === null ? DAY_MS : HOUR_MS;
+    const url = await issueLink(tx, user.id, 'password', ttlMs);
+    return {
+      username: user.username,
+      rtName: user.rt.name,
+      url,
+      ttlMs,
+      kind: user.passwordHash === null ? 'register' as const : 'reset' as const,
+    };
   });
-  if (!user) return;
-  const ttlMs = user.passwordHash === null ? DAY_MS : HOUR_MS;
-  const url = await prisma.$transaction((tx) => issueLink(tx, user.id, 'password', ttlMs));
-  sendPasswordMail(user.username, user.rt.name, url, ttlMs, user.passwordHash === null ? 'register' : 'reset');
+  if (!outcome) return;
+  sendPasswordMail(outcome.username, outcome.rtName, outcome.url, outcome.ttlMs, outcome.kind);
 }
 
 export async function inspectLink(
@@ -274,8 +289,8 @@ export async function inspectLink(
     throw new HttpError(400, 'Link tidak berlaku atau sudah dipakai');
   }
   if (record.purpose === 'email' && record.newEmail) {
-    const taken = await prisma.user.findUnique({ where: { username: record.newEmail } });
-    if (taken && taken.id !== record.userId) {
+    const matches = await findEmailIdentityMatches(prisma, record.newEmail);
+    if (matches.some((match) => match.id !== record.userId)) {
       throw new HttpError(400, 'Link tidak berlaku atau sudah dipakai');
     }
   }
@@ -307,16 +322,18 @@ export async function requestEmailChange(
     throw new HttpError(400, 'Email baru sama dengan email sekarang');
   }
   const oldEmail = isEmailAddress(user.username) ? user.username : null;
-  const taken = await prisma.user.findUnique({ where: { username: parsedEmail } });
-  if (taken) {
+  const outcome = await accountTransaction(async (tx) => {
+    const taken = await findEmailIdentityMatches(tx, parsedEmail);
+    if (taken.length > 0) return { taken: true as const };
+    const url = await issueLink(tx, user.id, 'email', DAY_MS, parsedEmail);
+    return { taken: false as const, url };
+  });
+  if (outcome.taken) {
     sendEmailTakenNotice(parsedEmail, user.rt.name);
     if (oldEmail) sendEmailChangeRequestNotice(oldEmail, user.rt.name);
     return;
   }
-  const url = await prisma.$transaction((tx) =>
-    issueLink(tx, user.id, 'email', DAY_MS, parsedEmail)
-  );
-  sendEmailChangeLinkMail(parsedEmail, user.rt.name, url);
+  sendEmailChangeLinkMail(parsedEmail, user.rt.name, outcome.url);
   if (oldEmail) sendEmailChangeRequestNotice(oldEmail, user.rt.name);
 }
 
@@ -324,7 +341,7 @@ export async function setPassword(token: string, password: string): Promise<void
   const parsed = passwordSchema.parse(password);
   const passwordHash = await bcrypt.hash(parsed, 12);
   const tokenHash = hashToken(token);
-  const completed = await prisma.$transaction(async (tx) => {
+  const completed = await accountTransaction(async (tx) => {
     const record = await tx.passwordToken.findUnique({
       where: { tokenHash },
       include: { user: { include: { rt: true } } },
@@ -334,6 +351,12 @@ export async function setPassword(token: string, password: string): Promise<void
     }
     if (record.purpose === 'email' && !record.newEmail) {
       throw new HttpError(400, 'Link tidak berlaku atau sudah dipakai');
+    }
+    if (record.purpose === 'email') {
+      const matches = await findEmailIdentityMatches(tx, record.newEmail!);
+      if (matches.some((match) => match.id !== record.userId)) {
+        throw new HttpError(400, 'Link tidak berlaku atau sudah dipakai');
+      }
     }
     const deleted = await tx.passwordToken.deleteMany({
       where: { tokenHash, expiresAt: { gt: new Date() } },

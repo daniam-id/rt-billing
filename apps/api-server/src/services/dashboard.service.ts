@@ -2,6 +2,7 @@ import { prisma } from '../lib/prisma';
 import { assertPeriod } from './billing.service';
 import { HttpError } from '../types';
 import { Prisma } from '@prisma/client';
+import { effectivePaymentStat } from '../lib/overdue';
 
 export interface DashboardKPI {
   period: string;
@@ -15,7 +16,7 @@ export interface DashboardKPI {
   totalCount: number;
 }
 
-export async function getDashboard(rtId: string, period: string): Promise<DashboardKPI> {
+export async function getDashboard(rtId: string, period: string, now: Date = new Date()): Promise<DashboardKPI> {
   assertPeriod(period);
 
   const records = await prisma.billRecord.findMany({
@@ -33,13 +34,14 @@ export async function getDashboard(rtId: string, period: string): Promise<Dashbo
   for (const r of records) {
     const amt = r.totalAmount;
     totalBilled = totalBilled.plus(amt);
-    if (r.paymentStat === 'Paid') {
+    const status = effectivePaymentStat(r.paymentStat, period, now);
+    if (status === 'Paid') {
       totalCollected = totalCollected.plus(amt);
       paidCount++;
-    } else if (r.paymentStat === 'Overdue') {
+    } else if (status === 'Overdue') {
       totalArrears = totalArrears.plus(amt);
       overdueCount++;
-    } else if (r.paymentStat === 'Pending') {
+    } else if (status === 'Pending') {
       pendingCount++;
     }
   }

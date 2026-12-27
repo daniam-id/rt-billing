@@ -3,6 +3,7 @@ import { HttpError } from '../types';
 import { z } from 'zod';
 import { ledgerTransaction } from '../lib/ledger-transaction';
 import { meterAmount, money } from '../lib/money';
+import { effectivePaymentStat } from '../lib/overdue';
 
 export const periodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'period must be YYYY-MM');
 const meterValue = z.number().int().min(0).max(2147483647);
@@ -106,7 +107,7 @@ export interface MeterUpdateInput {
   notes?: string | null;
 }
 
-export async function updateMeter(rtId: string, id: string, input: MeterUpdateInput) {
+export async function updateMeter(rtId: string, id: string, input: MeterUpdateInput, now: Date = new Date()) {
   const result = meterSchema.safeParse(input);
   if (!result.success) throw new HttpError(400, 'Invalid meter readings', result.error.flatten());
   const parsed = result.data;
@@ -122,7 +123,7 @@ export async function updateMeter(rtId: string, id: string, input: MeterUpdateIn
 
     const totalAmount = meterAmount(record.ratePerUnitSnapshot, parsed.initialMeter, parsed.finalMeter);
 
-    return tx.billRecord.update({
+    const updated = await tx.billRecord.update({
       where: { id, rtId },
       data: {
         initialMeter: parsed.initialMeter,
@@ -131,6 +132,7 @@ export async function updateMeter(rtId: string, id: string, input: MeterUpdateIn
         notes: parsed.notes === undefined ? undefined : parsed.notes || null,
       },
     });
+    return { ...updated, paymentStat: effectivePaymentStat(updated.paymentStat, updated.periodMonth, now) };
   });
 }
 
@@ -161,11 +163,15 @@ export async function markPaid(rtId: string, id: string) {
   });
 }
 
-export async function listRecords(rtId: string, periodMonth?: string) {
+export async function listRecords(rtId: string, periodMonth?: string, now: Date = new Date()) {
   if (periodMonth !== undefined) assertPeriod(periodMonth);
-  return prisma.billRecord.findMany({
+  const records = await prisma.billRecord.findMany({
     where: { rtId, ...(periodMonth ? { periodMonth } : {}) },
     include: { household: true, billType: true },
     orderBy: [{ periodMonth: 'desc' }, { household: { houseNumber: 'asc' } }],
   });
+  return records.map((record) => ({
+    ...record,
+    paymentStat: effectivePaymentStat(record.paymentStat, record.periodMonth, now),
+  }));
 }

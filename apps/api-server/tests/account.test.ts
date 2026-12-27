@@ -12,6 +12,7 @@ let prisma: typeof import('../src/lib/prisma').prisma;
 let env: typeof import('../src/config/env').env;
 let createApp: typeof import('../src/app').createApp;
 let setMailTransport: typeof import('../src/lib/mailer').setMailTransport;
+let accountService: typeof import('../src/services/account.service');
 let server: Server;
 let base: string;
 
@@ -99,6 +100,7 @@ before(async () => {
   ({ env } = await import('../src/config/env'));
   ({ createApp } = await import('../src/app'));
   ({ setMailTransport } = await import('../src/lib/mailer'));
+  accountService = await import('../src/services/account.service');
   env.REGISTRATION_OPEN = true;
   setMailTransport(captureMail);
   server = createApp({ rateLimits: { login: 1000, mail: 1000, password: 1000 } }).listen(0, '127.0.0.1');
@@ -217,6 +219,271 @@ test('legacy username containing @ keeps logging in with its original casing', a
   assert.ok((await json(response, tokenResponse)).data.token);
 });
 
+test('legacy mixed-case email logs in and receives a reset link', async () => {
+  const rt = await prisma.rt.create({ data: { name: 'RT Lama Reset' } });
+  const user = await prisma.user.create({
+    data: {
+      rtId: rt.id,
+      username: 'AdminReset@RT.id',
+      passwordHash: await bcrypt.hash('password-lama-123', 12),
+      fullName: 'Admin Lama',
+      role: 'admin',
+    },
+  });
+  for (const username of ['AdminReset@RT.id', 'adminreset@rt.id']) {
+    const login = await request('/auth/login', 'POST', { username, password: 'password-lama-123' });
+    assert.equal(login.status, 200, username);
+  }
+  mails.length = 0;
+  const forgot = await request('/auth/forgot-password', 'POST', { email: 'AdminReset@RT.id' });
+  assert.equal(forgot.status, 202);
+  assert.equal(mails.length, 1);
+  assert.equal(mails[0].to, 'AdminReset@RT.id');
+  assert.match(mails[0].subject, /Atur ulang password/);
+  const token = linkFrom(mails[0]);
+  assert.equal((await request('/auth/set-password', 'POST', { token, password: 'password-baru-456' })).status, 204);
+  assert.equal((await request('/auth/login', 'POST', { username: 'AdminReset@RT.id', password: 'password-lama-123' })).status, 401);
+  assert.equal((await request('/auth/login', 'POST', { username: 'AdminReset@RT.id', password: 'password-baru-456' })).status, 200);
+  assert.equal((await request('/auth/login', 'POST', { username: 'adminreset@rt.id', password: 'password-baru-456' })).status, 200);
+  const stored = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+  assert.equal(stored.username, 'AdminReset@RT.id');
+});
+
+test('legacy mixed-case email is reused by registration and reset without duplicates', async () => {
+  const rt = await prisma.rt.create({ data: { name: 'RT Lama Daftar' } });
+  const active = await prisma.user.create({
+    data: {
+      rtId: rt.id,
+      username: 'LamaDaftar@Contoh.id',
+      passwordHash: await bcrypt.hash('password-lama-123', 12),
+      fullName: 'Lama Asli',
+    },
+  });
+  const rtCount = await prisma.rt.count();
+  mails.length = 0;
+  const registerActive = await request('/auth/register', 'POST', {
+    name: 'Nama Baru',
+    rtName: 'RT Baru',
+    email: 'lamadaftar@contoh.id',
+    whatsapp: '0899999999',
+  });
+  assert.equal(registerActive.status, 202);
+  assert.equal(await prisma.rt.count(), rtCount);
+  assert.equal(await prisma.user.count({ where: { username: 'lamadaftar@contoh.id' } }), 0);
+  const afterActive = await prisma.user.findUniqueOrThrow({ where: { id: active.id }, include: { rt: true } });
+  assert.equal(afterActive.fullName, 'Lama Asli');
+  assert.equal(afterActive.rt.name, 'RT Lama Daftar');
+  assert.equal(afterActive.rt.whatsapp, null);
+  assert.equal(mails.length, 1);
+  assert.equal(mails[0].to, 'LamaDaftar@Contoh.id');
+  assert.match(mails[0].subject, /Atur ulang password/);
+
+  const rtPending = await prisma.rt.create({ data: { name: 'RT Lama Tertunda' } });
+  const pending = await prisma.user.create({
+    data: { rtId: rtPending.id, username: 'TertundaDaftar@Contoh.id', passwordHash: null, fullName: 'Tertunda Asli' },
+  });
+  mails.length = 0;
+  assert.equal((await request('/auth/forgot-password', 'POST', { email: 'tertundadaftar@contoh.id' })).status, 202);
+  assert.equal(mails.length, 1);
+  assert.equal(mails[0].to, 'TertundaDaftar@Contoh.id');
+  const forgotToken = linkFrom(mails[0]);
+  const forgotStored = await prisma.passwordToken.findUniqueOrThrow({
+    where: { userId_purpose: { userId: pending.id, purpose: 'password' } },
+  });
+  assert.equal(forgotStored.expiresAt.getTime() - forgotStored.createdAt.getTime(), 24 * 60 * 60 * 1000);
+
+  const rtCountBefore = await prisma.rt.count();
+  mails.length = 0;
+  const registerPending = await request('/auth/register', 'POST', {
+    name: 'Nama Diperbarui',
+    rtName: 'RT Diperbarui',
+    email: 'tertundadaftar@contoh.id',
+    whatsapp: '0812345678',
+  });
+  assert.equal(registerPending.status, 202);
+  assert.equal(await prisma.rt.count(), rtCountBefore);
+  assert.equal(await prisma.user.count({ where: { username: 'tertundadaftar@contoh.id' } }), 0);
+  const afterPending = await prisma.user.findUniqueOrThrow({ where: { id: pending.id }, include: { rt: true } });
+  assert.equal(afterPending.fullName, 'Nama Diperbarui');
+  assert.equal(afterPending.rt.name, 'RT Diperbarui');
+  assert.equal(afterPending.rt.whatsapp, '0812345678');
+  assert.equal(mails.length, 1);
+  assert.equal(mails[0].to, 'TertundaDaftar@Contoh.id');
+  const registerToken = linkFrom(mails[0]);
+  const stored = await prisma.passwordToken.findUniqueOrThrow({
+    where: { userId_purpose: { userId: pending.id, purpose: 'password' } },
+  });
+  assert.equal(stored.expiresAt.getTime() - stored.createdAt.getTime(), 24 * 60 * 60 * 1000);
+  assert.equal((await request('/auth/set-password', 'POST', { token: forgotToken, password: 'password-baru-456' })).status, 400);
+  assert.equal((await request('/auth/set-password', 'POST', { token: registerToken, password: 'password-baru-456' })).status, 204);
+});
+
+test('case-colliding accounts are rejected without merging or overwriting', async () => {
+  const rtUpper = await prisma.rt.create({ data: { name: 'RT Bentrok Atas' } });
+  const rtLower = await prisma.rt.create({ data: { name: 'RT Bentrok Bawah' } });
+  const upper = await prisma.user.create({
+    data: {
+      rtId: rtUpper.id,
+      username: 'Bentrok@RT.id',
+      passwordHash: await bcrypt.hash('password-atas-123', 12),
+      fullName: 'Atas',
+    },
+  });
+  const lower = await prisma.user.create({
+    data: {
+      rtId: rtLower.id,
+      username: 'bentrok@rt.id',
+      passwordHash: await bcrypt.hash('password-bawah-123', 12),
+      fullName: 'Bawah',
+    },
+  });
+  const unknown = await request('/auth/login', 'POST', { username: 'tidak-ada@contoh.id', password: 'password-salah-123' });
+  assert.equal(unknown.status, 401);
+  const generic = await unknown.json();
+  for (const [username, password] of [
+    ['Bentrok@RT.id', 'password-atas-123'],
+    ['Bentrok@RT.id', 'password-bawah-123'],
+    ['bentrok@rt.id', 'password-bawah-123'],
+    ['bentrok@rt.id', 'password-atas-123'],
+  ] as const) {
+    const response = await request('/auth/login', 'POST', { username, password });
+    assert.equal(response.status, 401, `${username}/${password}`);
+    assert.deepEqual(await response.json(), generic);
+  }
+
+  mails.length = 0;
+  for (const email of ['Bentrok@RT.id', 'bentrok@rt.id']) {
+    assert.equal((await request('/auth/forgot-password', 'POST', { email })).status, 202);
+  }
+  assert.equal(mails.length, 0);
+  assert.equal(await prisma.passwordToken.count({ where: { userId: { in: [upper.id, lower.id] } } }), 0);
+
+  const rtCount = await prisma.rt.count();
+  const register = await request('/auth/register', 'POST', {
+    name: 'Nama Penimpa',
+    rtName: 'RT Penimpa',
+    email: 'Bentrok@RT.id',
+    whatsapp: '0899999999',
+  });
+  assert.equal(register.status, 202);
+  assert.equal(mails.length, 0);
+  assert.equal(await prisma.rt.count(), rtCount);
+  const afterUpper = await prisma.user.findUniqueOrThrow({ where: { id: upper.id }, include: { rt: true } });
+  const afterLower = await prisma.user.findUniqueOrThrow({ where: { id: lower.id }, include: { rt: true } });
+  assert.equal(afterUpper.fullName, 'Atas');
+  assert.equal(afterUpper.rt.name, 'RT Bentrok Atas');
+  assert.equal(afterUpper.rt.whatsapp, null);
+  assert.equal(afterLower.fullName, 'Bawah');
+  assert.equal(afterLower.rt.name, 'RT Bentrok Bawah');
+  assert.equal(afterLower.rt.whatsapp, null);
+});
+
+test('pending case-colliding accounts are not overwritten by registration', async () => {
+  const rtUpper = await prisma.rt.create({ data: { name: 'RT Tertunda Atas' } });
+  const rtLower = await prisma.rt.create({ data: { name: 'RT Tertunda Bawah' } });
+  const upper = await prisma.user.create({
+    data: { rtId: rtUpper.id, username: 'TertundaBentrok@RT.id', passwordHash: null, fullName: 'Atas' },
+  });
+  const lower = await prisma.user.create({
+    data: { rtId: rtLower.id, username: 'tertundabentrok@rt.id', passwordHash: null, fullName: 'Bawah' },
+  });
+  const rtCount = await prisma.rt.count();
+  mails.length = 0;
+  const response = await request('/auth/register', 'POST', {
+    name: 'Nama Penimpa',
+    rtName: 'RT Penimpa',
+    email: 'tertundabentrok@rt.id',
+    whatsapp: '0899999999',
+  });
+  assert.equal(response.status, 202);
+  assert.equal(mails.length, 0);
+  assert.equal(await prisma.rt.count(), rtCount);
+  assert.equal(await prisma.passwordToken.count({ where: { userId: { in: [upper.id, lower.id] } } }), 0);
+  const afterUpper = await prisma.user.findUniqueOrThrow({ where: { id: upper.id }, include: { rt: true } });
+  const afterLower = await prisma.user.findUniqueOrThrow({ where: { id: lower.id }, include: { rt: true } });
+  assert.equal(afterUpper.fullName, 'Atas');
+  assert.equal(afterUpper.rt.name, 'RT Tertunda Atas');
+  assert.equal(afterLower.fullName, 'Bawah');
+  assert.equal(afterLower.rt.name, 'RT Tertunda Bawah');
+});
+
+test('email change treats legacy mixed-case and colliding emails as taken', async () => {
+  const legacyRt = await prisma.rt.create({ data: { name: 'RT Email Lama' } });
+  const legacy = await prisma.user.create({
+    data: {
+      rtId: legacyRt.id,
+      username: 'EmailLama@Contoh.id',
+      passwordHash: await bcrypt.hash('password-lama-123', 12),
+      fullName: 'Email Lama',
+    },
+  });
+  await createActive('pengubah-email@contoh.id', 'password-awal-123', { rtName: 'RT Pengubah' });
+  const token = await loginToken('pengubah-email@contoh.id', 'password-awal-123');
+  const user = await prisma.user.findUniqueOrThrow({ where: { username: 'pengubah-email@contoh.id' } });
+  mails.length = 0;
+
+  const taken = await authRequest(token, '/account/email', 'POST', {
+    newEmail: 'emaillama@contoh.id',
+    password: 'password-awal-123',
+  });
+  assert.equal(taken.status, 202);
+  const notice = mails.find((mail) => mail.to === 'emaillama@contoh.id');
+  assert.ok(notice, 'legacy mixed-case address gets a taken notice');
+  assert.ok(!notice.text.includes('#token='), 'taken notice has no link');
+  assert.ok(mails.some((mail) => mail.to === 'pengubah-email@contoh.id'), 'old address notified');
+  assert.equal(await prisma.passwordToken.count({ where: { userId: user.id, purpose: 'email' } }), 0);
+  const afterLegacy = await prisma.user.findUniqueOrThrow({ where: { id: legacy.id } });
+  assert.equal(afterLegacy.username, 'EmailLama@Contoh.id');
+  assert.equal(await prisma.user.count({ where: { username: 'emaillama@contoh.id' } }), 0);
+});
+
+test('email change link cannot claim a legacy mixed-case email that appears later', async () => {
+  await createActive('pengubah-rebut@contoh.id', 'password-awal-123', { rtName: 'RT Perebut' });
+  const token = await loginToken('pengubah-rebut@contoh.id', 'password-awal-123');
+  const userBefore = await prisma.user.findUniqueOrThrow({ where: { username: 'pengubah-rebut@contoh.id' } });
+  mails.length = 0;
+  assert.equal((await authRequest(token, '/account/email', 'POST', {
+    newEmail: 'rebutan-lama@contoh.id',
+    password: 'password-awal-123',
+  })).status, 202);
+  const changeToken = linkFrom(mails.find((mail) => mail.to === 'rebutan-lama@contoh.id')!);
+
+  const legacyRt = await prisma.rt.create({ data: { name: 'RT Perebut Lama' } });
+  const legacy = await prisma.user.create({
+    data: {
+      rtId: legacyRt.id,
+      username: 'Rebutan-Lama@Contoh.id',
+      passwordHash: await bcrypt.hash('password-lama-123', 12),
+      fullName: 'Perebut Lama',
+    },
+  });
+  mails.length = 0;
+
+  const inspect = await request('/auth/password-link', 'POST', { token: changeToken });
+  assert.equal(inspect.status, 400);
+  assert.equal((await json(inspect, errorEnvelope)).error, 'Link tidak berlaku atau sudah dipakai');
+  assert.ok(
+    await prisma.passwordToken.findUnique({ where: { tokenHash: sha256(changeToken) } }),
+    'inspect does not consume the token'
+  );
+
+  const rejected = await request('/auth/set-password', 'POST', { token: changeToken, password: 'password-baru-456' });
+  assert.equal(rejected.status, 400);
+  assert.equal((await json(rejected, errorEnvelope)).error, 'Link tidak berlaku atau sudah dipakai');
+  const userAfter = await prisma.user.findUniqueOrThrow({ where: { id: userBefore.id } });
+  assert.equal(userAfter.username, 'pengubah-rebut@contoh.id');
+  assert.equal(userAfter.passwordHash, userBefore.passwordHash);
+  assert.equal(userAfter.sessionVersion, userBefore.sessionVersion);
+  assert.ok(
+    await prisma.passwordToken.findUnique({ where: { tokenHash: sha256(changeToken) } }),
+    'token restored by rollback'
+  );
+  const legacyAfter = await prisma.user.findUniqueOrThrow({ where: { id: legacy.id } });
+  assert.equal(legacyAfter.username, 'Rebutan-Lama@Contoh.id');
+  assert.equal(legacyAfter.passwordHash, legacy.passwordHash);
+  assert.equal(await prisma.user.count({ where: { username: 'rebutan-lama@contoh.id' } }), 0);
+});
+
 test('inspecting a link repeatedly does not consume it', async () => {
   const { token } = await registerAndLink('periksa@contoh.id', { rtName: 'RT Periksa' });
   for (let i = 0; i < 2; i++) {
@@ -302,6 +569,54 @@ test('registering an active email changes nothing and mails a password link', as
   assert.equal((await request('/auth/set-password', 'POST', { token, password: 'password-baru-456' })).status, 204);
   assert.equal((await request('/auth/login', 'POST', { username: 'aktif-lagi@contoh.id', password: 'password-awal-123' })).status, 401);
   assert.equal((await request('/auth/login', 'POST', { username: 'aktif-lagi@contoh.id', password: 'password-baru-456' })).status, 200);
+});
+
+test('stale pending registration snapshot cannot overwrite an activated profile', async () => {
+  const { token } = await registerAndLink('balapan@contoh.id', {
+    name: 'Nama Tertunda',
+    rtName: 'RT Tertunda',
+    whatsapp: '0811111111',
+  });
+  const stale = await prisma.user.findUniqueOrThrow({
+    where: { username: 'balapan@contoh.id' },
+    include: { rt: true },
+  });
+  assert.equal(stale.passwordHash, null);
+  assert.equal((await request('/auth/set-password', 'POST', { token, password: 'password-aktif-123' })).status, 204);
+  const active = await prisma.user.findUniqueOrThrow({
+    where: { username: 'balapan@contoh.id' },
+    include: { rt: true },
+  });
+  assert.notEqual(active.passwordHash, null);
+  mails.length = 0;
+
+  await accountService.handleExistingRegistration(stale, {
+    name: 'Nama Lain',
+    rtName: 'RT Lain',
+    email: 'balapan@contoh.id',
+    whatsapp: '0899999999',
+  });
+
+  const after = await prisma.user.findUniqueOrThrow({
+    where: { username: 'balapan@contoh.id' },
+    include: { rt: true },
+  });
+  assert.equal(after.fullName, active.fullName);
+  assert.equal(after.rt.name, active.rt.name);
+  assert.equal(after.rt.whatsapp, active.rt.whatsapp);
+  assert.equal(after.passwordHash, active.passwordHash);
+  assert.equal(after.rtId, active.rtId);
+  assert.equal(mails.length, 1);
+  assert.equal(mails[0].to, 'balapan@contoh.id');
+  assert.match(mails[0].subject, /Atur ulang password/);
+  assert.match(mails[0].text, /mengatur ulang password/);
+  const resetToken = linkFrom(mails[0]);
+  const stored = await prisma.passwordToken.findUniqueOrThrow({
+    where: { userId_purpose: { userId: active.id, purpose: 'password' } },
+  });
+  assert.equal(stored.expiresAt.getTime() - stored.createdAt.getTime(), 60 * 60 * 1000);
+  assert.equal(stored.tokenHash, sha256(resetToken));
+  assert.equal((await request('/auth/set-password', 'POST', { token: resetToken, password: 'password-reset-456' })).status, 204);
 });
 
 test('register and forgot responses are identical for known, pending and unknown emails', async () => {

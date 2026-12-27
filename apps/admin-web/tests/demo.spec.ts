@@ -80,3 +80,25 @@ test('demo bill type creation lists the new type and rejects duplicates', async 
   await expect(client.post('/api/v1/bill-types', { name: 'Iuran Parkir', chargeType: 'Flat', ratePerUnit: 1000 })).rejects.toMatchObject({ response: { status: 409 } });
   await expect(client.post('/api/v1/account/email', { newEmail: 'baru@contoh.id', password: 'password-benar-123' })).rejects.toMatchObject({ response: { status: 400, data: { error: 'Ganti email tidak tersedia di mode demo.' } } });
 });
+
+test('demo derives overdue status at the WIB boundary and keeps Paid paid', async () => {
+  const client = axios.create({ adapter: demoAdapter });
+  await client.post('/api/v1/billing/initialize', { period: '2099-01' });
+  const before = new Date('2099-02-10T16:59:59.999Z');
+  const exact = new Date('2099-02-10T17:00:00.000Z');
+  expect(demoDb.listRecords('2099-01', before).every((r) => r.paymentStat === 'Pending')).toBe(true);
+  expect(demoDb.computeKpi('2099-01', before)).toMatchObject({ overdueCount: 0, pendingCount: 12, totalArrears: 0 });
+  const overdue = demoDb.listRecords('2099-01', exact);
+  expect(overdue.every((r) => r.paymentStat === 'Overdue')).toBe(true);
+  const kpi = demoDb.computeKpi('2099-01', exact);
+  expect(kpi).toMatchObject({ overdueCount: 12, pendingCount: 0, paidCount: 0 });
+  expect(kpi.totalArrears).toBe(kpi.totalBilled);
+  const flat = overdue.find((r) => r.billTypeId === 'bt-1')!;
+  expect(demoDb.getRecord(flat.id)?.paymentStat).toBe('Pending');
+  const paid = demoDb.markPaid(flat.id);
+  expect(paid.paymentStat).toBe('Paid');
+  const after = demoDb.computeKpi('2099-01', exact);
+  expect(after).toMatchObject({ paidCount: 1, overdueCount: 11, pendingCount: 0 });
+  expect(after.totalCollected).toBe(50000);
+  expect(after.totalArrears).toBe(250000);
+});

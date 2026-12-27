@@ -7,11 +7,13 @@ const dispose = testDatabase();
 let prisma: typeof import('../src/lib/prisma').prisma;
 let billing: typeof import('../src/services/billing.service');
 let dashboard: typeof import('../src/services/dashboard.service');
+let overdue: typeof import('../src/lib/overdue');
 
 before(async () => {
   ({ prisma } = await import('../src/lib/prisma'));
   billing = await import('../src/services/billing.service');
   dashboard = await import('../src/services/dashboard.service');
+  overdue = await import('../src/lib/overdue');
   await prisma.rt.upsert({ where: { id: 'rt-test' }, update: {}, create: { id: 'rt-test', name: 'RT Test' } });
 });
 after(async () => { await prisma.$disconnect(); dispose(); });
@@ -111,10 +113,104 @@ test('KPI arrears include only Overdue and distinguish all three statuses', asyn
   await prisma.billRecord.update({ where: { id: rows[1].id }, data: { totalAmount: '20.20', paymentStat: 'Overdue' } });
   await prisma.billRecord.update({ where: { id: rows[2].id }, data: { totalAmount: '30.30' } });
   await prisma.billRecord.update({ where: { id: rows[3].id }, data: { totalAmount: '0' } });
-  assert.deepEqual(await dashboard.getDashboard('rt-test', '2026-12'), {
+  const now = new Date('2026-12-15T00:00:00.000Z');
+  assert.deepEqual(await dashboard.getDashboard('rt-test', '2026-12', now), {
     period: '2026-12', totalBilled: 60.6, totalCollected: 10.1, totalArrears: 20.2,
     collectionRate: 0.1667, paidCount: 1, overdueCount: 1, pendingCount: 2, totalCount: 4,
   });
+});
+
+test('overdue starts at 00:00 WIB on the 11th of the next month', async () => {
+  await billing.initializePeriod('rt-test', '2026-06');
+  const before = new Date('2026-07-10T16:59:59.999Z');
+  const exact = new Date('2026-07-10T17:00:00.000Z');
+  const after = new Date('2026-07-10T17:00:00.001Z');
+  assert.equal(overdue.overdueCutoff('2026-06')?.toISOString(), '2026-07-10T17:00:00.000Z');
+  assert.equal(overdue.overdueCutoff('2026-12')?.toISOString(), '2027-01-10T17:00:00.000Z');
+  assert.equal(overdue.effectivePaymentStat('Pending', '2026-06', before), 'Pending');
+  assert.equal(overdue.effectivePaymentStat('Pending', '2026-06', exact), 'Overdue');
+  assert.equal(overdue.effectivePaymentStat('Pending', '2026-06', after), 'Overdue');
+  assert.equal(overdue.effectivePaymentStat('Pending', '2026-12', new Date('2027-01-10T16:59:59.999Z')), 'Pending');
+  assert.equal(overdue.effectivePaymentStat('Pending', '2026-12', new Date('2027-01-10T17:00:00.000Z')), 'Overdue');
+  assert.equal(overdue.effectivePaymentStat('Paid', '2026-06', after), 'Paid');
+  assert.equal(overdue.effectivePaymentStat('Overdue', '2026-06', before), 'Overdue');
+
+  const beforeRows = await billing.listRecords('rt-test', '2026-06', before);
+  assert.equal(beforeRows.length, 4);
+  assert.ok(beforeRows.every((row) => row.paymentStat === 'Pending'));
+  assert.deepEqual(await dashboard.getDashboard('rt-test', '2026-06', before), {
+    period: '2026-06', totalBilled: 200.5, totalCollected: 0, totalArrears: 0,
+    collectionRate: 0, paidCount: 0, overdueCount: 0, pendingCount: 4, totalCount: 4,
+  });
+
+  for (const now of [exact, after]) {
+    const rows = await billing.listRecords('rt-test', '2026-06', now);
+    assert.ok(rows.every((row) => row.paymentStat === 'Overdue'));
+    assert.deepEqual(await dashboard.getDashboard('rt-test', '2026-06', now), {
+      period: '2026-06', totalBilled: 200.5, totalCollected: 0, totalArrears: 200.5,
+      collectionRate: 0, paidCount: 0, overdueCount: 4, pendingCount: 0, totalCount: 4,
+    });
+  }
+});
+
+test('Paid bills stay Paid after the due date and are excluded from arrears', async () => {
+  await billing.initializePeriod('rt-test', '2026-06');
+  const paidRow = await prisma.billRecord.findFirstOrThrow({
+    where: { householdId: 'active-a', billTypeId: 'flat', periodMonth: '2026-06' },
+  });
+  const paid = await billing.markPaid('rt-test', paidRow.id);
+  const after = new Date('2026-07-11T00:00:00.000+07:00');
+  const rows = await billing.listRecords('rt-test', '2026-06', after);
+  assert.equal(rows.find((row) => row.id === paidRow.id)?.paymentStat, 'Paid');
+  assert.equal(rows.filter((row) => row.paymentStat === 'Overdue').length, 3);
+  assert.deepEqual(await dashboard.getDashboard('rt-test', '2026-06', after), {
+    period: '2026-06', totalBilled: 200.5, totalCollected: 100.25, totalArrears: 100.25,
+    collectionRate: 0.5, paidCount: 1, overdueCount: 3, pendingCount: 0, totalCount: 4,
+  });
+  const stored = await prisma.billRecord.findUniqueOrThrow({ where: { id: paidRow.id } });
+  assert.equal(stored.paymentStat, 'Paid');
+  assert.deepEqual(stored.paidAt, paid.paidAt);
+});
+
+test('overdue evaluation leaves stored amounts, snapshots and payment history untouched', async () => {
+  const row = await prisma.billRecord.create({
+    data: {
+      rtId: 'rt-test',
+      householdId: 'active-a',
+      billTypeId: 'flat',
+      periodMonth: '2020-01',
+      totalAmount: '100',
+      ratePerUnitSnapshot: '100',
+      chargeTypeSnapshot: 'Flat',
+      paymentStat: 'Pending',
+    },
+  });
+  const before = await prisma.billRecord.findUniqueOrThrow({ where: { id: row.id } });
+  const now = new Date('2026-12-27T00:00:00.000Z');
+  const rows = await billing.listRecords('rt-test', '2020-01', now);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].paymentStat, 'Overdue');
+  assert.deepEqual(await dashboard.getDashboard('rt-test', '2020-01', now), {
+    period: '2020-01', totalBilled: 100, totalCollected: 0, totalArrears: 100,
+    collectionRate: 0, paidCount: 0, overdueCount: 1, pendingCount: 0, totalCount: 1,
+  });
+  const after = await prisma.billRecord.findUniqueOrThrow({ where: { id: row.id } });
+  assert.deepEqual(after, before);
+});
+
+test('past-due variable bills report Overdue until paid', async () => {
+  await billing.initializePeriod('rt-test', '2020-01');
+  const row = await prisma.billRecord.findFirstOrThrow({
+    where: { householdId: 'active-a', billTypeId: 'water', periodMonth: '2020-01' },
+  });
+  const now = new Date('2026-12-27T00:00:00.000Z');
+  const updated = await billing.updateMeter('rt-test', row.id, { initialMeter: 1, finalMeter: 3 }, now);
+  assert.equal(updated.paymentStat, 'Overdue');
+  assert.equal(updated.totalAmount.toString(), '0.2');
+  const paid = await billing.markPaid('rt-test', row.id);
+  assert.equal(paid.paymentStat, 'Paid');
+  const listed = await billing.listRecords('rt-test', '2020-01', now);
+  assert.equal(listed.find((r) => r.id === row.id)?.paymentStat, 'Paid');
 });
 
 test('numeric KPI responses reject a large legacy total that would lose cents in JSON', async () => {
