@@ -33,11 +33,10 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
             <div className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-full border border-danger-border bg-danger-soft text-danger">
               <IconAlertTriangle className="h-5 w-5" />
             </div>
-            <h1 className="text-lg font-semibold text-text-primary">This page could not render</h1>
-            <p className="mt-1.5 break-words font-mono text-xs text-text-secondary">{this.state.err.message}</p>
-            <p className="mt-2 text-sm text-text-secondary">Reload the page or try again.</p>
+            <h1 className="text-lg font-semibold text-text-primary">Halaman tidak dapat ditampilkan</h1>
+            <p className="mt-2 text-sm text-text-secondary">Muat ulang halaman atau coba lagi.</p>
             <Button variant="primary" onClick={this.reset} className="mt-5">
-              Try again
+              Coba lagi
             </Button>
           </div>
         </main>

@@ -36,6 +36,7 @@
 | 2026-12-27 | Review fix 3 | Unified case-insensitive email identity lookup with collision detection across login, reset, registration and email change; legacy mixed-case accounts can reset passwords without duplicate identities. |
 | 2026-12-27 | Review fix 4 | Overdue lifecycle derived from the owner's due-date rule (due 10th of next month, Overdue from 00:00 WIB on the 11th); API, filter and KPI consistent; Paid stays Paid; RT isolation tested. |
 | 2026-12-27 | Review fix 1 CI pin | Pinned CI verify runner to `ubuntu-24.04` because Playwright 1.57 does not support Chromium on `ubuntu26.04` (`ubuntu-latest`). |
+| 2026-12-27 | Public readiness | Revised the A-07 ledger story and responsive GSAP, registration-aware actions, Indonesian admin labels, payment review, static export metadata and origin validation on feat/public-readiness-ui. See verification notes below. |
 
 ---
 
@@ -346,3 +347,15 @@ After `npm install` and `docker compose up --build`, run:
 - `billing.service.ts` (`listRecords`, `updateMeter`) and `dashboard.service.ts` (`getDashboard`) derive the effective status at read time, so API responses, the UI status filter and KPI arrears/counts agree. `demoDb.ts` mirrors the same rule for demo mode. Stored amounts, tariff snapshots, `paidAt` and payment history are not rewritten.
 - Tests cover before/exactly/after the WIB boundary (including the December-to-January rollover), Paid bills staying Paid and excluded from arrears, the January 2020 fixture of 100 now producing 100 arrears, stored-row immutability, API consistency, RT isolation, the UI status filter and demo-mode parity.
 - Baseline: a 2020-01 bill of 100 was returned as Pending with `totalArrears: 0`. After the fix: it is Overdue with `totalArrears: 100`.
+
+### Public readiness and mobile payments · 2026-12-27
+
+- Local branch feat/public-readiness-ui began at 249c852, matching main and incorporating PRs #10, #13, #14 and #15. No changes to API handlers, billing calculations, ledger or database schema.
+- Landing illustrates the A-07 water payment and gates registration on the existing status endpoint. Demo uses browser storage. The story remains readable without scripts and uses separate triggers on stacked screens. Inter Latin is bundled from @fontsource-variable/inter 6.0.0 under OFL after Google Fonts returned HTTP 403.
+- Transaction rows reflow on small screens. Review the house, period, type and amount before paying. Cancellation sends no request. Unconfirmed payments retain the status check flow. Updated Indonesian selectors for Playwright and the acceptance browser.
+- Indexing is opt-in with an approved origin. See OPERATIONS.md for demo separation, provider headers, release checks and owner decisions.
+- Compared 22 Chromium screenshots at 1440 × 900 and 390 × 844 using reduced motion, an open registration fixture and synthetic June 2026 billing records. Baseline screenshots used the same local Inter font through the Next font fixture.
+- Verification on Node 24 with system Chromium passed typecheck, lint, 61 frontend tests, then 11 targeted checks including the added motion test. Two backup tests passed independently.
+- Full npm test remains blocked. Native engine downloads from binaries.prisma.sh returned HTTP 403 before and after the changes. The unchanged API suite on both 249c852 and the working branch reported 5 passes and 8 failures, including suites that could not initialize SQLite. Onboarding stopped at Prisma migration setup. Generated Prisma types using the bundled WASM and --no-engine for static checks only. Podman was unavailable.
+- Public Vercel registration could not be inspected through the environment proxy (CONNECT 403). No release, real email, production data access or deployment verification occurred.
+- A local full workspace build with reserved example.org origins passed. The exported canonical and share image URLs, one landing sitemap entry and noindex on all nine account/admin routes were verified. A separate static demo build passed with noindex and no sitemap URLs. Chromium exercised the demo CTA, login, dashboard and logout without API traffic. The mobile payment marker starts its reveal at 75% viewport height. The initial smoke check stopped at the section heading while the marker was still at the bottom edge. Scrolling to the marker completed the animation.

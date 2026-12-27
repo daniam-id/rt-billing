@@ -82,7 +82,7 @@ export function useCheckPayment(id: string) {
       const response = await api.get<{ ok: true; data: BillRecord[] }>('/api/v1/billing/records', { params: { period } });
       qc.setQueryData(['billing', 'records', period], response.data.data);
       const record = response.data.data.find((row) => row.id === id);
-      if (!record) throw new Error('Transaction no longer exists in this period. Refresh the list.');
+      if (!record) throw new Error('Transaksi tidak ditemukan pada periode ini. Muat ulang daftar.');
       return record;
     },
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['dashboard'] }); },

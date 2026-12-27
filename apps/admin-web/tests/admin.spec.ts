@@ -166,12 +166,12 @@ test('capture representative dashboard', async ({ page }) => {
 test('no filter matches has a reset that preserves the selected period', async ({ page }) => {
   const state = await fixture(page);
   await dashboard(page);
-  await page.getByPlaceholder('Search house or family…').fill('no-synthetic-match');
-  await expect(page.getByText('No matching transactions')).toBeVisible();
+  await page.getByPlaceholder('Cari nomor rumah atau nama…').fill('no-synthetic-match');
+  await expect(page.getByText('Transaksi tidak ditemukan')).toBeVisible();
   await capture(page, 'transactions-no-match');
-  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await page.getByRole('button', { name: 'Hapus filter' }).click();
   await expect(flatRow(page)).toBeVisible();
-  await expect(page.getByLabel('Period', { exact: true })).toHaveValue(period);
+  await expect(page.getByLabel('Periode', { exact: true })).toHaveValue(period);
   expect(state.recordPeriods).not.toContain(null);
 });
 
@@ -194,20 +194,21 @@ test('blank meters cannot be saved or paid, zero consumption is payable and uses
   const state = await fixture(page);
   await dashboard(page);
   const row = waterRow(page);
-  await expect(row.getByRole('button', { name: 'Mark Paid' })).toBeDisabled();
-  const initial = row.getByLabel('Initial meter');
-  const final = row.getByLabel('Final meter');
+  await expect(row.getByRole('button', { name: 'Tandai lunas' })).toBeDisabled();
+  const initial = row.getByLabel('Meter awal');
+  const final = row.getByLabel('Meter akhir');
   await final.fill('11');
-  await row.getByRole('button', { name: 'Save meters' }).click();
-  await expect(row.getByRole('alert')).toContainText('both');
+  await row.getByRole('button', { name: 'Simpan meter' }).click();
+  await expect(row.getByRole('alert')).toContainText('kedua');
   expect(state.meterWrites).toHaveLength(0);
   await initial.fill('10');
-  await expect(row.getByText(/Preview/)).toContainText('3.500,25');
+  await expect(row.getByText(/Pratinjau/)).toContainText('3.500,25');
   await final.fill('10');
-  await row.getByRole('button', { name: 'Save meters' }).click();
-  await expect(row.getByRole('button', { name: 'Mark Paid' })).toBeEnabled();
-  await row.getByRole('button', { name: 'Mark Paid' }).click();
-  await expect(row.getByText('Paid', { exact: true })).toBeVisible();
+  await row.getByRole('button', { name: 'Simpan meter' }).click();
+  await expect(row.getByRole('button', { name: 'Tandai lunas' })).toBeEnabled();
+  await row.getByRole('button', { name: 'Tandai lunas' }).click();
+  await page.getByRole('button', { name: 'Ya, tandai lunas' }).click();
+  await expect(row.getByText('Lunas', { exact: true })).toBeVisible();
   expect(state.meterWrites).toEqual([{ initialMeter: 10, finalMeter: 10 }]);
 });
 
@@ -217,16 +218,16 @@ test('paid meters are read-only and fractional amounts and overdue count stay vi
   await expect(flatRow(page)).toContainText('1.250,50');
   const paid = page.getByRole('row').filter({ hasText: 'TEST-PAID' });
   await expect(paid.getByRole('spinbutton')).toHaveCount(0);
-  await expect(page.getByText('1 overdue', { exact: false })).toBeVisible();
+  await expect(page.getByText('1 tertunggak', { exact: false })).toBeVisible();
 });
 
 test('fractional snapshot preview does not introduce floating point digits', async ({ page }) => {
   const state = await fixture(page);
   state.records.find((r) => r.id === 'water-1')!.ratePerUnitSnapshot = '0.10';
   await dashboard(page);
-  await waterRow(page).getByLabel('Initial meter').fill('0');
-  await waterRow(page).getByLabel('Final meter').fill('3');
-  await expect(waterRow(page).getByText(/Preview/)).toContainText('0,30 · saved rate');
+  await waterRow(page).getByLabel('Meter awal').fill('0');
+  await waterRow(page).getByLabel('Meter akhir').fill('3');
+  await expect(waterRow(page).getByText(/Pratinjau/)).toContainText('0,30 · tarif tersimpan');
 });
 
 for (const source of ['records', 'kpi'] as const) {
@@ -235,13 +236,13 @@ for (const source of ['records', 'kpi'] as const) {
     if (source === 'records') state.recordsError = 500;
     else state.kpiError = 500;
     await page.goto('/dashboard/');
-    await expect(page.getByRole('button', { name: source === 'records' ? 'Retry transactions' : 'Retry KPI' })).toBeVisible();
-    await expect(page.getByText('No transactions for this period')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: source === 'records' ? 'Coba lagi untuk transaksi' : 'Coba lagi untuk KPI' })).toBeVisible();
+    await expect(page.getByText('Belum ada transaksi pada periode ini')).toHaveCount(0);
     if (source === 'records') {
-      await expect(page.getByRole('button', { name: 'Initialize Period' })).toBeDisabled();
+      await expect(page.getByRole('button', { name: 'Buat tagihan bulan ini' })).toBeDisabled();
       state.recordsError = 0;
     } else state.kpiError = 0;
-    await page.getByRole('button', { name: source === 'records' ? 'Retry transactions' : 'Retry KPI' }).click();
+    await page.getByRole('button', { name: source === 'records' ? 'Coba lagi untuk transaksi' : 'Coba lagi untuk KPI' }).click();
     await expect(page.getByText('Fixture 500')).toHaveCount(0);
     await expect(flatRow(page)).toBeVisible();
   });
@@ -252,17 +253,18 @@ test('successful payment stays paid when both refreshes fail, stale data is mark
   await dashboard(page);
   state.recordsError = 500;
   state.kpiError = 500;
-  await flatRow(page).getByRole('button', { name: 'Mark Paid' }).click();
-  await expect(flatRow(page).getByText('Paid', { exact: true })).toBeVisible();
-  await expect(page.getByText('Showing last loaded transactions')).toBeVisible();
-  await expect(page.getByText('Showing last loaded KPI')).toBeVisible();
+  await flatRow(page).getByRole('button', { name: 'Tandai lunas' }).click();
+  await page.getByRole('button', { name: 'Ya, tandai lunas' }).click();
+  await expect(flatRow(page).getByText('Lunas', { exact: true })).toBeVisible();
+  await expect(page.getByText('Menampilkan data terakhir untuk transaksi')).toBeVisible();
+  await expect(page.getByText('Menampilkan data terakhir untuk KPI')).toBeVisible();
   await capture(page, 'payment-saved-refresh-failed');
-  await expect(flatRow(page).getByRole('button', { name: 'Mark Paid' })).toHaveCount(0);
+  await expect(flatRow(page).getByRole('button', { name: 'Tandai lunas' })).toHaveCount(0);
   state.recordsError = 0;
   state.kpiError = 0;
-  await page.getByRole('button', { name: 'Retry transactions' }).click();
-  await page.getByRole('button', { name: 'Retry KPI' }).click();
-  await expect(page.getByText(/Showing last loaded/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Coba lagi untuk transaksi' }).click();
+  await page.getByRole('button', { name: 'Coba lagi untuk KPI' }).click();
+  await expect(page.getByText(/Menampilkan data terakhir untuk/)).toHaveCount(0);
   expect(state.payCalls).toEqual(['flat-1']);
 });
 
@@ -270,16 +272,17 @@ test('response lost after save requires status confirmation and never sends a se
   const state = await fixture(page);
   await dashboard(page);
   state.payMode = 'lost-saved';
-  await flatRow(page).getByRole('button', { name: 'Mark Paid' }).click();
-  await expect(flatRow(page).getByRole('alert')).toContainText('not confirmed');
+  await flatRow(page).getByRole('button', { name: 'Tandai lunas' }).click();
+  await page.getByRole('button', { name: 'Ya, tandai lunas' }).click();
+  await expect(flatRow(page).getByRole('alert')).toContainText('belum terkonfirmasi');
   await capture(page, 'payment-unconfirmed');
   state.recordsError = 500;
-  await flatRow(page).getByRole('button', { name: 'Check payment status' }).click();
-  await expect(flatRow(page).getByRole('alert')).toContainText('not confirmed');
-  await expect(flatRow(page).getByRole('button', { name: 'Mark Paid' })).toBeDisabled();
+  await flatRow(page).getByRole('button', { name: 'Periksa status pembayaran' }).click();
+  await expect(flatRow(page).getByRole('alert')).toContainText('belum terkonfirmasi');
+  await expect(flatRow(page).getByRole('button', { name: 'Tandai lunas' })).toBeDisabled();
   state.recordsError = 0;
-  await flatRow(page).getByRole('button', { name: 'Check payment status' }).click();
-  await expect(flatRow(page).getByText('Paid', { exact: true })).toBeVisible();
+  await flatRow(page).getByRole('button', { name: 'Periksa status pembayaran' }).click();
+  await expect(flatRow(page).getByText('Lunas', { exact: true })).toBeVisible();
   expect(state.payCalls).toEqual(['flat-1']);
 });
 
@@ -287,14 +290,15 @@ test('unconfirmed payment survives filtering its row out and back in', async ({ 
   const state = await fixture(page);
   await dashboard(page);
   state.payMode = '500';
-  await flatRow(page).getByRole('button', { name: 'Mark Paid' }).click();
-  await expect(flatRow(page).getByRole('alert')).toContainText('not confirmed');
-  await page.getByLabel('Search house or family').fill('TEST-02');
+  await flatRow(page).getByRole('button', { name: 'Tandai lunas' }).click();
+  await page.getByRole('button', { name: 'Ya, tandai lunas' }).click();
+  await expect(flatRow(page).getByRole('alert')).toContainText('belum terkonfirmasi');
+  await page.getByLabel('Cari nomor rumah atau nama').fill('TEST-02');
   await expect(flatRow(page)).toHaveCount(0);
-  await page.getByLabel('Search house or family').fill('');
-  await expect(flatRow(page).getByRole('button', { name: 'Mark Paid' })).toBeDisabled();
-  await flatRow(page).getByRole('button', { name: 'Check payment status' }).click();
-  await expect(flatRow(page).getByRole('button', { name: 'Mark Paid' })).toBeEnabled();
+  await page.getByLabel('Cari nomor rumah atau nama').fill('');
+  await expect(flatRow(page).getByRole('button', { name: 'Tandai lunas' })).toBeDisabled();
+  await flatRow(page).getByRole('button', { name: 'Periksa status pembayaran' }).click();
+  await expect(flatRow(page).getByRole('button', { name: 'Tandai lunas' })).toBeEnabled();
   expect(state.payCalls).toEqual(['flat-1']);
 });
 
@@ -304,12 +308,13 @@ for (const mode of ['404', '500', 'timeout'] as const) {
     const state = await fixture(page);
     await dashboard(page);
     state.payMode = mode;
-    await flatRow(page).getByRole('button', { name: 'Mark Paid' }).click();
-    await expect(flatRow(page).getByRole('button', { name: 'Check payment status' })).toBeVisible({ timeout: 20000 });
-    await expect(flatRow(page)).toContainText('flat-1');
-    await expect(page.getByRole('row').filter({ hasText: 'TEST-02' }).getByRole('button', { name: 'Mark Paid' })).toBeEnabled();
-    await flatRow(page).getByRole('button', { name: 'Check payment status' }).click();
-    await expect(flatRow(page).getByRole('button', { name: 'Mark Paid' })).toBeEnabled();
+    await flatRow(page).getByRole('button', { name: 'Tandai lunas' }).click();
+    await page.getByRole('button', { name: 'Ya, tandai lunas' }).click();
+    await expect(flatRow(page).getByRole('button', { name: 'Periksa status pembayaran' })).toBeVisible({ timeout: 20000 });
+    await expect(flatRow(page)).toContainText('belum terkonfirmasi');
+    await expect(page.getByRole('row').filter({ hasText: 'TEST-02' }).getByRole('button', { name: 'Tandai lunas' })).toBeEnabled();
+    await flatRow(page).getByRole('button', { name: 'Periksa status pembayaran' }).click();
+    await expect(flatRow(page).getByRole('button', { name: 'Tandai lunas' })).toBeEnabled();
     expect(state.payCalls).toEqual(['flat-1']);
   });
 }
@@ -318,9 +323,10 @@ test('payment pending disables only its own row', async ({ page }) => {
   const state = await fixture(page);
   await dashboard(page);
   state.payMode = 'hold';
-  await flatRow(page).getByRole('button', { name: 'Mark Paid' }).click();
-  await expect(flatRow(page).getByRole('button', { name: 'Saving payment…' })).toBeDisabled();
-  await expect(page.getByRole('row').filter({ hasText: 'TEST-02' }).getByRole('button', { name: 'Mark Paid' })).toBeEnabled();
+  await flatRow(page).getByRole('button', { name: 'Tandai lunas' }).click();
+  await page.getByRole('button', { name: 'Ya, tandai lunas' }).click();
+  await expect(flatRow(page).getByRole('button', { name: 'Menyimpan pembayaran…' })).toBeDisabled();
+  await expect(page.getByRole('row').filter({ hasText: 'TEST-02' }).getByRole('button', { name: 'Tandai lunas' })).toBeEnabled();
 });
 
 test('rates validate, save active state and reread without changing historical records', async ({ page }) => {
@@ -328,20 +334,20 @@ test('rates validate, save active state and reread without changing historical r
   await page.goto('/invoices/');
   const form = page.getByRole('form', { name: 'Fixture flat' });
   await expect(form).toBeVisible();
-  await form.getByLabel('Rate per unit').fill('-1');
-  await form.getByRole('button', { name: 'Save rate' }).click();
+  await form.getByLabel('Tarif per satuan').fill('-1');
+  await form.getByRole('button', { name: 'Simpan tarif' }).click();
   await expect(form.getByRole('alert')).toBeVisible();
   expect(state.rateWrites).toHaveLength(0);
-  await form.getByLabel('Rate per unit').fill('1500.75');
-  await form.getByLabel('Active').uncheck();
-  await form.getByRole('button', { name: 'Save rate' }).click();
-  await expect(form.getByRole('status')).toContainText('Saved');
+  await form.getByLabel('Tarif per satuan').fill('1500.75');
+  await form.getByLabel('Aktif').uncheck();
+  await form.getByRole('button', { name: 'Simpan tarif' }).click();
+  await expect(form.getByRole('status')).toContainText('Tersimpan');
   await capture(page, 'rates-saved');
   expect(state.rateWrites).toEqual([{ ratePerUnit: 1500.75, isActive: false }]);
   await page.reload();
-  await expect(form.getByLabel('Rate per unit')).toHaveValue('1500.75');
-  await expect(form.getByLabel('Active')).not.toBeChecked();
-  await expect(page.getByText(/next period initialization/)).toBeVisible();
+  await expect(form.getByLabel('Tarif per satuan')).toHaveValue('1500.75');
+  await expect(form.getByLabel('Aktif')).not.toBeChecked();
+  await expect(page.getByText(/saat membuat tagihan berikutnya/)).toBeVisible();
   await dashboard(page);
   await expect(flatRow(page)).toContainText('1.250,50');
 });
@@ -350,51 +356,51 @@ test('rates GET error has recovery and successful save is not undone by failed r
   const state = await fixture(page);
   state.ratesError = 500;
   await page.goto('/invoices/');
-  await expect(page.getByRole('button', { name: 'Retry rates' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Coba lagi untuk tarif' })).toBeVisible();
   state.ratesError = 0;
-  await page.getByRole('button', { name: 'Retry rates' }).click();
+  await page.getByRole('button', { name: 'Coba lagi untuk tarif' }).click();
   const form = page.getByRole('form', { name: 'Fixture flat' });
-  await form.getByLabel('Rate per unit').fill('1500');
+  await form.getByLabel('Tarif per satuan').fill('1500');
   state.ratesError = 500;
-  await form.getByRole('button', { name: 'Save rate' }).click();
-  await expect(form.getByRole('status')).toContainText('Saved');
-  await expect(page.getByText('Showing last loaded rates')).toBeVisible();
+  await form.getByRole('button', { name: 'Simpan tarif' }).click();
+  await expect(form.getByRole('status')).toContainText('Tersimpan');
+  await expect(page.getByText('Menampilkan data terakhir untuk tarif')).toBeVisible();
 });
 
 test('ledger distinguishes loading error, source empty and filter empty', async ({ page }) => {
   const state = await fixture(page);
   state.recordsError = 500;
   await page.goto('/ledger/');
-  await expect(page.getByRole('button', { name: 'Retry transactions' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Coba lagi untuk transaksi' })).toBeVisible();
   await capture(page, 'ledger-error');
-  await expect(page.getByText('No transactions for this period')).toHaveCount(0);
+  await expect(page.getByText('Belum ada transaksi pada periode ini')).toHaveCount(0);
   state.recordsError = 0;
-  await page.getByRole('button', { name: 'Retry transactions' }).click();
-  await page.getByLabel('Search house or family').fill('none');
-  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await page.getByRole('button', { name: 'Coba lagi untuk transaksi' }).click();
+  await page.getByLabel('Cari nomor rumah atau nama').fill('none');
+  await page.getByRole('button', { name: 'Hapus filter' }).click();
   await expect(flatRow(page)).toBeVisible();
 });
 
-test('360px admin controls fit, table scrolls locally, drawer and dialog support keyboard', async ({ page }) => {
+test('360px admin controls fit, transactions fit without horizontal scrolling, drawer and dialog support keyboard', async ({ page }) => {
   await fixture(page);
   await page.setViewportSize({ width: 360, height: 800 });
   await dashboard(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  const scroller = page.getByRole('region', { name: 'Transactions', exact: true });
-  expect(await scroller.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  const scroller = page.getByRole('region', { name: 'Transaksi', exact: true });
+  expect(await scroller.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await scroller.focus();
   await expect(scroller).toBeFocused();
-  await page.getByRole('button', { name: 'Open menu' }).click();
-  await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeVisible();
+  await page.getByRole('button', { name: 'Buka menu' }).click();
+  await expect(page.getByRole('dialog', { name: 'Navigasi' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Open menu' })).toBeFocused();
-  await page.getByRole('button', { name: 'Open menu' }).click();
-  await page.getByRole('link', { name: 'Households', exact: true }).click();
-  await page.getByRole('button', { name: '+ Add Household' }).click();
-  await expect(page.getByRole('dialog', { name: 'Add Household', exact: true })).toBeVisible();
-  await page.getByLabel('House Number').fill('TEST-NEW');
+  await expect(page.getByRole('button', { name: 'Buka menu' })).toBeFocused();
+  await page.getByRole('button', { name: 'Buka menu' }).click();
+  await page.getByRole('link', { name: 'Warga', exact: true }).click();
+  await page.getByRole('button', { name: '+ Tambah warga' }).click();
+  await expect(page.getByRole('dialog', { name: 'Tambah warga', exact: true })).toBeVisible();
+  await page.getByLabel('Nomor rumah').fill('TEST-NEW');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: '+ Add Household' })).toBeFocused();
+  await expect(page.getByRole('button', { name: '+ Tambah warga' })).toBeFocused();
 });
 
 test('source empty and loading are distinct, clearing the custom period disables reads', async ({ page }) => {
@@ -405,14 +411,14 @@ test('source empty and loading are distinct, clearing the custom period disables
     await route.fallback();
   });
   await page.goto('/dashboard/');
-  await expect(page.getByText('Loading transactions…')).toBeVisible();
-  await expect(page.getByText('No transactions for this period')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Initialize Period' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Custom…' }).click();
-  await page.getByLabel('Period', { exact: true }).fill('');
-  await expect(page.getByText('Select a period to load transactions.')).toBeVisible();
-  await expect(page.getByText('Select a period to load KPI.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Initialize Period' })).toBeDisabled();
+  await expect(page.getByText('Memuat transaksi…')).toBeVisible();
+  await expect(page.getByText('Belum ada transaksi pada periode ini')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Buat tagihan bulan ini' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Pilih bulan…' }).click();
+  await page.getByLabel('Periode', { exact: true }).fill('');
+  await expect(page.getByText('Pilih periode untuk memuat transaksi.')).toBeVisible();
+  await expect(page.getByText('Pilih periode untuk memuat KPI.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Buat tagihan bulan ini' })).toBeDisabled();
   expect(state.recordPeriods).not.toContain(null);
 });
 
@@ -420,11 +426,11 @@ test('rate save failure preserves input and does not claim saved', async ({ page
   const state = await fixture(page);
   await page.goto('/invoices/');
   const form = page.getByRole('form', { name: 'Fixture flat' });
-  await form.getByLabel('Rate per unit').fill('2000.50');
+  await form.getByLabel('Tarif per satuan').fill('2000.50');
   state.rateSaveError = 500;
-  await form.getByRole('button', { name: 'Save rate' }).click();
+  await form.getByRole('button', { name: 'Simpan tarif' }).click();
   await expect(form.getByRole('alert')).toContainText('Fixture 500');
-  await expect(form.getByLabel('Rate per unit')).toHaveValue('2000.50');
+  await expect(form.getByLabel('Tarif per satuan')).toHaveValue('2000.50');
   await expect(form.getByRole('status')).toHaveCount(0);
 });
 
@@ -432,15 +438,15 @@ test('household GET and delete errors are actionable and keep existing data', as
   const state = await fixture(page);
   state.householdsError = 500;
   await page.goto('/households/');
-  await expect(page.getByRole('button', { name: 'Retry households' })).toBeVisible();
-  await expect(page.getByText('No households yet.', { exact: false })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Coba lagi untuk warga' })).toBeVisible();
+  await expect(page.getByText('Belum ada warga.', { exact: false })).toHaveCount(0);
   state.householdsError = 0;
-  await page.getByRole('button', { name: 'Retry households' }).click();
+  await page.getByRole('button', { name: 'Coba lagi untuk warga' }).click();
   state.householdDeleteError = 400;
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  const confirm = page.getByRole('dialog', { name: 'Delete household TEST-01?' });
+  await page.getByRole('button', { name: 'Hapus', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Hapus warga TEST-01?' });
   await expect(confirm).toBeVisible();
-  await confirm.getByRole('button', { name: 'Delete household' }).click();
+  await confirm.getByRole('button', { name: 'Hapus warga' }).click();
   await expect(page.locator('main').getByRole('alert')).toContainText('TEST-01');
   await expect(page.locator('main').getByRole('alert')).toContainText('Fixture 400');
   await expect(page.getByRole('row').filter({ hasText: 'TEST-01' })).toBeVisible();
@@ -449,32 +455,32 @@ test('household GET and delete errors are actionable and keep existing data', as
 test('household form rejects whitespace, creates and edits a synthetic household', async ({ page }) => {
   const state = await fixture(page);
   await page.goto('/households/');
-  await page.getByRole('button', { name: '+ Add Household' }).click();
-  const form = page.getByRole('dialog', { name: 'Add Household', exact: true });
-  await form.getByLabel('House Number').fill('   ');
-  await form.getByLabel('Head of Family').fill('   ');
-  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: '+ Tambah warga' }).click();
+  const form = page.getByRole('dialog', { name: 'Tambah warga', exact: true });
+  await form.getByLabel('Nomor rumah').fill('   ');
+  await form.getByLabel('Kepala keluarga').fill('   ');
+  await form.getByRole('button', { name: 'Simpan', exact: true }).click();
   await expect(form.getByRole('alert')).toBeVisible();
   expect(state.householdWrites).toHaveLength(0);
-  await form.getByLabel('House Number').fill('TEST-NEW');
-  await form.getByLabel('Head of Family').fill('Synthetic New Family');
-  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await form.getByLabel('Nomor rumah').fill('TEST-NEW');
+  await form.getByLabel('Kepala keluarga').fill('Synthetic New Family');
+  await form.getByRole('button', { name: 'Simpan', exact: true }).click();
   await expect(form).not.toBeVisible();
   const row = page.getByRole('row').filter({ hasText: 'TEST-NEW' });
-  await row.getByRole('button', { name: 'Edit', exact: true }).click();
+  await row.getByRole('button', { name: 'Ubah', exact: true }).click();
   await page.getByRole('dialog').getByLabel('Status').selectOption('Vacant');
-  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(row.getByText('Vacant', { exact: true })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Simpan', exact: true }).click();
+  await expect(row.getByText('Kosong', { exact: true })).toBeVisible();
 });
 
 test('resizing an open mobile menu does not leave the desktop inert', async ({ page }) => {
   await fixture(page);
   await page.setViewportSize({ width: 360, height: 800 });
   await dashboard(page);
-  await page.getByRole('button', { name: 'Open menu' }).click();
-  await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeVisible();
+  await page.getByRole('button', { name: 'Buka menu' }).click();
+  await expect(page.getByRole('dialog', { name: 'Navigasi' })).toBeVisible();
   await page.setViewportSize({ width: 1000, height: 800 });
-  await page.getByRole('link', { name: 'Invoices & Rates', exact: true }).click({ timeout: 5000 });
+  await page.getByRole('link', { name: 'Jenis iuran dan tarif', exact: true }).click({ timeout: 5000 });
   await expect(page).toHaveURL(/\/invoices/);
 });
 
@@ -483,7 +489,7 @@ test('admin routes have no page overflow at 360/768/1440px and readable text con
   for (const path of ['/dashboard/', '/invoices/', '/ledger/', '/households/', '/pengaturan/']) {
     await page.goto(path);
     await expect(page.locator('main h1')).toBeVisible();
-    await expect(page.getByText(/Loading (transactions|rates|households)/)).toHaveCount(0);
+    await expect(page.getByText(/Memuat (transaksi|tarif|warga)/)).toHaveCount(0);
     for (const width of [360, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} at ${width}px`).toBeLessThanOrEqual(width);
@@ -523,25 +529,60 @@ test('login refresh logout and 401 protect the session; non401 keeps it', async 
   const state = await fixture(page, false);
   await page.goto('/dashboard/');
   await expect(page).toHaveURL(/\/login/);
-  await page.getByLabel('Email or username').fill('fixture-admin');
+  await page.getByLabel('Email atau nama pengguna').fill('fixture-admin');
   await page.getByLabel('Password').fill('synthetic-only');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
   state.recordsError = 500;
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Retry transactions' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Coba lagi untuk transaksi' })).toBeVisible();
   await expect(page).toHaveURL(/\/dashboard/);
   state.recordsError = 401;
-  await page.getByRole('button', { name: 'Retry transactions' }).click();
+  await page.getByRole('button', { name: 'Coba lagi untuk transaksi' }).click();
   await expect(page).toHaveURL(/\/login/);
   expect(await page.evaluate(() => localStorage.getItem('rt-billing-auth'))).toBeNull();
   state.recordsError = 0;
-  await page.getByLabel('Email or username').fill('fixture-admin');
+  await page.getByLabel('Email atau nama pengguna').fill('fixture-admin');
   await page.getByLabel('Password').fill('synthetic-only');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await page.getByRole('button', { name: 'Logout' }).click();
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+  await page.getByRole('button', { name: 'Keluar' }).click();
   await expect(page).toHaveURL(/\/login/);
   expect(await page.evaluate(() => localStorage.getItem('rt-billing-auth'))).toBeNull();
+});
+
+test('390px payment review supports keyboard cancellation and sends only one payment', async ({ page }) => {
+  const state = await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await dashboard(page);
+  const row = flatRow(page);
+  await row.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const action = row.getByRole('button', { name: 'Tandai lunas' });
+  for (const item of [row.getByText(/TEST-01/), row.getByText('Fixture flat'), row.getByText(/1.250,50/), action]) {
+    await expect(item).toBeInViewport({ ratio: 1 });
+  }
+  await action.click();
+  const dialog = page.getByRole('dialog', { name: 'Konfirmasi pembayaran' });
+  await expect(dialog).toContainText('TEST-01');
+  await expect(dialog).toContainText('Fixture flat');
+  await expect(dialog).toContainText('1.250,50');
+  await expect(dialog.getByRole('button', { name: 'Batal' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(action).toBeFocused();
+  expect(state.payCalls).toEqual([]);
+  await action.press('Enter');
+  await dialog.getByRole('button', { name: 'Ya, tandai lunas' }).evaluate((button) => {
+    (button as HTMLButtonElement).click();
+    (button as HTMLButtonElement).click();
+  });
+  await expect(row.getByRole('status')).toContainText('Pembayaran tercatat');
+  await expect(row.getByRole('status')).not.toContainText('flat-1');
+  expect(state.payCalls).toEqual(['flat-1']);
+});
+
+test('dashboard navigation remains active on the exported trailing slash URL', async ({ page }) => {
+  await fixture(page);
+  await dashboard(page);
+  await expect(page.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
 });

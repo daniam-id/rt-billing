@@ -34,3 +34,6 @@ jobs:
         working-directory: apps/admin-web
       - run: npm test
       - run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: http://127.0.0.1:3001
+          ALLOW_LOCAL_API: "true"

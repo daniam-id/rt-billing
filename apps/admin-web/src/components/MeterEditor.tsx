@@ -47,11 +47,11 @@ export function MeterEditor({
   function save() {
     setError(null);
     if (!complete) {
-      setError('Enter both initial and final meters. Zero is valid.');
+      setError('Isi kedua angka meter. Angka nol diperbolehkan.');
       return;
     }
     if (!values.success) {
-      setError('Use whole, non-negative meters; final must be at least initial (maximum 2147483647).');
+      setError('Gunakan bilangan bulat 0–2147483647. Meter akhir tidak boleh kurang dari meter awal.');
       return;
     }
     update.mutate({ id: record.id, ...values.data }, { onError: (e) => setError(getErrorMessage(e)) });
@@ -60,9 +60,9 @@ export function MeterEditor({
   const errorId = `meter-error-${record.id}`;
   return (
     <div className="min-w-[220px] space-y-1.5">
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="grid grid-cols-2 items-end gap-2 lg:flex lg:flex-wrap">
         <label className="text-xs text-text-secondary">
-          Initial meter
+          Meter awal
           <Input
             type="number"
             min={0}
@@ -73,11 +73,11 @@ export function MeterEditor({
             disabled={disabled || update.isPending}
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
-            className="mt-1 w-20 font-mono"
+            className="mt-1 font-mono lg:w-20"
           />
         </label>
         <label className="text-xs text-text-secondary">
-          Final meter
+          Meter akhir
           <Input
             type="number"
             min={0}
@@ -88,27 +88,28 @@ export function MeterEditor({
             disabled={disabled || update.isPending}
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
-            className="mt-1 w-20 font-mono"
+            className="mt-1 font-mono lg:w-20"
           />
         </label>
         <Button
+          className="max-lg:col-span-2"
           variant={dirty ? 'primary' : 'secondary'}
           disabled={!dirty || disabled || update.isPending}
           onClick={save}
         >
-          {update.isPending ? 'Saving…' : 'Save meters'}
+          {update.isPending ? 'Menyimpan…' : 'Simpan meter'}
         </Button>
       </div>
       {dirty && complete && values.success && hasSnapshot && (
         <FadeIn as="p" className="text-xs text-text-secondary">
-          Preview: <span className="font-medium text-text-primary">{formatIDR(meterTotal(record.ratePerUnitSnapshot, values.data.finalMeter - values.data.initialMeter))}</span> · saved rate{' '}
+          Pratinjau: <span className="font-medium text-text-primary">{formatIDR(meterTotal(record.ratePerUnitSnapshot, values.data.finalMeter - values.data.initialMeter))}</span> · tarif tersimpan{' '}
           {formatIDR(record.ratePerUnitSnapshot)}/{record.billType.unit ?? 'unit'}
         </FadeIn>
       )}
       {!hasSnapshot && (
-        <FadeIn as="p" className="text-xs text-danger">Saved rate unavailable. Refresh transactions before calculating a preview.</FadeIn>
+        <FadeIn as="p" className="text-xs text-danger">Tarif tidak tersedia. Muat ulang transaksi untuk melihat pratinjau.</FadeIn>
       )}
-      {dirty && <FadeIn as="p" className="text-xs text-text-secondary">Save meters before marking payment.</FadeIn>}
+      {dirty && <FadeIn as="p" className="text-xs text-text-secondary">Simpan meter sebelum mencatat pembayaran.</FadeIn>}
       {error && (
         <FadeIn as="p" id={errorId} role="alert" className="text-xs text-danger">
           {error}

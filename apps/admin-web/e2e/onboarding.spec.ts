@@ -45,9 +45,9 @@ async function registerAndSetPassword(
 
 async function login(page: Page, username: string, password: string): Promise<void> {
   await page.goto('/login/');
-  await page.getByLabel('Email or username').fill(username);
+  await page.getByLabel('Email atau nama pengguna').fill(username);
   await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
 }
 
@@ -65,30 +65,30 @@ async function onboard(
   await registerAndSetPassword(page, input);
   await login(page, input.email, input.password);
 
-  await page.getByRole('link', { name: 'Invoices & Rates', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Invoices & Rates', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Jenis iuran dan tarif', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Jenis iuran dan tarif', exact: true })).toBeVisible();
   const rateForm = page.getByRole('form', { name: 'Iuran Keamanan' });
-  await rateForm.getByLabel('Rate per unit (IDR)').fill('50000');
-  await rateForm.getByLabel('Active for new bills').check();
-  await rateForm.getByRole('button', { name: 'Save rate' }).click();
-  await expect(rateForm.getByRole('status')).toContainText('Saved.');
+  await rateForm.getByLabel('Tarif per satuan (Rp)').fill('50000');
+  await rateForm.getByLabel('Aktif untuk tagihan baru').check();
+  await rateForm.getByRole('button', { name: 'Simpan tarif' }).click();
+  await expect(rateForm.getByRole('status')).toContainText('Tersimpan.');
 
-  await page.getByRole('link', { name: 'Households', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Households', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Add Household' }).click();
+  await page.getByRole('link', { name: 'Warga', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Warga', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Tambah warga' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('House Number').fill(input.houseNumber);
-  await dialog.getByLabel('Head of Family').fill(input.headOfFamily);
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await dialog.getByLabel('Nomor rumah').fill(input.houseNumber);
+  await dialog.getByLabel('Kepala keluarga').fill(input.headOfFamily);
+  await dialog.getByRole('button', { name: 'Simpan', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await expect(page.getByRole('row').filter({ hasText: input.houseNumber })).toBeVisible();
 
   await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Mulai dalam 3 langkah' })).toBeVisible();
-  const period = await page.getByLabel('Period', { exact: true }).inputValue();
-  await page.getByRole('button', { name: 'Initialize Period' }).click();
-  await expect(page.getByText(`Initialized 1 record(s) for ${period}.`)).toBeVisible();
+  const period = await page.getByLabel('Periode', { exact: true }).inputValue();
+  await page.getByRole('button', { name: 'Buat tagihan bulan ini' }).click();
+  await expect(page.getByText(`Berhasil membuat 1 tagihan untuk ${period}.`)).toBeVisible();
   await expect(page.getByRole('region', { name: 'Mulai dalam 3 langkah' })).toHaveCount(0);
 
   const row = page
@@ -97,7 +97,7 @@ async function onboard(
     .filter({ hasText: 'Iuran Keamanan' });
   await expect(row).toBeVisible();
   await expect(row).toContainText('50.000');
-  await expect(row).toContainText('Pending');
+  await expect(row).toContainText('Belum dibayar');
   return period;
 }
 
@@ -113,7 +113,7 @@ test('a new RT reaches its first bill and cannot see another RT', async ({ page 
   expect(periodA).toMatch(/^\d{4}-\d{2}$/);
   await expect(page.getByRole('row').filter({ hasText: 'Warga A' })).toHaveCount(1);
 
-  await page.getByRole('button', { name: 'Logout', exact: true }).click();
+  await page.getByRole('button', { name: 'Keluar', exact: true }).click();
   await expect(page).toHaveURL(/\/login\/?$/);
 
   const periodB = await onboard(page, {
@@ -128,8 +128,8 @@ test('a new RT reaches its first bill and cannot see another RT', async ({ page 
   await expect(page.getByRole('row').filter({ hasText: 'Warga B' })).toHaveCount(1);
   await expect(page.getByText('Warga A')).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Households', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Households', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Warga', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Warga', exact: true })).toBeVisible();
   await expect(page.getByRole('row').filter({ hasText: 'A-01' }).filter({ hasText: 'Warga B' })).toBeVisible();
   await expect(page.getByText('Warga A')).toHaveCount(0);
 });
@@ -172,15 +172,15 @@ test('handover: new officer takes over and the old password stops working', asyn
     await newPage.getByRole('button', { name: 'Simpan password', exact: true }).click();
     await expect(newPage).toHaveURL(/\/login\/?$/);
 
-    await newPage.getByLabel('Email or username').fill(oldEmail);
+    await newPage.getByLabel('Email atau nama pengguna').fill(oldEmail);
     await newPage.getByLabel('Password').fill(oldPassword);
-    await newPage.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await newPage.getByRole('button', { name: 'Masuk', exact: true }).click();
     await expect(newPage.locator('main').getByRole('alert')).toContainText('Invalid credentials');
     await expect(newPage).toHaveURL(/\/login\/?$/);
 
-    await newPage.getByLabel('Email or username').fill(newEmail);
+    await newPage.getByLabel('Email atau nama pengguna').fill(newEmail);
     await newPage.getByLabel('Password').fill(newPassword);
-    await newPage.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await newPage.getByRole('button', { name: 'Masuk', exact: true }).click();
     await expect(newPage.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
   } finally {
     await newOfficer.close();

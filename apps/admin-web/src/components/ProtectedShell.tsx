@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useHydratedAuth } from '@/context/useAuthStore';
+import { isDemo } from '@/lib/axios';
 import { Sidebar } from './Sidebar';
 import { PageTransition } from './motion/PageTransition';
 import { Spinner } from './ui';
@@ -10,9 +11,9 @@ import { IconHouseholds, IconMenu } from './icons';
 
 const PAGE_TITLES: [string, string][] = [
   ['/dashboard', 'Dashboard'],
-  ['/households', 'Households'],
-  ['/invoices', 'Invoices & Rates'],
-  ['/ledger', 'Transaction Ledger'],
+  ['/households', 'Warga'],
+  ['/invoices', 'Jenis iuran dan tarif'],
+  ['/ledger', 'Buku pembayaran'],
   ['/pengaturan', 'Pengaturan RT'],
 ];
 
@@ -37,19 +38,19 @@ export function ProtectedShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex min-h-screen items-center justify-center gap-2 bg-surface text-sm text-text-secondary">
         <Spinner />
-        Loading session…
+        Memuat sesi…
       </div>
     );
   }
   if (!token) return null;
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-canvas text-text-primary">
+    <div className="fixed inset-0 flex h-dvh overflow-hidden bg-canvas text-text-primary">
       <a
         href="#admin-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:border focus:border-border focus:bg-canvas focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-text-primary"
       >
-        Skip to content
+        Lewati ke konten
       </a>
       <Sidebar mobileOpen={mobileOpen} onClose={closeMenu} />
 
@@ -58,7 +59,7 @@ export function ProtectedShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            aria-label="Open menu"
+            aria-label="Buka menu"
             aria-expanded={mobileOpen}
             aria-haspopup="dialog"
             className="-ml-2 inline-flex h-11 w-11 items-center justify-center rounded-lg text-text-secondary transition-[background-color,color,transform] duration-150 ease-out hover:bg-surface hover:text-text-primary motion-safe:active:scale-[0.98]"
@@ -81,6 +82,11 @@ export function ProtectedShell({ children }: { children: React.ReactNode }) {
 
         <main id="admin-content" ref={mainRef} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+            {isDemo && (
+              <p className="mb-4 border-b pb-3 text-sm font-medium text-brand">
+                Demo · Data ilustrasi tersimpan di peramban ini. Gunakan data fiktif.
+              </p>
+            )}
             <PageTransition>{children}</PageTransition>
           </div>
         </main>

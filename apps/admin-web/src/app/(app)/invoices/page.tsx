@@ -16,7 +16,7 @@ import { IconPlus, IconReceipt } from '@/components/icons';
 const rateSchema = z
   .string()
   .trim()
-  .regex(/^\d+(?:\.\d+)?$/, 'Enter a non-negative numeric rate, using a dot for decimals.')
+  .regex(/^\d+(?:\.\d+)?$/, 'Masukkan tarif nol atau lebih. Gunakan titik untuk desimal.')
   .transform(Number)
   .pipe(z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER));
 
@@ -43,7 +43,7 @@ function RateForm({ type, stale }: { type: BillType; stale: boolean }) {
     setError(null);
     const parsed = rateSchema.safeParse(rate);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Enter a valid rate.');
+      setError(parsed.error.issues[0]?.message ?? 'Masukkan tarif yang valid.');
       return;
     }
     if (active && parsed.data <= 0) {
@@ -76,16 +76,16 @@ function RateForm({ type, stale }: { type: BillType; stale: boolean }) {
     >
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-base font-semibold text-text-primary">{type.name}</h2>
-        <Badge>{type.chargeType}</Badge>
-        <Badge variant={type.isActive ? 'active' : 'vacant'}>{type.isActive ? 'Active' : 'Inactive'}</Badge>
+        <Badge>{type.chargeType === 'Flat' ? 'Tetap' : 'Per meter'}</Badge>
+        <Badge variant={type.isActive ? 'active' : 'vacant'}>{type.isActive ? 'Aktif' : 'Nonaktif'}</Badge>
       </div>
       <p className="text-sm text-text-secondary">
-        Current rate: <span className="font-medium text-text-primary">{formatIDR(type.ratePerUnit)}</span>
+        Tarif saat ini: <span className="font-medium text-text-primary">{formatIDR(type.ratePerUnit)}</span>
         {type.unit ? ` / ${type.unit}` : ' per bill'}
       </p>
       <div className="flex flex-wrap items-end gap-4">
         <label className="w-full text-xs font-medium text-text-secondary sm:w-56">
-          Rate per unit (IDR)
+          Tarif per satuan (Rp)
           <Input
             inputMode="decimal"
             value={rate}
@@ -110,10 +110,10 @@ function RateForm({ type, stale }: { type: BillType; stale: boolean }) {
             }}
             className="h-5 w-5 accent-brand"
           />
-          Active for new bills
+          Aktif untuk tagihan baru
         </label>
         <Button type="submit" disabled={update.isPending || stale || !dirty}>
-          {update.isPending ? 'Saving rate…' : 'Save rate'}
+          {update.isPending ? 'Menyimpan tarif…' : 'Simpan tarif'}
         </Button>
       </div>
       {error && (
@@ -121,7 +121,7 @@ function RateForm({ type, stale }: { type: BillType; stale: boolean }) {
           <span id={`rate-error-${type.id}`}>{error}</span>
         </Alert>
       )}
-      {saved && <Alert tone="success" inline>Saved. Changes apply to the next period initialization.</Alert>}
+      {saved && <Alert tone="success" inline>Tersimpan. Tarif berlaku untuk tagihan baru.</Alert>}
     </form>
   );
 }
@@ -327,14 +327,13 @@ export default function InvoicesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Invoices & Rates"
-        description="Set rates and choose which charges apply to new bills."
+        title="Jenis iuran dan tarif"
+        description="Atur tarif dan pilih iuran yang aktif untuk tagihan baru."
       />
       <p className="max-w-3xl text-sm text-text-secondary">
-        Rate changes apply to the next period initialization. Existing bills keep their saved rates and amounts,
-        including the historical ledger. Inactive bill types are skipped when initializing new bills.
+        Perubahan tarif berlaku saat membuat tagihan berikutnya. Tagihan lama tetap memakai tarif dan nominal semula. Jenis iuran nonaktif tidak ditagihkan.
       </p>
-      <QueryStatus label="rates" query={types} skeleton={<TableSkeleton rows={3} />} />
+      <QueryStatus label="tarif" query={types} skeleton={<TableSkeleton rows={3} />} />
       {types.data !== undefined && (
         <>
           <AddBillTypeForm stale={types.isError} />
@@ -342,8 +341,8 @@ export default function InvoicesPage() {
             <div className="rounded-xl border border-border bg-canvas">
               <EmptyState
                 icon={<IconReceipt className="h-5 w-5" />}
-                title="No bill types configured"
-                hint="Add a bill type above to start billing."
+                title="Belum ada jenis iuran"
+                hint="Tambahkan jenis iuran untuk mulai membuat tagihan."
               />
             </div>
           ) : (

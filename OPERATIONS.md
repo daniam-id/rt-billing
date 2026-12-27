@@ -74,6 +74,7 @@ Never set `passwordHash` to `NULL`: a null hash marks the account as not yet act
 export JWT_SECRET='<private-signing-key-at-least-16-characters>'
 export CORS_ORIGIN='http://localhost:3000'
 export NEXT_PUBLIC_API_URL='http://localhost:3001'
+export ALLOW_LOCAL_API=true  # local Compose only
 docker compose build
 docker compose up -d
 curl --fail http://localhost:3001/health
@@ -177,7 +178,7 @@ npx playwright install chromium
 npm test
 npm run typecheck
 npm run lint
-npm run build
+NEXT_PUBLIC_API_URL=http://127.0.0.1:3001 ALLOW_LOCAL_API=true npm run build
 ```
 
 Frontend unit tests use Playwright fixtures and a loopback dev server on 3411. The e2e onboarding suite (`npm -w @rt-billing/admin-web run test:e2e`) starts a real API on 3413 with a temporary SQLite database, `REGISTRATION_OPEN=true`, and no SMTP, then runs the web dev server on 3412 and reads password links from the API stdout. Backend tests use disposable SQLite files and separate processes for concurrency. No tests load a real `.env` or real database. Ensure 3411, 3412, and 3413 are free before their respective runs.
@@ -199,3 +200,22 @@ Before a change, record the application Git SHA, immutable API/web image IDs or 
 5. Verify health, login, reads, exact Paid values/timestamps and idempotent replay, fresh initialize/meter/pay, clean reset and blocked reset with Paid. Record elapsed recovery from stopping the affected service until readiness/critical checks, last included write, omitted writes and any replay/reconciliation needed. Keep the original database until an authorized person approves cleanup.
 
 Synthetic acceptance measures elapsed recovery and deliberately omits one household written after backup; it proves zero ledger-row loss for that fixture. These measurements are not business RTO/RPO targets and do not establish production recovery readiness. Baseline `main` predates snapshot enforcement; rolling the new database back to that code is not validated or recommended. Use a tested immutable compatible release or restore a separately verified pre-change backup and reconcile later writes under explicit authorization.
+
+## Public web release checklist
+
+The static export reads configuration during the build. Rebuild for every origin or mode change. The local development server can use localhost. The production build rejects a missing API origin, credentials, paths, query strings, fragments and trailing slashes. Use lower-case HTTPS origins without a default port. No client variable may contain a secret.
+
+| Build target | Configuration |
+| --- | --- |
+| Local integration | Supply NEXT_PUBLIC_API_URL=http://127.0.0.1:3001 and ALLOW_LOCAL_API=true to the build. This exception is for loopback only. |
+| Synthetic demonstration | Set NEXT_PUBLIC_DEMO_MODE=true. The adapter stores sample data in the browser. Never enter real resident data. No registration or email delivery is provided. |
+| Real service | Set NEXT_PUBLIC_DEMO_MODE=false and NEXT_PUBLIC_API_URL to the approved public API origin. Leave ALLOW_LOCAL_API unset. |
+| Public indexing | Only after approval, set NEXT_PUBLIC_SITE_URL to the final HTTPS web origin and INDEX_PUBLIC_SITE=true. Check the canonical, share image and sitemap in the exported HTML and files. |
+
+Only the landing page can opt in to indexing. Account forms and protected pages always inherit noindex. The demo and Vercel previews stay noindex. Leave indexing off for all preview environments and enable Vercel system environment variables so VERCEL_ENV is available. Keep crawlers able to read the metadata. Continue to enforce API authorization independently.
+
+Vercel should use apps/admin-web as the project root with monorepo dependencies available, its vercel.json headers and the out directory. Confirm the actual root and output settings before release. The legacy Cloudflare Pages demo uses public/_headers with a global noindex. The separate Render blueprint remains a demo. Docker uses nginx. A main commit does not establish which revision or configuration is deployed on any provider.
+
+For a real service, check the browser network log on /daftar/ for an HTTPS request to the configured origin at /api/v1/auth/registration. Verify the API health response and exact CORS_ORIGIN, WEB_URL, SMTP_URL and MAIL_FROM separately. Leave REGISTRATION_OPEN=false until the owner approves enabling registration. With authorization, test delivery, link redemption, login and a first synthetic bill end to end. Check actual provider response headers on direct navigation and refresh. Do not infer delivery, crawler indexing or availability from a successful build.
+
+Owner decisions pending before public release include operator identity, support contact, privacy policy, terms, any free-period conditions, production origins, registration and indexing. Replace the disclosure in the service section only with confirmed information. No payment correction workflow is included.

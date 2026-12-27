@@ -17,12 +17,12 @@ export default function LedgerPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Transaction Ledger"
-        description="Read-only record of bills and payments for the selected period."
+        title="Buku pembayaran"
+        description="Riwayat tagihan dan pembayaran pada periode terpilih."
         actions={<PeriodSelector value={period} onChange={setPeriod} />}
       />
       <QueryStatus
-        label="transactions"
+        label="transaksi"
         query={records}
         enabled={Boolean(period) || !periodReady}
         skeleton={<TableSkeleton />}

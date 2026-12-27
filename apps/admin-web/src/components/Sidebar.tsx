@@ -21,9 +21,9 @@ import {
 
 const TABS = [
   { href: '/dashboard', label: 'Dashboard', Icon: IconDashboard },
-  { href: '/households', label: 'Households', Icon: IconHouseholds },
-  { href: '/invoices', label: 'Invoices & Rates', Icon: IconReceipt },
-  { href: '/ledger', label: 'Transaction Ledger', Icon: IconLedger },
+  { href: '/households', label: 'Warga', Icon: IconHouseholds },
+  { href: '/invoices', label: 'Jenis iuran dan tarif', Icon: IconReceipt },
+  { href: '/ledger', label: 'Buku pembayaran', Icon: IconLedger },
   { href: '/pengaturan', label: 'Pengaturan RT', Icon: IconSettings },
 ];
 
@@ -89,7 +89,7 @@ function SidebarNav({ pathname }: { pathname: string }) {
   }, []);
 
   return (
-    <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Primary">
+    <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Utama">
       <ul ref={listRef} className="relative space-y-1">
         <span
           ref={barRef}
@@ -98,7 +98,7 @@ function SidebarNav({ pathname }: { pathname: string }) {
           style={{ height: BAR_HEIGHT }}
         />
         {TABS.map(({ href, label, Icon }) => {
-          const active = href === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(href);
+          const active = href === '/dashboard' ? pathname.replace(/\/+$/, '') === '/dashboard' : pathname.startsWith(href);
           return (
             <li key={href}>
               <Link
@@ -153,7 +153,7 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
     router.replace('/login');
   }
 
-  const displayName = user?.fullName ?? user?.username ?? 'User';
+  const displayName = user?.fullName ?? user?.username ?? 'Pengguna';
 
   const sidebarContent = (
     <aside className="flex h-full min-h-[60dvh] w-full flex-col bg-canvas">
@@ -188,7 +188,7 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
           className="w-full !justify-start px-2.5 text-xs text-text-secondary"
         >
           <IconLogOut className="h-4 w-4" />
-          Logout
+          Keluar
         </Button>
       </div>
     </aside>
@@ -197,7 +197,7 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
   return (
     <>
       <div className="hidden w-64 shrink-0 border-r border-border md:flex">{sidebarContent}</div>
-      <Modal open={mobileOpen} onClose={onClose} title="Navigation" variant="drawer">
+      <Modal open={mobileOpen} onClose={onClose} title="Navigasi" variant="drawer">
         {sidebarContent}
       </Modal>
     </>

@@ -10,8 +10,8 @@ export default function HouseholdsPage() {
   const households = useHouseholds();
   return (
     <div className="space-y-6">
-      <PageHeader title="Households" description="Residents, occupancy status, and contact details." />
-      <QueryStatus label="households" query={households} skeleton={<TableSkeleton rows={4} />} />
+      <PageHeader title="Warga" description="Data keluarga, status hunian, dan kontak warga." />
+      <QueryStatus label="warga" query={households} skeleton={<TableSkeleton rows={4} />} />
       {households.data !== undefined && <HouseholdTable households={households.data} stale={households.isError} />}
     </div>
   );

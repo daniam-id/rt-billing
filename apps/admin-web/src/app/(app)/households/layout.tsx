@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 export const metadata = {
-  title: 'Households',
+  title: 'Warga',
 };
 
 export default function Layout({ children }: { children: ReactNode }) {
