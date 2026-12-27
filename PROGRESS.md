@@ -34,6 +34,7 @@
 | 2026-12-27 | Review fix 1 | Config test harness reads the CJS default export on Node 20; invalid-config tests assert the failing field and message; CI adds lint, Playwright Chromium install and the full test suite. |
 | 2026-12-27 | Review fix 2 | Re-registration re-reads the account inside a writer-locked transaction, so a stale pending snapshot cannot overwrite an activated profile; activation uses the same lock. Deterministic regression test added. |
 | 2026-12-27 | Review fix 3 | Unified case-insensitive email identity lookup with collision detection across login, reset, registration and email change; legacy mixed-case accounts can reset passwords without duplicate identities. |
+| 2026-12-27 | Review fix 4 | Overdue lifecycle derived from the owner's due-date rule (due 10th of next month, Overdue from 00:00 WIB on the 11th); API, filter and KPI consistent; Paid stays Paid; RT isolation tested. |
 
 ---
 
@@ -336,3 +337,10 @@ After `npm install` and `docker compose up --build`, run:
 - Login, forgot-password, registration, email-change request, link inspection and email-change completion now share that policy. Colliding accounts differing only by case are rejected with the generic 401, receive no reset mail, are not overwritten by registration, and are treated as taken by email change; no accounts are merged and no duplicate lowercase identity is created.
 - `requestPasswordLink`, `requestEmailChange` and `setPassword` use the writer-locked `accountTransaction` so identity checks and token/user changes are atomic. Public responses remain unchanged (202 for register/forgot/email-change, generic 401 for login).
 - Baseline: six new regression tests failed (lowercase login of legacy mixed-case account, duplicate registration, ambiguous login selection, pending collision overwrite, email-change link issued to a legacy mixed-case address, and email-change link claiming a later legacy address). After the fix: all six pass, along with the existing account and API tests.
+
+#### 4. Overdue lifecycle
+
+- Added `lib/overdue.ts`: period `YYYY-MM` is due through 23:59:59 WIB on the 10th of the next month; from 00:00 WIB on the 11th (UTC+7) a stored Pending bill is reported as Overdue. Paid and stored Overdue statuses are preserved; invalid periods leave the stored status unchanged.
+- `billing.service.ts` (`listRecords`, `updateMeter`) and `dashboard.service.ts` (`getDashboard`) derive the effective status at read time, so API responses, the UI status filter and KPI arrears/counts agree. `demoDb.ts` mirrors the same rule for demo mode. Stored amounts, tariff snapshots, `paidAt` and payment history are not rewritten.
+- Tests cover before/exactly/after the WIB boundary (including the December-to-January rollover), Paid bills staying Paid and excluded from arrears, the January 2020 fixture of 100 now producing 100 arrears, stored-row immutability, API consistency, RT isolation, the UI status filter and demo-mode parity.
+- Baseline: a 2020-01 bill of 100 was returned as Pending with `totalArrears: 0`. After the fix: it is Overdue with `totalArrears: 100`.

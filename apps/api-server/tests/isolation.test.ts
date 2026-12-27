@@ -249,3 +249,75 @@ test('stale sessionVersion and tokens without it are rejected', async () => {
   token1 = (await json(relogin, tokenResponse)).data.token;
   assert.equal((await as1('/households')).status, 200);
 });
+
+test('overdue status and arrears stay isolated per RT', async () => {
+  await prisma.rt.createMany({ data: [
+    { id: 'rt-overdue-1', name: 'RT Overdue 1' },
+    { id: 'rt-overdue-2', name: 'RT Overdue 2' },
+  ] });
+  const hash = await bcrypt.hash(password, 12);
+  await prisma.user.createMany({ data: [
+    { id: 'overdue-user-1', rtId: 'rt-overdue-1', username: 'overdue-user-1', passwordHash: hash },
+    { id: 'overdue-user-2', rtId: 'rt-overdue-2', username: 'overdue-user-2', passwordHash: hash },
+  ] });
+  await prisma.household.createMany({ data: [
+    { id: 'overdue-house-1', rtId: 'rt-overdue-1', houseNumber: 'OV-01', headOfFamily: 'Warga Overdue 1' },
+    { id: 'overdue-house-2', rtId: 'rt-overdue-2', houseNumber: 'OV-01', headOfFamily: 'Warga Overdue 2' },
+  ] });
+  await prisma.billType.createMany({ data: [
+    { id: 'overdue-flat-1', rtId: 'rt-overdue-1', name: 'Overdue Flat', chargeType: 'Flat', ratePerUnit: '100' },
+    { id: 'overdue-water-1', rtId: 'rt-overdue-1', name: 'Overdue Water', chargeType: 'Variable', ratePerUnit: '10' },
+    { id: 'overdue-flat-2', rtId: 'rt-overdue-2', name: 'Overdue Flat', chargeType: 'Flat', ratePerUnit: '100' },
+    { id: 'overdue-water-2', rtId: 'rt-overdue-2', name: 'Overdue Water', chargeType: 'Variable', ratePerUnit: '10' },
+  ] });
+  const overdueToken1 = await login('overdue-user-1', password);
+  const overdueToken2 = await login('overdue-user-2', password);
+  const asOverdue1 = (route: string, method = 'GET', body?: unknown) => request(overdueToken1, route, method, body);
+  const asOverdue2 = (route: string, method = 'GET', body?: unknown) => request(overdueToken2, route, method, body);
+
+  assert.equal((await asOverdue1('/billing/initialize', 'POST', { period: '2020-01' })).status, 201);
+  assert.equal((await asOverdue2('/billing/initialize', 'POST', { period: '2020-01' })).status, 201);
+  const billRows = z.object({
+    ok: z.literal(true),
+    data: z.array(z.object({
+      id: z.string(), rtId: z.string(), billTypeId: z.string(), paymentStat: z.string(),
+    })),
+  });
+  const kpiSchema = z.object({
+    ok: z.literal(true),
+    data: z.object({
+      totalBilled: z.number(), totalCollected: z.number(), totalArrears: z.number(),
+      paidCount: z.number(), pendingCount: z.number(), overdueCount: z.number(), totalCount: z.number(),
+    }),
+  });
+  const rt1Records = await json(await asOverdue1('/billing/records?period=2020-01'), billRows);
+  const rt2Records = await json(await asOverdue2('/billing/records?period=2020-01'), billRows);
+  assert.equal(rt1Records.data.length, 2);
+  assert.equal(rt2Records.data.length, 2);
+  assert.ok(rt1Records.data.every((row) => row.rtId === 'rt-overdue-1' && row.paymentStat === 'Overdue'));
+  assert.ok(rt2Records.data.every((row) => row.rtId === 'rt-overdue-2' && row.paymentStat === 'Overdue'));
+  const rt1Kpi = await json(await asOverdue1('/dashboard?period=2020-01'), kpiSchema);
+  const rt2Kpi = await json(await asOverdue2('/dashboard?period=2020-01'), kpiSchema);
+  assert.equal(rt1Kpi.data.totalBilled, 100);
+  assert.equal(rt1Kpi.data.totalArrears, 100);
+  assert.equal(rt1Kpi.data.overdueCount, 2);
+  assert.equal(rt2Kpi.data.totalBilled, 100);
+  assert.equal(rt2Kpi.data.totalArrears, 100);
+  assert.equal(rt2Kpi.data.overdueCount, 2);
+
+  const rt1Flat = rt1Records.data.find((row) => row.billTypeId === 'overdue-flat-1')!;
+  const rt2Flat = rt2Records.data.find((row) => row.billTypeId === 'overdue-flat-2')!;
+  assert.equal((await asOverdue1(`/billing/pay/${rt1Flat.id}`, 'PUT')).status, 200);
+  const rt1After = await json(await asOverdue1('/dashboard?period=2020-01'), kpiSchema);
+  const rt2After = await json(await asOverdue2('/dashboard?period=2020-01'), kpiSchema);
+  assert.equal(rt1After.data.totalArrears, 0);
+  assert.equal(rt1After.data.totalCollected, 100);
+  assert.equal(rt1After.data.paidCount, 1);
+  assert.equal(rt1After.data.overdueCount, 1);
+  assert.equal(rt2After.data.totalArrears, 100);
+  assert.equal(rt2After.data.totalCollected, 0);
+  assert.equal(rt2After.data.paidCount, 0);
+  assert.equal(rt2After.data.overdueCount, 2);
+  const rt2Stored = await prisma.billRecord.findUniqueOrThrow({ where: { id: rt2Flat.id } });
+  assert.equal(rt2Stored.paymentStat, 'Pending');
+});

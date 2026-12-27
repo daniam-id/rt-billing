@@ -60,6 +60,25 @@ function now(): string {
   return new Date().toISOString();
 }
 
+const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+function overdueCutoff(periodMonth: string): number | null {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(periodMonth);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const nextYear = month === 12 ? year + 1 : year;
+  const nextMonth = month === 12 ? 1 : month + 1;
+  return Date.UTC(nextYear, nextMonth - 1, 11, 0, 0, 0, 0) - WIB_OFFSET_MS;
+}
+
+function effectivePaymentStat(record: DemoRecord, at: Date = new Date()): DemoRecord['paymentStat'] {
+  if (record.paymentStat !== 'Pending') return record.paymentStat;
+  const cutoff = overdueCutoff(record.periodMonth);
+  if (cutoff === null) return record.paymentStat;
+  return at.getTime() >= cutoff ? 'Overdue' : 'Pending';
+}
+
 function seed(): DemoDbShape {
   const t = now();
   const households: DemoHousehold[] = [
@@ -231,10 +250,11 @@ export const demoDb = {
     return type;
   },
 
-  listRecords(period?: string): DemoRecord[] {
+  listRecords(period?: string, at: Date = new Date()): DemoRecord[] {
     return db()
       .records.filter((r) => (period ? r.periodMonth === period : true))
-      .sort((a, b) => a.periodMonth.localeCompare(b.periodMonth));
+      .sort((a, b) => a.periodMonth.localeCompare(b.periodMonth))
+      .map((r) => ({ ...r, paymentStat: effectivePaymentStat(r, at) }));
   },
   getRecord(id: string): DemoRecord | undefined {
     return db().records.find((r) => r.id === id);
@@ -281,7 +301,7 @@ export const demoDb = {
     commit();
     return { deleted, period };
   },
-  updateMeter(id: string, initial: number, final: number, notes?: string | null): DemoRecord {
+  updateMeter(id: string, initial: number, final: number, notes?: string | null, at: Date = new Date()): DemoRecord {
     const r = db().records.find((x) => x.id === id);
     if (!r) throw new Error('Record not found');
     if (r.paymentStat === 'Paid') throw new Error('Paid meters are read-only');
@@ -299,7 +319,7 @@ export const demoDb = {
       updatedAt: now(),
     });
     commit();
-    return r;
+    return { ...r, paymentStat: effectivePaymentStat(r, at) };
   },
   markPaid(id: string): DemoRecord {
     const r = db().records.find((x) => x.id === id);
@@ -316,7 +336,7 @@ export const demoDb = {
   listAvailablePeriods(): string[] {
     return Array.from(new Set(db().records.map((r) => r.periodMonth))).sort().reverse();
   },
-  computeKpi(period: string): {
+  computeKpi(period: string, at: Date = new Date()): {
     period: string;
     totalBilled: number;
     totalCollected: number;
@@ -336,12 +356,13 @@ export const demoDb = {
     let totalArrears = 0;
     for (const r of recs) {
       totalBilled += r.totalAmount;
-      if (r.paymentStat === 'Paid') {
+      const status = effectivePaymentStat(r, at);
+      if (status === 'Paid') {
         totalCollected += r.totalAmount;
         paidCount++;
       }
-      if (r.paymentStat === 'Pending') pendingCount++;
-      if (r.paymentStat === 'Overdue') { overdueCount++; totalArrears += r.totalAmount; }
+      if (status === 'Pending') pendingCount++;
+      if (status === 'Overdue') { overdueCount++; totalArrears += r.totalAmount; }
     }
     const collectionRate = totalBilled > 0 ? totalCollected / totalBilled : 0;
     return {
