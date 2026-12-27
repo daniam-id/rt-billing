@@ -16,22 +16,63 @@ test('production build requires an explicit origin and indexing is opt-in', () =
   expect(() => config({ ...web, INDEX_PUBLIC_SITE: 'true', NEXT_PUBLIC_SITE_URL: '' })).toThrow(/NEXT_PUBLIC_SITE_URL/);
 });
 
-test('landing offers registration only after confirmation and recovers from failure', async ({ page }) => {
+test('landing shows a neutral fallback while registration status is pending', async ({ page }) => {
+  let release: (() => void) | undefined;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/auth/registration', async route => {
+    await held;
+    await route.fulfill({ json: { ok: true, data: { open: true } } });
+  });
+  await page.goto('/');
+  const main = page.locator('main');
+  await expect(main.getByRole('link', { name: 'Masuk' })).toBeVisible();
+  await expect(main.getByRole('link', { name: 'Cara kerja' })).toHaveAttribute('href', '#cara-kerja');
+  await expect(main.getByRole('link', { name: 'Daftar RT' })).toHaveCount(0);
+  await expect(page.getByText(/Pendaftaran RT sedang ditutup|Status pendaftaran/)).toHaveCount(0);
+  release?.();
+  await expect(main.getByRole('link', { name: 'Daftar RT' })).toHaveAttribute('href', '/daftar/');
+  await expect(main.getByRole('link', { name: 'Cara kerja' })).toHaveCount(0);
+});
+
+test('landing hides registration when the API reports it closed', async ({ page }) => {
+  await page.route('**/auth/registration', route => route.fulfill({ json: { ok: true, data: { open: false } } }));
+  await page.goto('/');
+  await expect(page.getByText('Pendaftaran RT sedang ditutup.').first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Daftar RT' })).toHaveCount(0);
+  await expect(page.locator('main').getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/login/');
+  await expect(page.locator('main').getByRole('link', { name: 'Cara kerja' })).toHaveAttribute('href', '#cara-kerja');
+});
+
+test('landing reports an unavailable status and recovers when the check is retried', async ({ page }) => {
   let open: boolean | undefined;
   await page.route('**/auth/registration', route => open === undefined
     ? route.abort() : route.fulfill({ json: { ok: true, data: { open } } }));
   await page.goto('/');
   const register = page.getByRole('link', { name: 'Daftar RT' });
-  await expect(page.getByText(/Status pendaftaran belum/).first()).toBeVisible();
+  await expect(page.getByText(/Status pendaftaran belum bisa diperiksa/).first()).toBeVisible();
   await expect(register).toHaveCount(0);
   open = false;
   await page.getByRole('button', { name: 'Coba lagi' }).first().click();
-  await expect(page.getByText(/Pendaftaran RT sedang ditutup/).first()).toBeVisible();
+  await expect(page.getByText('Pendaftaran RT sedang ditutup.').first()).toBeVisible();
+  await expect(page.getByText(/Status pendaftaran belum bisa diperiksa/)).toHaveCount(0);
   await expect(register).toHaveCount(0);
   open = true;
   await page.reload();
+  await expect(register).toHaveCount(2);
   await register.first().click();
   await expect(page).toHaveURL(/\/daftar\/$/);
+});
+
+test('landing without JavaScript offers only the static Masuk and Cara kerja links', async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL, javaScriptEnabled: false, reducedMotion: 'reduce', viewport: { width: 390, height: 844 } });
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Daftar RT' })).toHaveCount(0);
+  await expect(page.getByText(/Pendaftaran RT sedang ditutup|Status pendaftaran/)).toHaveCount(0);
+  await expect(page.locator('main').getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/login/');
+  await expect(page.locator('main').getByRole('link', { name: 'Cara kerja' })).toHaveAttribute('href', '#cara-kerja');
+  await expect(page.locator('#layanan').getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/login/');
+  await expect(page.locator('#layanan').getByRole('link', { name: 'Cara kerja' })).toHaveAttribute('href', '#cara-kerja');
+  await page.close();
 });
 
 for (const javaScriptEnabled of [false, true]) {
@@ -169,7 +210,7 @@ for (const javaScriptEnabled of [false, true]) {
   });
 }
 
-for (const width of [1440, 390]) {
+for (const width of [1440, 1024, 768, 390, 320]) {
   test(`landing has no horizontal overflow at ${width}px`, async ({ browser, baseURL }) => {
     const page = await browser.newPage({ baseURL, reducedMotion: 'reduce', viewport: { width, height: 900 } });
     await page.route('**/auth/registration', route => route.fulfill({ json: { ok: true, data: { open: true } } }));
@@ -197,6 +238,22 @@ for (const width of [1440, 390]) {
   });
 }
 
+for (const width of [320, 390, 768]) {
+  test(`story arrows leave room before the next step title at ${width}px`, async ({ browser, baseURL }) => {
+    const page = await browser.newPage({ baseURL, reducedMotion: 'reduce', viewport: { width, height: 900 } });
+    await page.route('**/auth/registration', route => route.fulfill({ json: { ok: true, data: { open: false } } }));
+    await page.goto('/');
+    const gaps = await page.locator('#cara-kerja ol > li').evaluateAll((items) => items.slice(0, 2).map((li, index) => {
+      const arrow = li.querySelector('svg')!.getBoundingClientRect();
+      const nextTitle = items[index + 1]!.querySelector('h3')!.getBoundingClientRect();
+      return Math.round(nextTitle.top - arrow.bottom);
+    }));
+    expect(gaps).toHaveLength(2);
+    for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(16);
+    await page.close();
+  });
+}
+
 test('collection bar fills once when scrolled into view', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -216,8 +273,15 @@ for (const javaScriptEnabled of [false, true]) {
     const preview = page.locator('#pratinjau');
     const bills = preview.getByRole('listitem');
     await expect(bills).toHaveCount(3);
-    await expect(bills.first()).toContainText('Rumah A-07');
-    await expect(bills.first()).toContainText('Rp87.500');
+    await expect(bills.nth(0)).toContainText('Rumah A-07');
+    await expect(bills.nth(0)).toContainText('Lunas');
+    await expect(bills.nth(0)).toContainText('Rp87.500');
+    await expect(bills.nth(1)).toContainText('Rumah A-02');
+    await expect(bills.nth(1)).toContainText('Belum dibayar');
+    await expect(bills.nth(1)).toContainText('Rp25.000');
+    await expect(bills.nth(2)).toContainText('Rumah A-03');
+    await expect(bills.nth(2)).toContainText('Tunggakan');
+    await expect(bills.nth(2)).toContainText('Rp52.500');
     await expect(preview.getByText(/mencakup kelima tagihan/)).toBeVisible();
     const toggle = preview.locator('summary');
     await expect(toggle).toHaveAccessibleName('Lihat 2 tagihan lainnya');
@@ -225,7 +289,8 @@ for (const javaScriptEnabled of [false, true]) {
     await expect(toggle).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(bills).toHaveCount(5);
-    await expect(bills.nth(3)).toContainText('Rp52.500');
+    await expect(bills.nth(3)).toContainText('Rumah A-01');
+    await expect(bills.nth(3)).toContainText('Rp50.000');
     await expect(bills.last()).toContainText('B-01');
     await expect(preview.locator('[data-kpi="total"]')).toHaveText('Rp265.000');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

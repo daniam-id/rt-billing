@@ -38,6 +38,7 @@
 | 2026-12-27 | Review fix 1 CI pin | Pinned CI verify runner to `ubuntu-24.04` because Playwright 1.57 does not support Chromium on `ubuntu26.04` (`ubuntu-latest`). |
 | 2026-12-27 | Public readiness | Revised the A-07 ledger story and responsive GSAP, registration-aware actions, Indonesian admin labels, payment review, static export metadata and origin validation on feat/public-readiness-ui. See verification notes below. |
 | 2026-12-27 | Payment test flake | Waited for the failed status check (`Pemeriksaan gagal`) to settle before clearing `recordsError` in admin.spec.ts "response lost after save"; 20/20 repeats, full suite (web 87 + 2 e2e, API 85, backup 2), typecheck, lint and build (15 static pages) pass. |
+| 2026-12-27 | Landing finishing | Mobile preview shows one Lunas, one Belum dibayar and one Tunggakan bill first; story arrows clear the next step title; registration CTA falls back to Masuk while status is pending or failing, shows Daftar RT only when open, and uses honest retry copy. Public tests extended; full suite (web 96 + 2 e2e, API 85, backup 2, python 2), typecheck, lint and build (15 static pages) pass. |
 
 ---
 
@@ -404,3 +405,12 @@ After `npm install` and `docker compose up --build`, run:
 
 - Tes transisi halaman, modal yang dibuka ulang di tengah animasi keluar, dan fade hapus warga di `apps/admin-web/tests/motion-lenis.spec.ts` tidak lagi mengambil satu sampel setelah jeda tetap. Ketiganya memasang sampler `MutationObserver` pada atribut `style` elemen sebelum aksi: transisi halaman harus terlihat opacity < 1 dan transform non-none lalu kembali ke opacity 1 / transform none; modal membuka ulang tombol Tambah warga dari dalam halaman saat dialog masih terbuka dan opacity < 1; fade hapus warga harus terlihat sebelum baris hilang.
 - Verifikasi: masing-masing tes lulus 10/10 pengulangan, seluruh `motion-lenis.spec.ts` lulus 16/16, `npm test` lulus (admin-web 87 unit + 2 e2e onboarding, API 85, backup 2), typecheck, lint, dan build (15 halaman statis) lulus. `npm run test:acceptance` belum terverifikasi karena Podman tidak tersedia.
+
+## 2026-12-27 — Landing finishing
+
+- `DashboardPreviewSection`: mobile bills now follow a mobile-specific order (`mobileRows`: A-07 Lunas, A-02 Belum dibayar, A-03 Tunggakan, then A-01 and B-01 Lunas in the native `details`), so the first three rows cover all three states. Desktop table order and all five rows and totals are unchanged; the summary still binds to all five rows.
+- `PreviewSection`: the stacked story gets `gap-12` and the vertical arrow moves to `-bottom-7`, leaving a 20px gap before the next step title at 320, 390 and 768px; desktop arrow position is unchanged.
+- `shared.tsx`: `RegistrationActions` now shows `Daftar RT` only after the API confirms `open === true`; pending, failed and no-JS states show `Masuk` as the primary action with the `Cara kerja` reveal link, closed shows the closure notice, and failure uses the honest message `Status pendaftaran belum bisa diperiksa. Coba lagi`. The status line reserves its height so the CTA row does not shift. No auth or billing logic changed.
+- `tests/public.spec.ts`: added tests for the pending (held request), closed, failure/retry, and no-JS states; updated the mobile bill expectations; added 320/390/768 arrow-spacing tests; expanded the width check to 320/390/768/1024/1440.
+- Verification: `npm test` passed (admin-web 96 unit + 2 e2e onboarding, API 85, backup 2, python 2); `npm run typecheck`, `npm run lint`, and `npm run build` with `NEXT_PUBLIC_API_URL=https://api.example.org` / `NEXT_PUBLIC_SITE_URL=https://example.org` passed (15 static pages). Screenshots at 1440/390 and the 320/390/768 story steps are under `~/.capy/artifacts/captain-rt-billing/renders/RTBI-38/`. Keyboard checks passed with JS on/off, including the FAQ details and the mobile bill disclosure; the six offline focus targets show a visible outline. `npm run test:acceptance` remains unverified because Podman is absent.
+- Owner information still needed before public promotion: manager identity, support contact, privacy policy, terms of service, and free-trial terms. The footer keeps its honest placeholder.
