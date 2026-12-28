@@ -55,22 +55,28 @@ export function Actions({ inverse = false }: { inverse?: boolean }) {
 function RegistrationActions({ inverse }: { inverse: boolean }) {
   const registration = useRegistration();
   const open = registration.isSuccess && registration.data.open === true;
+  const closed = registration.isSuccess && registration.data.open === false;
   return (
     <div className={inverse ? '[&_a:focus-visible]:outline-white [&_button:focus-visible]:outline-white' : 'min-h-[76px]'}>
       <div className="flex items-center gap-3">
         {open ? (
-          <CTAButton inverse={inverse} label="Daftar RT" href="/daftar/" />
+          <>
+            <CTAButton inverse={inverse} label="Daftar RT" href="/daftar/" />
+            <CTAButton inverse={inverse} label="Masuk" href="/login/" variant="secondary" />
+          </>
         ) : (
-          <a className={`inline-flex min-h-11 w-[106px] items-center justify-center font-medium hover:underline ${inverse ? 'text-white' : 'text-sm text-brand'}`} href="#cara-kerja">
-            Cara kerja
-          </a>
+          <>
+            <CTAButton inverse={inverse} label="Masuk" href="/login/" />
+            <a className={`inline-flex min-h-11 items-center justify-center font-medium hover:underline ${inverse ? 'text-white' : 'text-sm text-brand'}`} href="#cara-kerja">
+              Cara kerja
+            </a>
+          </>
         )}
-        <CTAButton inverse={inverse} label="Masuk" href="/login/" variant="secondary" />
       </div>
-      <p role="status" className={inverse ? 'mt-2 empty:hidden' : 'mt-2 text-sm text-text-secondary'}>
+      <p role="status" className={inverse ? 'mt-2 min-h-6 text-sm' : 'mt-2 min-h-6 text-sm text-text-secondary'}>
         {registration.isError ? (
-          <>Status pendaftaran belum tersedia. <button disabled={registration.isFetching} className="underline disabled:cursor-not-allowed" onClick={() => registration.refetch()}>Coba lagi</button></>
-        ) : registration.isSuccess && !open ? 'Pendaftaran RT sedang ditutup.' : null}
+          <>Status pendaftaran belum bisa diperiksa. <button disabled={registration.isFetching} className="underline disabled:cursor-not-allowed" onClick={() => registration.refetch()}>Coba lagi</button></>
+        ) : closed ? 'Pendaftaran RT sedang ditutup.' : null}
       </p>
     </div>
   );

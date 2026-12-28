@@ -21,6 +21,7 @@ const arrears = rows.filter((row) => row.status === 'Tunggakan').reduce((sum, ro
 const paidCount = rows.filter((row) => row.status === 'Lunas').length;
 const pending = rows.filter((row) => row.status === 'Belum dibayar').reduce((sum, row) => sum + row.amount, 0);
 const rate = collected / total;
+const mobileRows = [rows[0], rows[2], rows[3], rows[1], rows[4]];
 
 function formatRupiah(value: number): string {
   return `Rp${String(value).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
@@ -142,13 +143,13 @@ export function DashboardPreviewSection() {
           </div>
           <p className="border-b px-4 py-3 text-sm font-medium">{paidCount} lunas dari {rows.length} tagihan</p>
           <div className="lg:hidden">
-            <MobileBills bills={rows.slice(0, 3)} />
+            <MobileBills bills={mobileRows.slice(0, 3)} />
             <details className="group border-t">
               <summary className="flex min-h-12 cursor-pointer list-none items-center justify-center font-medium text-brand-active focus-visible:outline-offset-[-3px] [&::-webkit-details-marker]:hidden">
                 <span className="group-open:hidden">Lihat 2 tagihan lainnya</span>
                 <span className="hidden group-open:inline">Sembunyikan 2 tagihan</span>
               </summary>
-              <MobileBills bills={rows.slice(3)} />
+              <MobileBills bills={mobileRows.slice(3)} />
             </details>
           </div>
           <table className="hidden w-full lg:table">

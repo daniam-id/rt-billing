@@ -41,7 +41,7 @@ export function PreviewSection() {
           <h2 className="max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">Dari catatan lepas ke buku pembayaran.</h2>
           <p className="text-base text-text-secondary">Rumah A-07 · Data ilustrasi</p>
         </div>
-        <ol className="mx-auto mt-9 grid max-w-md gap-10 tabular-nums lg:max-w-none lg:grid-cols-3 lg:gap-12">
+        <ol className="mx-auto mt-9 grid max-w-md gap-12 tabular-nums lg:max-w-none lg:grid-cols-3">
           <li className="relative">
             <StepTitle number="01">Satukan catatan</StepTitle>
             <div data-visual className="relative my-5 h-56 font-medium">
@@ -107,7 +107,7 @@ function StepTitle({ number, children }: { number: string; children: string }) {
       <span className="font-mono text-brand">{number}</span>
       {children}
       {number !== '03' && (
-        <svg aria-hidden="true" className="absolute -bottom-8 left-0 h-6 w-6 rotate-90 text-brand lg:-right-9 lg:left-auto lg:top-32 lg:rotate-0" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" fill="none">
+        <svg aria-hidden="true" className="absolute -bottom-7 left-0 h-6 w-6 rotate-90 text-brand lg:-right-9 lg:left-auto lg:top-32 lg:rotate-0" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" fill="none">
           <path d="M1 12h20m-7-7 7 7-7 7" />
         </svg>
       )}
