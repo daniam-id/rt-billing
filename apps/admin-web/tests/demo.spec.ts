@@ -22,7 +22,7 @@ test('demo rates keep historical meter snapshots and payment timestamps', async 
   expect(metered).toMatchObject({ ratePerUnitSnapshot: 3500 });
   const paidAt = demoDb.markPaid(record.id).paidAt;
   expect(demoDb.markPaid(record.id).paidAt).toBe(paidAt);
-  expect(() => demoDb.updateMeter(record.id, 10, 12)).toThrow(/Paid/);
+  expect(() => demoDb.updateMeter(record.id, 10, 12)).toThrow(/sudah lunas/);
   expect(demoDb.computeKpi('2099-01')).toMatchObject({ totalArrears: 0, overdueCount: 0, pendingCount: 11 });
   const { data } = await client.get('/api/v1/bill-types');
   expect(data.data.find((t: { id: string }) => t.id === 'bt-3')).toMatchObject({ ratePerUnit: '9000', isActive: false });

@@ -260,11 +260,11 @@ export const demoAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
   }
 
   const response: AxiosResponse = {
-    data: { ok: false, error: `Demo route not found: ${method} ${path}` },
+    data: { ok: false, error: `Fitur tidak tersedia di mode demo: ${method} ${path}` },
     status: 404,
     statusText: 'Not Found',
     headers: {},
     config,
   };
-  throw new AxiosError('Demo route not found', '404', config, undefined, response);
+  throw new AxiosError('Fitur tidak tersedia di mode demo', '404', config, undefined, response);
 };
