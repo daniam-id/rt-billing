@@ -750,6 +750,18 @@ test('meter run records house after house from the keyboard and keeps skipped on
   expect(state.meterWrites).toEqual([{ initialMeter: 5, finalMeter: 8 }, { initialMeter: 120, finalMeter: 130 }]);
 });
 
+test('meter run starts on the closing meter when the opening one is known', async ({ page }) => {
+  const state = await fixture(page);
+  state.records.find((r) => r.id === 'water-1')!.initialMeter = 115 as never;
+  await dashboard(page);
+  await page.getByRole('button', { name: 'Catat meter (1)' }).click();
+  await expect(page.getByRole('dialog').getByLabel('Meter akhir')).toBeFocused();
+  await page.keyboard.type('128');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog').getByRole('status')).toHaveText('1 dari 1 meter tersimpan.');
+  expect(state.meterWrites).toEqual([{ initialMeter: 115, finalMeter: 128 }]);
+});
+
 test('ninety houses start closed, and search opens the match', async ({ page }) => {
   const state = await fixture(page);
   const flat = state.records[0]!;

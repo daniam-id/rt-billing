@@ -90,11 +90,11 @@ export function MeterRun({ records, onClose }: { records: BillRecord[]; onClose:
         <div className="grid grid-cols-2 gap-3">
           <label className="font-medium text-text-secondary">
             Meter awal
-            <Input id={`${id}-initial`} {...field} value={draft.initial} onChange={(e) => change({ initial: e.target.value })} />
+            <Input id={`${id}-initial`} {...field} data-autofocus={draft.initial === '' || undefined} value={draft.initial} onChange={(e) => change({ initial: e.target.value })} />
           </label>
           <label className="font-medium text-text-secondary">
             Meter akhir
-            <Input id={`${id}-final`} {...field} enterKeyHint="next" value={draft.final} onChange={(e) => change({ final: e.target.value })} />
+            <Input id={`${id}-final`} {...field} data-autofocus={draft.initial !== '' || undefined} enterKeyHint="next" value={draft.final} onChange={(e) => change({ final: e.target.value })} />
           </label>
         </div>
         <p className="min-h-5 tabular-nums text-text-secondary">
@@ -106,7 +106,7 @@ export function MeterRun({ records, onClose }: { records: BillRecord[]; onClose:
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="ghost" onClick={() => go(index - 1)} disabled={index === 0 || update.isPending}>Sebelumnya</Button>
           <Button type="button" variant="secondary" onClick={() => go(index + 1)} disabled={update.isPending}>Lewati</Button>
-          <Button type="submit" className="ml-auto" disabled={update.isPending}>{update.isPending ? 'Menyimpan…' : 'Simpan dan lanjut'}</Button>
+          <Button type="submit" className="ml-auto max-sm:order-first max-sm:w-full" disabled={update.isPending}>{update.isPending ? 'Menyimpan…' : 'Simpan dan lanjut'}</Button>
         </div>
       </form>
     </Modal>
