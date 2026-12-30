@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { BillRecord } from '@/hooks/useBilling';
 import { getErrorMessage, useUpdateMeter } from '@/hooks/useMutations';
+import { useMeterDrafts } from '@/context/useMeterDrafts';
 import { formatIDR, meterSchema, meterTotal } from '@/lib/billing';
 import { Button, Input } from './ui';
 import { FadeIn } from './motion/FadeIn';
@@ -11,13 +12,17 @@ export function MeterEditor({
   record,
   disabled,
   onDirtyChange,
+  onSaved,
 }: {
   record: BillRecord;
   disabled?: boolean;
   onDirtyChange: (dirty: boolean) => void;
+  onSaved: () => void;
 }) {
-  const [initial, setInitial] = useState(record.initialMeter?.toString() ?? '');
-  const [final, setFinal] = useState(record.finalMeter?.toString() ?? '');
+  const draft = useMeterDrafts((state) => state.drafts[record.id]);
+  const { set: setDraft, remove: removeDraft } = useMeterDrafts.getState();
+  const initial = draft?.initial ?? record.initialMeter?.toString() ?? '';
+  const final = draft?.final ?? record.finalMeter?.toString() ?? '';
   const [error, setError] = useState<string | null>(null);
   const update = useUpdateMeter();
   const dirty = initial !== (record.initialMeter?.toString() ?? '') || final !== (record.finalMeter?.toString() ?? '');
@@ -54,7 +59,19 @@ export function MeterEditor({
       setError('Gunakan bilangan bulat 0–2147483647. Meter akhir tidak boleh kurang dari meter awal.');
       return;
     }
-    update.mutate({ id: record.id, ...values.data }, { onError: (e) => setError(getErrorMessage(e)) });
+    update.mutate({ id: record.id, ...values.data }, {
+      onSuccess: () => {
+        removeDraft(record.id);
+        onSaved();
+      },
+      onError: (e) => setError(getErrorMessage(e)),
+    });
+  }
+
+  function saveOnEnter(event: React.KeyboardEvent) {
+    if (event.key !== 'Enter' || !dirty || disabled || update.isPending) return;
+    event.preventDefault();
+    save();
   }
 
   const errorId = `meter-error-${record.id}`;
@@ -69,7 +86,8 @@ export function MeterEditor({
             max={2147483647}
             step={1}
             value={initial}
-            onChange={(e) => setInitial(e.target.value)}
+            onChange={(e) => setDraft(record.id, { initial: e.target.value, final })}
+            onKeyDown={saveOnEnter}
             disabled={disabled || update.isPending}
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
@@ -84,7 +102,8 @@ export function MeterEditor({
             max={2147483647}
             step={1}
             value={final}
-            onChange={(e) => setFinal(e.target.value)}
+            onChange={(e) => setDraft(record.id, { initial, final: e.target.value })}
+            onKeyDown={saveOnEnter}
             disabled={disabled || update.isPending}
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}

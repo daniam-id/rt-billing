@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useBillingRecords } from '@/hooks/useBilling';
 import { PeriodSelector } from '@/components/PeriodSelector';
+import { PaymentHistory } from '@/components/PaymentHistory';
 import { QueryStatus } from '@/components/QueryStatus';
 import { TableSkeleton, TransactionTable } from '@/components/TransactionTable';
 import { PageHeader } from '@/components/ui';
@@ -30,6 +31,7 @@ export default function LedgerPage() {
       {period && records.data !== undefined && (
         <TransactionTable key={period} records={records.data} readOnly stale={records.isError} />
       )}
+      {period && <PaymentHistory period={period} />}
     </div>
   );
 }

@@ -97,6 +97,7 @@ async function fixture(
       if (state.periodsError) return fail(route, state.periodsError, `Fixture ${state.periodsError}`);
       return fulfill(route, state.periods);
     }
+    if (path.endsWith('/billing/events')) return fulfill(route, []);
     if (path.endsWith('/billing/records')) return fulfill(route, []);
     if (path.endsWith('/dashboard')) {
       return fulfill(route, { period: url.searchParams.get('period'), totalBilled: 0, totalCollected: 0, totalArrears: 0, collectionRate: 0, paidCount: 0, pendingCount: 0, overdueCount: 0, totalCount: 0 });

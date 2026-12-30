@@ -13,7 +13,7 @@ const faqs: { question: string; answer: ReactNode }[] = [
   },
   {
     question: 'Bisakah periode lunas di-reset?',
-    answer: 'Tidak. Reset hanya menghapus periode yang belum punya tagihan lunas. Tagihan lunas tetap tersimpan sebagai riwayat.',
+    answer: 'Tidak. Reset hanya berlaku untuk periode yang belum pernah memiliki pembayaran. Pembayaran yang salah dicatat dapat dibatalkan satu per satu dengan alasan.',
   },
   {
     question: 'Bagaimana jika lupa password?',

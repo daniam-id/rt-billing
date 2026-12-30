@@ -71,6 +71,7 @@ async function adminFixture(page: Page, options: FixtureOptions = {}) {
           };
       return fulfill(route, data);
     }
+    if (path.endsWith('/billing/events')) return fulfill(route, []);
     if (path.endsWith('/billing/records')) return fulfill(route, state.records);
     if (path.endsWith('/households')) {
       if (method === 'GET') return fulfill(route, state.households);

@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import { useDashboard, useBillingRecords } from '@/hooks/useBilling';
-import { useInitializePeriod, useResetPeriod, getErrorMessage } from '@/hooks/useMutations';
+import { useHouseholds } from '@/hooks/useHouseholds';
+import { useCompletePeriod, useInitializePeriod, useResetPeriod, getErrorMessage } from '@/hooks/useMutations';
 import { KPIGrid, KPISkeleton } from '@/components/KPIGrid';
 import { TableSkeleton, TransactionTable } from '@/components/TransactionTable';
 import { PeriodSelector, currentPeriod } from '@/components/PeriodSelector';
 import { GettingStarted } from '@/components/GettingStarted';
 import { Alert, Button, PageHeader } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { MeterRun, needsReading } from '@/components/MeterRun';
 import { QueryStatus } from '@/components/QueryStatus';
 
 export default function DashboardPage() {
@@ -24,6 +26,12 @@ export default function DashboardPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
+  const [meterRun, setMeterRun] = useState(false);
+  const complete = useCompletePeriod();
+  const households = useHouseholds();
+  const billed = new Set(records.data?.map((record) => record.householdId));
+  const unbilled = records.data?.length ? households.data?.filter((h) => h.status === 'Active' && !billed.has(h.id)) ?? [] : [];
+  const waitingMeters = needsReading(records.data ?? []).length;
 
   const hasPaid = records.data?.some((record) => record.paymentStat === 'Paid') ?? false;
 
@@ -33,6 +41,15 @@ export default function DashboardPage() {
     setActionMsg(null);
     initialize.mutate(period, {
       onSuccess: (data) => setActionMsg(`Berhasil membuat ${data.created} tagihan untuk ${data.periodMonth}.`),
+      onError: (e) => setActionError(getErrorMessage(e)),
+    });
+  }
+
+  function onComplete() {
+    setActionError(null);
+    setActionMsg(null);
+    complete.mutate(period, {
+      onSuccess: (data) => setActionMsg(`${data.created} tagihan ditambahkan untuk ${data.households} rumah. Tagihan lain tidak berubah.`),
       onError: (e) => setActionError(getErrorMessage(e)),
     });
   }
@@ -116,10 +133,27 @@ export default function DashboardPage() {
       </section>
 
       <section className="space-y-3">
-        <div>
-          <h2 className="text-base font-semibold text-text-primary">Tagihan dan pembayaran</h2>
-          <p className="text-sm text-text-secondary">Periksa nominal dan status pembayaran setiap rumah.</p>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-text-primary">Tagihan dan pembayaran</h2>
+            <p className="text-sm text-text-secondary">Periksa nominal dan status pembayaran setiap rumah.</p>
+          </div>
+          {waitingMeters > 0 && (
+            <Button variant="secondary" onClick={() => setMeterRun(true)} disabled={records.isError}>Catat meter ({waitingMeters})</Button>
+          )}
         </div>
+        {unbilled.length > 0 && (
+          <Alert tone="info">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="min-w-0 break-words">
+                {unbilled.length} warga aktif belum memiliki tagihan periode ini: {unbilled.slice(0, 3).map((h) => h.houseNumber).join(', ')}{unbilled.length > 3 ? `, dan ${unbilled.length - 3} lainnya` : ''}.
+              </p>
+              <Button variant="secondary" onClick={onComplete} disabled={complete.isPending || records.isError}>
+                {complete.isPending ? 'Menambahkan…' : 'Tambahkan tagihan'}
+              </Button>
+            </div>
+          </Alert>
+        )}
         <QueryStatus
           label="transaksi"
           query={records}
@@ -131,10 +165,12 @@ export default function DashboardPage() {
         )}
       </section>
 
+      {meterRun && records.data && <MeterRun records={records.data} onClose={() => setMeterRun(false)} />}
+
       <ConfirmDialog
         open={resetOpen}
         title={`Atur ulang periode ${period}?`}
-        description="Semua tagihan yang belum dibayar pada periode ini akan dihapus. Periode dengan pembayaran lunas tidak dapat diatur ulang."
+        description="Semua tagihan yang belum dibayar pada periode ini akan dihapus. Periode yang pernah memiliki pembayaran tidak dapat diatur ulang."
         confirmLabel="Atur ulang periode"
         pendingLabel="Mengatur ulang…"
         pending={reset.isPending}

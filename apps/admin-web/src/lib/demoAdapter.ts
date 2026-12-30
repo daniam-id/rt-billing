@@ -149,6 +149,37 @@ const routes: Route[] = [
     },
   },
   {
+    method: 'POST',
+    pattern: /^\/api\/v1\/billing\/complete$/,
+    handle: (_p, body) => {
+      try {
+        const data = demoDb.completePeriod((body as { period: string }).period);
+        return { ok: true, data: { periodMonth: data.period, created: data.created, households: data.households } };
+      } catch (e) {
+        throw new HttpErr(409, (e as Error).message);
+      }
+    },
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/v1\/billing\/void\/(.+)$/,
+    handle: (p, body) => {
+      try {
+        return { ok: true, data: buildRecord(demoDb.voidPayment(p[1]!, (body as { reason: string }).reason)) };
+      } catch (e) {
+        throw new HttpErr(409, (e as Error).message);
+      }
+    },
+  },
+  {
+    method: 'GET',
+    pattern: /^\/api\/v1\/billing\/events$/,
+    handle: (_p, _b, query) => ({
+      ok: true,
+      data: demoDb.listEvents(query.period!).map((event) => ({ ...event, amount: String(event.amount), billRecord: buildRecord(event.billRecord) })),
+    }),
+  },
+  {
     method: 'GET',
     pattern: /^\/api\/v1\/billing\/records$/,
     handle: (_p, _b, query) => {

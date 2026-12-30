@@ -51,7 +51,7 @@ export function usePaymentState(id: string) {
   return attempts[attempts.length - 1];
 }
 
-export function useMarkPaid(id: string) {
+export function useMarkPaid(id: string, onPaid?: () => void) {
   const qc = useQueryClient();
   return useMutation({
     mutationKey: ['billing', 'payment', id],
@@ -68,6 +68,42 @@ export function useMarkPaid(id: string) {
         rows?.map((row) => row.id === record.id ? { ...row, ...record } : row));
       void qc.invalidateQueries({ queryKey: ['dashboard'] });
       void qc.invalidateQueries({ queryKey: ['billing', 'records'] });
+      void qc.invalidateQueries({ queryKey: ['billing', 'events'] });
+      // Here, not in mutate(): a filtered row unmounts as soon as its bill turns Paid.
+      onPaid?.();
+    },
+  });
+}
+
+export function useVoidPayment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
+      const res = await api.post<{ ok: true; data: RecordUpdate }>(`/api/v1/billing/void/${id}`, { reason });
+      return res.data.data;
+    },
+    onSuccess: (record) => {
+      qc.setQueriesData<BillRecord[]>({ queryKey: ['billing', 'records'] }, (rows) =>
+        rows?.map((row) => row.id === record.id ? { ...row, ...record } : row));
+    },
+    // After a lost response the refreshed list shows whether the payment was voided.
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['dashboard'] });
+      void qc.invalidateQueries({ queryKey: ['billing'] });
+    },
+  });
+}
+
+export function useCompletePeriod() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (period: string) => {
+      const res = await api.post<{ ok: true; data: { periodMonth: string; created: number; households: number } }>('/api/v1/billing/complete', { period });
+      return res.data.data;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['dashboard'] });
+      void qc.invalidateQueries({ queryKey: ['billing'] });
     },
   });
 }

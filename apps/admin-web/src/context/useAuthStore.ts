@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { useMeterDrafts } from './useMeterDrafts';
 import { create } from 'zustand';
 
 export interface AuthUser {
@@ -37,6 +38,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem(STORAGE_KEY);
     }
+    useMeterDrafts.getState().reset();
     set({ token: null, user: null });
   },
 }));

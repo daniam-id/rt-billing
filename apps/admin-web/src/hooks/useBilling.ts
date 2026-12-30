@@ -30,6 +30,18 @@ export interface BillRecord {
   billType: { id: string; name: string; chargeType: 'Flat' | 'Variable'; ratePerUnit: string; unit: string | null };
 }
 
+export interface PaymentEvent {
+  id: string;
+  billRecordId: string;
+  type: 'Paid' | 'Voided';
+  amount: string;
+  paidAt: string | null;
+  reason: string | null;
+  actorName: string;
+  createdAt: string;
+  billRecord: { household: { houseNumber: string; headOfFamily: string }; billType: { name: string } };
+}
+
 interface ListRecordsResponse {
   ok: true;
   data: BillRecord[];
@@ -55,6 +67,17 @@ export function useBillingRecords(period: string) {
       const res = await api.get<ListRecordsResponse>('/api/v1/billing/records', {
         params: { period },
       });
+      return res.data.data;
+    },
+    enabled: Boolean(period),
+  });
+}
+
+export function usePaymentEvents(period: string) {
+  return useQuery<PaymentEvent[]>({
+    queryKey: ['billing', 'events', period],
+    queryFn: async () => {
+      const res = await api.get<{ ok: true; data: PaymentEvent[] }>('/api/v1/billing/events', { params: { period } });
       return res.data.data;
     },
     enabled: Boolean(period),
