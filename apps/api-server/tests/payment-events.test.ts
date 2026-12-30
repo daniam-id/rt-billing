@@ -129,6 +129,7 @@ test('history rejects edits, deletion and a void without a reason inside the dat
   const { id, ...copy } = event;
   await assert.rejects(prisma.paymentEvent.create({ data: { ...copy, id: `${id}-2`, reason: ' ' } }));
   await assert.rejects(prisma.$executeRaw`INSERT OR REPLACE INTO "PaymentEvent" SELECT "id", "rtId", "billRecordId", "type", "amount", "statusBefore", "statusAfter", "paidAt", 'Diganti', "actorId", "actorName", "periodMonth", "houseNumber", "headOfFamily", "billTypeName", "createdAt" FROM "PaymentEvent" WHERE "id" = ${id}`);
+  await assert.rejects(prisma.$executeRaw`INSERT OR REPLACE INTO "PaymentEvent" ("rowid", "id", "rtId", "billRecordId", "type", "amount", "statusBefore", "statusAfter", "actorId", "actorName", "periodMonth", "houseNumber", "headOfFamily", "billTypeName") SELECT "rowid", 'other-id', "rtId", "billRecordId", 'Paid', "amount", "statusBefore", "statusAfter", "actorId", "actorName", "periodMonth", "houseNumber", "headOfFamily", "billTypeName" FROM "PaymentEvent" WHERE "id" = ${id}`);
   // Renaming the household must not rewrite what the history says.
   const { householdId } = await prisma.billRecord.findUniqueOrThrow({ where: { id: event.billRecordId } });
   const { headOfFamily } = await prisma.household.findUniqueOrThrow({ where: { id: householdId } });

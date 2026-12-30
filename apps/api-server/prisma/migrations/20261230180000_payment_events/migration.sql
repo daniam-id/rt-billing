@@ -35,7 +35,7 @@ CREATE UNIQUE INDEX "BillRecord_id_rtId_key" ON "BillRecord"("id", "rtId");
 -- Payment history is append-only for every ordinary write. Only someone who can change the schema can lift this.
 -- The insert guard stops INSERT OR REPLACE, which skips delete triggers.
 CREATE TRIGGER "PaymentEvent_no_replace" BEFORE INSERT ON "PaymentEvent"
-WHEN EXISTS (SELECT 1 FROM "PaymentEvent" WHERE "id" = NEW."id")
+WHEN EXISTS (SELECT 1 FROM "PaymentEvent" WHERE "id" = NEW."id" OR "rowid" = NEW."rowid")
 BEGIN
     SELECT RAISE(ABORT, 'PaymentEvent is append-only');
 END;
