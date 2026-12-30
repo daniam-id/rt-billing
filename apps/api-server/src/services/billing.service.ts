@@ -5,19 +5,19 @@ import { ledgerTransaction } from '../lib/ledger-transaction';
 import { meterAmount, money } from '../lib/money';
 import { effectivePaymentStat } from '../lib/overdue';
 
-export const periodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'period must be YYYY-MM');
+export const periodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Periode harus berformat TTTT-BB, misalnya 2026-06');
 const meterValue = z.number().int().min(0).max(2147483647);
 export const meterSchema = z.object({
   initialMeter: meterValue,
   finalMeter: meterValue,
   notes: z.string().optional().nullable(),
 }).strict().refine((input) => input.finalMeter >= input.initialMeter, {
-  message: 'Final meter must be greater than or equal to initial meter', path: ['finalMeter'],
+  message: 'Meter akhir tidak boleh kurang dari meter awal', path: ['finalMeter'],
 });
 
 export function assertPeriod(period: unknown): asserts period is string {
   if (!periodSchema.safeParse(period).success) {
-    throw new HttpError(400, 'Invalid period format. Expected YYYY-MM');
+    throw new HttpError(400, 'Periode harus berformat TTTT-BB, misalnya 2026-06');
   }
 }
 
@@ -36,7 +36,7 @@ export async function initializePeriod(rtId: string, periodMonth: string): Promi
       select: { id: true },
     });
     if (existing) {
-      throw new HttpError(409, `Period ${periodMonth} has already been initialized`);
+      throw new HttpError(409, `Tagihan periode ${periodMonth} sudah dibuat`);
     }
 
     const [households, billTypes] = await Promise.all([
@@ -45,13 +45,13 @@ export async function initializePeriod(rtId: string, periodMonth: string): Promi
     ]);
 
     if (households.length === 0 || billTypes.length === 0) {
-      throw new HttpError(400, 'No active households or bill types available');
+      throw new HttpError(400, 'Belum ada warga aktif atau jenis iuran aktif. Lengkapi keduanya sebelum membuat tagihan');
     }
 
     for (const type of billTypes) {
       money(type.ratePerUnit);
       if (type.chargeType !== 'Flat' && type.chargeType !== 'Variable') {
-        throw new HttpError(400, 'Unsupported bill charge type');
+        throw new HttpError(400, 'Jenis perhitungan iuran tidak didukung');
       }
     }
     const records = households.flatMap((h) =>
@@ -92,7 +92,7 @@ export async function resetPeriod(rtId: string, periodMonth: string): Promise<Re
     if (paidCount > 0) {
       throw new HttpError(
         400,
-        `Cannot reset period ${periodMonth}: ${paidCount} paid record(s) exist`
+        `Periode ${periodMonth} tidak dapat diatur ulang karena sudah memiliki ${paidCount} tagihan lunas`
       );
     }
 
@@ -109,16 +109,16 @@ export interface MeterUpdateInput {
 
 export async function updateMeter(rtId: string, id: string, input: MeterUpdateInput, now: Date = new Date()) {
   const result = meterSchema.safeParse(input);
-  if (!result.success) throw new HttpError(400, 'Invalid meter readings', result.error.flatten());
+  if (!result.success) throw new HttpError(400, 'Angka meter tidak valid', result.error.flatten());
   const parsed = result.data;
   return ledgerTransaction(async (tx) => {
     const record = await tx.billRecord.findUnique({
       where: { id, rtId },
     });
-    if (!record) throw new HttpError(404, 'Bill record not found');
-    if (record.paymentStat === 'Paid') throw new HttpError(409, 'Paid bill records cannot be changed');
+    if (!record) throw new HttpError(404, 'Tagihan tidak ditemukan. Muat ulang halaman');
+    if (record.paymentStat === 'Paid') throw new HttpError(409, 'Tagihan yang sudah lunas tidak dapat diubah');
     if (record.chargeTypeSnapshot !== 'Variable') {
-      throw new HttpError(400, 'Meter can only be set on variable-rate (e.g. PDAM) bills');
+      throw new HttpError(400, 'Angka meter hanya berlaku untuk iuran per meter, seperti PDAM');
     }
 
     const totalAmount = meterAmount(record.ratePerUnitSnapshot, parsed.initialMeter, parsed.finalMeter);
@@ -139,7 +139,7 @@ export async function updateMeter(rtId: string, id: string, input: MeterUpdateIn
 export async function markPaid(rtId: string, id: string) {
   return ledgerTransaction(async (tx) => {
     const record = await tx.billRecord.findUnique({ where: { id, rtId } });
-    if (!record) throw new HttpError(404, 'Bill record not found');
+    if (!record) throw new HttpError(404, 'Tagihan tidak ditemukan. Muat ulang halaman');
     if (record.paymentStat === 'Paid') {
       return record; // idempotent
     }
@@ -149,11 +149,11 @@ export async function markPaid(rtId: string, id: string) {
       const [storedMeters] = await tx.$queryRaw<{ initialMeter: number | null; finalMeter: number | null }[]>`
         SELECT "initialMeter", "finalMeter" FROM "BillRecord" WHERE "id" = ${id} AND "rtId" = ${rtId}`;
       const meters = meterSchema.safeParse(storedMeters);
-      if (!meters.success) throw new HttpError(400, 'Valid initial and final meters are required before payment');
+      if (!meters.success) throw new HttpError(400, 'Isi dan simpan meter awal dan akhir sebelum menandai lunas');
       const expected = meterAmount(record.ratePerUnitSnapshot, meters.data.initialMeter, meters.data.finalMeter);
-      if (!expected.eq(record.totalAmount)) throw new HttpError(400, 'Bill amount does not match its meter readings');
+      if (!expected.eq(record.totalAmount)) throw new HttpError(400, 'Nominal tagihan tidak sesuai dengan angka meter. Simpan ulang angka meter');
     } else if (record.chargeTypeSnapshot !== 'Flat') {
-      throw new HttpError(400, 'Unsupported bill charge type');
+      throw new HttpError(400, 'Jenis perhitungan iuran tidak didukung');
     }
 
     return tx.billRecord.update({

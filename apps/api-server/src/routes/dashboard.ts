@@ -7,7 +7,7 @@ import { ok } from '../types';
 const router = Router();
 
 const querySchema = z.object({
-  period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'period must be YYYY-MM'),
+  period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Periode harus berformat TTTT-BB, misalnya 2026-06'),
 });
 
 router.get(

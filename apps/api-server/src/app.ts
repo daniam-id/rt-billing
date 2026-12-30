@@ -53,7 +53,7 @@ export function createApp(options: { rateLimits?: Partial<RateLimits> } = {}) {
   app.use('/api/v1/account', createAccountRouter(limiters));
 
   app.use((req: Request, _res: Response, next: NextFunction) => {
-    next(new HttpError(404, `Route not found: ${req.method} ${req.path}`));
+    next(new HttpError(404, `Alamat API tidak ditemukan: ${req.method} ${req.path}`));
   });
 
   app.use(errorHandler);

@@ -23,7 +23,7 @@ export async function login(input: LoginInput): Promise<LoginResult> {
     : await prisma.user.findUnique({ where: { username: input.username } });
   const matches = await bcrypt.compare(input.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
   if (!user || !user.passwordHash || !matches) {
-    throw new HttpError(401, 'Invalid credentials');
+    throw new HttpError(401, 'Email, nama pengguna, atau password salah');
   }
 
   const token = jwt.sign(

@@ -9,8 +9,8 @@ import { HttpError, ok } from '../types';
 import type { RateLimiters } from '../lib/rate-limits';
 
 const loginSchema = z.object({
-  username: z.string().min(1, 'username is required'),
-  password: z.string().min(1, 'password is required'),
+  username: z.string().min(1, 'Email atau nama pengguna wajib diisi'),
+  password: z.string().min(1, 'Password wajib diisi'),
 });
 
 const forgotPasswordSchema = z.object({ email: emailSchema });

@@ -33,28 +33,28 @@ declare global {
 export async function requireAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) {
-    return next(new HttpError(401, 'Missing or invalid Authorization header'));
+    return next(new HttpError(401, 'Silakan masuk terlebih dahulu'));
   }
 
   const token = header.slice('Bearer '.length).trim();
   if (!token) {
-    return next(new HttpError(401, 'Empty bearer token'));
+    return next(new HttpError(401, 'Silakan masuk terlebih dahulu'));
   }
 
   let claims: z.infer<typeof claimsSchema>;
   try {
     const decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
     const parsed = claimsSchema.safeParse(decoded);
-    if (!parsed.success) return next(new HttpError(401, 'Invalid or expired token'));
+    if (!parsed.success) return next(new HttpError(401, 'Sesi sudah berakhir. Silakan masuk kembali'));
     claims = parsed.data;
   } catch {
-    return next(new HttpError(401, 'Invalid or expired token'));
+    return next(new HttpError(401, 'Sesi sudah berakhir. Silakan masuk kembali'));
   }
 
   try {
     const user = await prisma.user.findUnique({ where: { id: claims.userId } });
     if (!user || user.sessionVersion !== claims.sessionVersion) {
-      return next(new HttpError(401, 'Invalid or expired token'));
+      return next(new HttpError(401, 'Sesi sudah berakhir. Silakan masuk kembali'));
     }
     req.user = { userId: user.id, username: user.username, role: user.role, rtId: user.rtId };
   } catch (error) {
