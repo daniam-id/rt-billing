@@ -85,7 +85,7 @@ const routes: Route[] = [
     pattern: /^\/api\/v1\/households\/(.+)$/,
     handle: (p, body) => {
       const data = demoDb.updateHousehold(p[1]!, body as never);
-      if (!data) throw new HttpErr(404, 'Not found');
+      if (!data) throw new HttpErr(404, 'Warga tidak ditemukan');
       return { ok: true, data };
     },
   },
@@ -93,7 +93,7 @@ const routes: Route[] = [
     method: 'DELETE',
     pattern: /^\/api\/v1\/households\/(.+)$/,
     handle: (p) => {
-      if (!demoDb.deleteHousehold(p[1]!)) throw new HttpErr(404, 'Not found');
+      if (!demoDb.deleteHousehold(p[1]!)) throw new HttpErr(404, 'Warga tidak ditemukan');
       return { ok: true, data: null };
     },
   },

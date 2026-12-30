@@ -428,3 +428,5 @@ After `npm install` and `docker compose up --build`, run:
 - Tinjauan independen menemukan P0 tambahan: tarif `55.000` tersimpan sebagai 55. Kini titik memisahkan ribuan dan koma memisahkan desimal; bentuk ambigu seperti `55.00` ditolak (`rateSchema` di `lib/billing.ts`). Tarif yang pernah disimpan dengan titik ribuan perlu diperiksa ulang.
 - Pratinjau landing tidak lagi mencampur "Belum dibayar" dan "Tunggakan" dalam satu periode, sesuai aturan backend.
 - Halaman 404 berbahasa Indonesia; nginx kini menyajikan `404.html`.
+- Tes `motion-lenis.spec.ts:218` dan `:468` stabil. Penyebabnya helper `openLanding`: `h1` adalah HTML statis, jadi tes menggulir sebelum hidrasi. Helper kini menunggu hidrasi; asersi dan kode produk tidak berubah.
+- `scripts/audit-rates.py` mendaftar tarif dan tagihan yang mungkin terdampak bug `55.000`, hanya-baca. Prosedur ada di `OPERATIONS.md`. Belum dijalankan pada data produksi.
