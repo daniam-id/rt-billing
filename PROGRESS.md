@@ -39,6 +39,7 @@
 | 2026-12-27 | Public readiness | Revised the A-07 ledger story and responsive GSAP, registration-aware actions, Indonesian admin labels, payment review, static export metadata and origin validation on feat/public-readiness-ui. See verification notes below. |
 | 2026-12-27 | Payment test flake | Waited for the failed status check (`Pemeriksaan gagal`) to settle before clearing `recordsError` in admin.spec.ts "response lost after save"; 20/20 repeats, full suite (web 87 + 2 e2e, API 85, backup 2), typecheck, lint and build (15 static pages) pass. |
 | 2026-12-27 | Landing finishing | Mobile preview shows one Lunas, one Belum dibayar and one Tunggakan bill first; story arrows clear the next step title; registration CTA falls back to Masuk while status is pending or failing, shows Daftar RT only when open, and uses honest retry copy. Public tests extended; full suite (web 96 + 2 e2e, API 85, backup 2, python 2), typecheck, lint and build (15 static pages) pass. |
+| 2026-12-30 | Docs | Approved payment rules: cross-period corrections, received date, instalments; cash balance recorded as long-term vision only |
 
 ---
 
