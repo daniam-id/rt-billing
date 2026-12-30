@@ -62,7 +62,7 @@ R-21: light-only. Reason: the product is a paper-ledger replacement read in dayl
 - 4px base unit. The landing story, dashboard and rules use 48px vertical padding on phones and 80px on desktop. FAQ and closing actions use 48px and 64px respectively. App pages use `space-y-6`; cards use `p-4` to `p-8`.
 - Whitespace and hairline rules group content. Cards group a distinct record, form, or feature, never nested inside another bordered card.
 - Landing rhythm follows a split hero, a ruled three-step ledger example, a dashboard preview panel, a ruled data-rules list, a short FAQ, and service information alongside the closing actions. Each section uses a different composition: the story is a three-column grid, the preview pairs an intro with one admin-style panel, the rules pair a heading with a ruled numbered list, and the FAQ is a centered narrow column.
-- App shell: 256px sidebar on desktop, drawer on mobile, sticky 56px mobile top bar, content capped at `max-w-7xl`. Transaction rows become cards below `xl` (1280px) so all seven columns stay visible without horizontal scrolling; the household table hides secondary columns.
+- App shell: 256px sidebar on desktop, drawer on mobile, sticky 56px mobile top bar, content capped at `max-w-7xl`. Bills are grouped by house. Each house is one compact row with its unpaid total and opens on demand; with three houses or fewer, or a search that finds three or fewer, houses start open. The dashboard starts on Belum lunas. Bill rows become cards below `xl` (1280px); the household table hides secondary columns below `xl` and repeats them under the name.
 - Breakpoints follow content: `sm` 640, `md` 768, `lg` 1024, `xl` 1280. Touch targets are 44px up to `lg`; desktop controls may be 36px.
 
 ## Components
@@ -72,6 +72,9 @@ R-21: light-only. Reason: the product is a paper-ledger replacement read in dayl
 - **Badges:** status only, pill with a dot; neutral type labels use a 6px radius. A dot marks a real status, never decoration.
 - **Tables:** sentence-case headers, ruled rows, tabular numerals, house numbers in monospace, row actions with text on desktop and accessible names on mobile.
 - **Cards and panels:** one container layer, no shadow, 12px radius. The dashboard summary is one panel with a primary collected figure and three supporting rows, not four identical stat cards.
+- **Payment notice:** one bar sticks to the bottom of the bill list after a payment or its reversal. It names the bill, house and amount, offers Batalkan, and stays until dismissed.
+- **Reversals:** a payment is never deleted. Batalkan asks for a reason, and the history in Buku pembayaran keeps the original, the reason and who did it.
+- **Meter run:** Catat meter walks the houses without a reading one at a time. The opening meter comes from the previous period; Enter saves and moves on. Unsaved readings survive filtering and navigation until logout or reload.
 - **Modals:** native `<dialog>`, focus moved inside, Escape closes, backdrop click closes, focus returns to the trigger. Mobile navigation uses a drawer.
 - **Disclosures:** FAQ answers use native `<details>`/`<summary>` so they open with click, Enter, or Space without JavaScript. The plus icon rotates 45 degrees when open; no scripted height animation hides the answer.
 - **States:** every data view has empty, loading, and error states that name the cause and the next action.

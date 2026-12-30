@@ -430,3 +430,13 @@ After `npm install` and `docker compose up --build`, run:
 - Halaman 404 berbahasa Indonesia; nginx kini menyajikan `404.html`.
 - Tes `motion-lenis.spec.ts:218` dan `:468` stabil. Penyebabnya helper `openLanding`: `h1` adalah HTML statis, jadi tes menggulir sebelum hidrasi. Helper kini menunggu hidrasi; asersi dan kode produk tidak berubah.
 - `scripts/audit-rates.py` mendaftar tarif dan tagihan yang mungkin terdampak bug `55.000`, hanya-baca. Prosedur ada di `OPERATIONS.md`. Belum dijalankan pada data produksi.
+
+## 2026-12-30: P1 alur kerja pengurus
+
+- **Pembatalan pembayaran:** `POST /billing/void/:id` wajib beralasan, khusus role `admin` dari database. Tabel `PaymentEvent` bersifat append-only lewat trigger database. Tagihan dan riwayat ditulis dalam satu transaksi. Periode dengan riwayat tidak dapat diatur ulang. Migrasi `20261230180000_payment_events` belum dijalankan di produksi; lihat `OPERATIONS.md`.
+- **Meter:** meter awal terisi dari meter akhir periode sebelumnya. "Catat meter" berjalan rumah demi rumah dengan Enter. Isian yang belum disimpan tidak hilang saat memfilter atau pindah halaman.
+- **Warga menyusul:** `POST /billing/complete` menagih warga aktif yang belum punya tagihan, dengan jenis dan tarif periode itu.
+- **Daftar tagihan:** satu baris ringkas per rumah, filter awal Belum lunas. Dengan 90 rumah di 390px, tinggi halaman sekitar 6.750px, sebelumnya sekitar 57.800px untuk 89 rumah.
+- **Sesudah bayar:** pemberitahuan menetap dengan tombol Batalkan; fokus pindah ke tagihan berikutnya.
+- **Warga:** pencarian, filter hunian, urutan alami (A-3, A-12), semua aksi muat di 320 sampai 1440px, dan nama tombol memuat nomor rumah.
+- Mode demo mengikuti aturan yang sama.
