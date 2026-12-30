@@ -212,7 +212,30 @@ Sejak 2026-12-11 sampai perbaikan 2026-12-30, formulir ubah tarif membaca `55.00
 
 Kode keluar: 0 tidak ada temuan, 1 ada yang perlu ditinjau, 2 gagal dijalankan. Skrip tidak mengoreksi data. Tagihan lunas adalah catatan pembayaran; koreksinya perlu keputusan bendahara, bukan pembaruan massal.
 
+## Kegagalan build Vercel sejak 2026-12-27
+
+**Akar masalah:** proyek Vercel `rt-billing-admin-web` tidak memberi `NEXT_PUBLIC_API_URL` HTTPS yang valid saat build. PR #16 menambahkan penjaga di `apps/admin-web/next.config.js` yang menolak build seperti itu, supaya situs tidak terbit tanpa alamat API.
+
+| Bukti | Hasil |
+| --- | --- |
+| Status Vercel di #15 (`249c852`) dan #16 (`44a0b35`) | Sukses, lalu gagal, dan gagal pada tiap commit sesudahnya yang diperiksa |
+| Build lokal `249c852` tanpa variabel | Berhasil |
+| Build lokal `44a0b35` tanpa variabel | `NEXT_PUBLIC_API_URL wajib diisi dengan origin yang valid saat build.` |
+| Build lokal kode terbaru dengan API HTTPS, atau dengan mode demo | Berhasil |
+
+Log Vercel asli belum dibaca karena akun CLI yang tersedia tidak punya akses ke proyek itu. Pastikan pesannya sama sebelum menutup masalah ini.
+
+**Akibat:** Vercel tidak menerbitkan kode baru sejak #15. Situs produksinya, bila masih aktif, memakai build lama tanpa alamat API dan masih memuat bug tarif `55.000`.
+
+**Perbaikan** ada di pengaturan proyek Vercel, bukan di kode. Jangan melemahkan penjaganya. Pilih satu:
+
+1. Layanan nyata: isi `NEXT_PUBLIC_API_URL` dengan origin API HTTPS yang disetujui.
+2. Demo: isi `NEXT_PUBLIC_DEMO_MODE=true`.
+3. Tidak dipakai: putuskan integrasi Vercel supaya PR tidak terus bertanda gagal.
+
 ## Public web release checklist
+
+**Syarat sebelum rilis produksi:** audit tarif historis pada cadangan database produksi sudah dijalankan dan tiap temuannya diputuskan bendahara (lihat bagian audit tarif). Hasil dari data simulasi tidak menggantikan syarat ini.
 
 The static export reads configuration during the build. Rebuild for every origin or mode change. The local development server can use localhost. The production build rejects a missing API origin, credentials, paths, query strings, fragments and trailing slashes. Use lower-case HTTPS origins without a default port. No client variable may contain a secret.
 
