@@ -170,9 +170,11 @@ Prototipe SQLite di luar repo: 600 permintaan dari 12 proses untuk 200 kelompok 
 5. Pembatalan pembayaran pada periode yang sudah ditutup dicatat sebagai koreksi pada periode berjalan. Laporan lama tidak berubah.
 6. Pengurus boleh mencatat uang yang diterima pada tanggal sebelumnya. Tanggal terima terpisah dari waktu pencatatan.
 7. Satu tagihan boleh dicicil melalui beberapa transaksi.
-8. Saldo kas dan pengeluaran masuk visi jangka panjang, bukan P2 atau P3. Lihat [visi-saldo-kas.md](visi-saldo-kas.md).
+8. Periode ditutup manual oleh admin melalui Tutup Buku, tidak otomatis.
+9. Tagihan Rp0 berstatus "Tidak ada tagihan", tanpa pembayaran, kuitansi, nomor, atau penerimaan kas.
+10. Saldo kas dan pengeluaran masuk visi jangka panjang, bukan P2 atau P3. Lihat [visi-saldo-kas.md](visi-saldo-kas.md).
 
-## Perubahan rancangan untuk keputusan 5 sampai 7
+## Perubahan rancangan untuk keputusan 5 sampai 9
 
 Bagian ini mengalahkan bagian di atas bila berbeda.
 
@@ -193,12 +195,22 @@ model BillRecord {
 - Selama `paidAmount > 0`, meter, nominal tagihan, dan pengaturan ulang periode terkunci. Batalkan kuitansinya dahulu.
 - KPI "diterima" menjumlahkan `paidAmount`, dan "belum diterima" menjumlahkan sisa. Menghitung dari status akan menghilangkan uang cicilan.
 
+### Tagihan Rp0
+
+- Statusnya "Tidak ada tagihan", diturunkan dari `totalAmount = 0` setelah meter lengkap. Tidak pernah "Lunas".
+- Tidak ada pembayaran, `PaymentEvent`, kuitansi, atau nomor kuitansi. `amount > 0` diperiksa per rincian.
+- Tidak dihitung sebagai tagihan lunas, tagihan terutang, atau penerimaan kas. Rumah yang semua tagihannya Rp0 juga berstatus "Tidak ada tagihan".
+- Meter yang belum diisi bukan Rp0. Kode #23 menyimpan `totalAmount = 0` untuk keduanya, jadi pembedanya adalah `finalMeter` yang kosong.
+- Kode #23 dapat menandai tagihan Rp0 sebagai `Paid`. Data itu tidak diubah oleh migrasi, dan tampil sebagai "Tidak ada tagihan".
+
 ### Tanggal terima
 
 ```prisma
 model Receipt {
   receivedOn String   // "YYYY-MM-DD" WIB, tanggal uang diterima; menggantikan paidAt
   createdAt  DateTime // waktu pencatatan, diisi server, tidak bisa dipilih
+  bookedPeriod String  // bulan pembukuan: bulan receivedOn, atau bulan berjalan bila sudah ditutup
+  lateReason String?   // wajib bila bookedPeriod berbeda dari bulan receivedOn
 }
 
 model ReceiptDateChange {
@@ -213,8 +225,8 @@ model ReceiptDateChange {
 }
 ```
 
-- Server menolak tanggal yang tidak sah, tanggal setelah hari ini menurut WIB, dan tanggal di periode yang sudah ditutup.
-- Uang yang diterima pada periode tertutup tetapi baru dicatat sekarang memakai tanggal di periode berjalan. Tanggal aslinya ditulis pada catatan kuitansi.
+- Server menolak tanggal yang tidak sah dan tanggal setelah hari ini menurut WIB. Tanggal di periode yang sudah ditutup ditolak bila `lateReason` kosong.
+- Uang yang diterima pada periode tertutup tetapi baru dicatat sekarang tetap memakai tanggal terima yang sebenarnya. `lateReason` wajib diisi, dan kuitansinya dibukukan di bulan berjalan sebagai penerimaan terlambat.
 - Perubahan tanggal adalah baris baru yang append-only, wajib beralasan, dan hanya boleh bila tanggal lama maupun baru berada di periode terbuka. Tanggal yang berlaku adalah `newDate` terakhir.
 - Kuitansi menampilkan kedua waktu bila berbeda: "Diterima 29 Desember, dicatat 30 Desember oleh Rina Marlina".
 - Nomor mengikuti urutan pencatatan. Nomor yang lebih besar bisa bertanggal lebih awal.
@@ -228,6 +240,8 @@ model CashPeriodClose {
   period    String   // "YYYY-MM", bulan tanggal terima
   actorId   String
   actorName String
+  receiptCount Int      // salinan laporan saat ditutup, untuk memeriksa bahwa angkanya tetap
+  cashTotal    Decimal
   createdAt DateTime @default(now())
 
   @@unique([rtId, period])
@@ -239,9 +253,12 @@ model ReceiptVoid {
 ```
 
 - "Ditutup" merujuk pada bulan uang diterima, bukan bulan tagihan. Tagihan Oktober yang dibayar Desember termasuk kas Desember.
+- **Penutupan selalu manual.** Admin menekan Tutup Buku, melihat ringkasan dan akibatnya, lalu mengonfirmasi. Tidak ada penutupan otomatis tiap tanggal 1.
+- Pelaku dan waktu penutupan diisi server. Peran lain mendapat 403.
 - Periode ditutup berurutan, append-only, dan tidak dibuka lagi. Bulan berjalan tidak dapat ditutup.
-- `bookedPeriod` adalah bulan `receivedOn` bila masih terbuka, atau bulan berjalan bila sudah ditutup. Nilainya ditentukan server di dalam transaksi pembatalan.
-- Kas bulan P = kuitansi dengan `receivedOn` di P, dikurangi pembatalan dengan `bookedPeriod` P. Kuitansi yang dibatalkan setelah penutupan tetap dihitung di bulan asalnya.
+- Penutupan ditolak selama masih ada permintaan pembayaran yang belum selesai di transaksi lain. Kunci tulis SQLite menjamin urutannya.
+- `ReceiptVoid.bookedPeriod` adalah `Receipt.bookedPeriod` bila masih terbuka, atau bulan berjalan bila sudah ditutup. Nilainya ditentukan server di dalam transaksi pembatalan.
+- Kas bulan P = kuitansi dengan `bookedPeriod` P, dikurangi pembatalan dengan `bookedPeriod` P. Kuitansi yang dibatalkan setelah penutupan tetap dihitung di bulan asalnya.
 - Laporan menampilkan koreksi sebagai baris sendiri dengan nomor kuitansi, bulan asal, dan alasan.
 - Menutup, mencatat, membatalkan, dan mengubah tanggal memakai kunci tulis yang sama, supaya tidak ada pembayaran yang masuk ke bulan yang sedang ditutup.
 - **Laporan tagihan tetap berubah.** Tagihan yang pembayarannya dibatalkan kembali terutang. Karena itu laporan tagihan harus menulis "keadaan per tanggal …", berbeda dari laporan kas yang tetap.
@@ -254,13 +271,21 @@ Mengganti daftar tiga angka di atas:
 2. Tiap tagihan: `paidAmount` sama dengan `PaymentEvent` `Paid` dikurangi `Voided`, untuk tagihan yang punya riwayat.
 3. Tiap kuitansi: `total` sama dengan jumlah `PaymentEvent` `Paid` miliknya.
 4. Tiap RT: jumlah kas semua bulan sama dengan jumlah kuitansi berlaku, ditambah pembayaran lama tanpa kuitansi.
-5. Laporan kas bulan tertutup menghasilkan angka yang sama sebelum dan sesudah pembatalan apa pun.
+5. Laporan kas bulan tertutup selalu sama dengan `receiptCount` dan `cashTotal` yang disimpan saat ditutup.
 
 ### Migrasi
 
 - `paidAmount` ditambahkan dengan `ALTER TABLE`, lalu diisi `totalAmount` untuk tagihan yang sudah `Paid`. Pengisian ini turunan dari data yang ada dan tidak mengubah tarif atau nominal.
-- Tidak ada bulan yang ditutup otomatis oleh migrasi.
-- **Batas pemulihan.** Kode #23 tidak mengenal `paidAmount`. Setelah cicilan pertama tercatat, kode itu akan menagih nilai penuh dan bisa menerima uang dua kali. Sejak saat itu, kembali ke #23 dilarang. Pemulihan harus berupa perbaikan maju atau pengembalian cadangan dengan rekonsiliasi kuitansi.
+- Tidak ada bulan yang ditutup oleh migrasi. Pembayaran lama dibukukan menurut bulan `paidAt` WIB.
+
+| Keadaan database | Kembali ke kode #23 |
+|---|---|
+| Migrasi sudah jalan, belum ada kuitansi | Aman |
+| Sudah ada kuitansi, belum ada cicilan, belum ada tutup buku | Hanya dengan jeda pencatatan, karena #23 tidak memberi nomor |
+| **Cicilan pertama sudah tercatat** | **Dilarang.** #23 tidak mengenal `paidAmount`, menagih nilai penuh, dan bisa menerima uang dua kali |
+| Sudah ada periode yang ditutup | Dilarang. #23 bisa mengubah angka bulan yang sudah dilaporkan |
+
+Setelah batas itu, pemulihan harus berupa perbaikan maju, atau pengembalian cadangan disertai rekonsiliasi kuitansi yang terbit sesudah cadangan dibuat. Batas ini perlu dijaga oleh kode: versi baru mencatat penanda di database, dan image lama tidak boleh dijalankan bila penanda itu ada. Karena #23 tidak bisa membaca penanda, pemeriksaannya ada di prosedur deploy, bukan di aplikasi.
 
 ### Tes tambahan
 
@@ -274,5 +299,5 @@ Mengganti daftar tiga angka di atas:
 
 ## Yang masih terbuka
 
-1. **Kapan periode dianggap ditutup.** Rekomendasi: admin menekan "Tutup buku" setelah laporan dibacakan. Penutupan otomatis pada tanggal 1 membuat uang tanggal 31 yang baru dicatat tanggal 1 selalu ditolak.
-2. **Tagihan Rp0**, misalnya pemakaian air nol. Dengan syarat `amount > 0`, tagihan ini tidak bisa dibayar. Rekomendasi: anggap selesai tanpa kuitansi dan tampilkan "Tidak ada yang perlu dibayar".
+1. **Peran Tutup Buku.** Saat ini hanya ada peran `admin`. Apakah bendahara dan ketua perlu wewenang berbeda belum diputuskan.
+2. **Salah tutup buku.** Rancangan ini tidak menyediakan pembukaan kembali. Kesalahan diperbaiki melalui koreksi di bulan berjalan.
