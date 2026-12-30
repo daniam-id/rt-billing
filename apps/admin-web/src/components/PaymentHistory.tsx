@@ -22,10 +22,10 @@ export function PaymentHistory({ period }: { period: string }) {
             return (
               <li key={event.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 px-4 py-3">
                 <p className="break-words font-medium text-text-primary">
-                  {voided ? 'Pembayaran dibatalkan' : 'Pembayaran dicatat'} · Rumah {event.billRecord.household.houseNumber}
+                  {voided ? 'Pembayaran dibatalkan' : 'Pembayaran dicatat'} · Rumah {event.houseNumber}
                 </p>
                 <p className={`text-right tabular-nums ${voided ? 'text-danger' : 'text-text-primary'}`}>{voided ? '−' : ''}{formatIDR(event.amount)}</p>
-                <p className="col-span-2 break-words text-text-secondary">{event.billRecord.household.headOfFamily} · {event.billRecord.billType.name}</p>
+                <p className="col-span-2 break-words text-text-secondary">{event.headOfFamily} · {event.billTypeName}</p>
                 {event.reason && <p className="col-span-2 break-words text-text-primary">Alasan: {event.reason}</p>}
                 {voided && event.paidAt && <p className="col-span-2 text-text-secondary">Semula dicatat lunas {formatDateTime(event.paidAt)}</p>}
                 <p className="col-span-2 break-words text-xs text-text-secondary">{formatDateTime(event.createdAt)} · oleh {event.actorName}</p>

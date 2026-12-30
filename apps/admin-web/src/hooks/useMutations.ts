@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useMutationState, useQueryClient } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 import { api, getErrorMessage } from '@/lib/axios';
 import type { BillRecord } from './useBilling';
 
@@ -51,17 +52,22 @@ export function usePaymentState(id: string) {
   return attempts[attempts.length - 1];
 }
 
-export function useMarkPaid(id: string, onPaid?: () => void) {
+export function useMarkPaid(id: string, onPaid?: (saved: RecordUpdate & { alreadyPaid?: boolean }) => void) {
   const qc = useQueryClient();
   return useMutation({
     mutationKey: ['billing', 'payment', id],
     meta: { operation: 'pay' },
     gcTime: Infinity,
-    mutationFn: async (id: string) => {
-      const res = await api.put<{ ok: true; data: RecordUpdate }>(
-        `/api/v1/billing/pay/${id}`
+    mutationFn: async ({ id, totalAmount }: Pick<BillRecord, 'id' | 'totalAmount'>) => {
+      const res = await api.put<{ ok: true; data: RecordUpdate & { alreadyPaid?: boolean } }>(
+        `/api/v1/billing/pay/${id}`,
+        { expectedAmount: totalAmount }
       );
       return res.data.data;
+    },
+    onError: (error) => {
+      // Refused because the bill changed: show the current one. Other failures keep the explicit status check.
+      if (isAxiosError(error) && error.response?.status === 409) void qc.invalidateQueries({ queryKey: ['billing', 'records'] });
     },
     onSuccess: (record) => {
       qc.setQueriesData<BillRecord[]>({ queryKey: ['billing', 'records'] }, (rows) =>
@@ -70,7 +76,7 @@ export function useMarkPaid(id: string, onPaid?: () => void) {
       void qc.invalidateQueries({ queryKey: ['billing', 'records'] });
       void qc.invalidateQueries({ queryKey: ['billing', 'events'] });
       // Here, not in mutate(): a filtered row unmounts as soon as its bill turns Paid.
-      onPaid?.();
+      onPaid?.(record);
     },
   });
 }
@@ -78,15 +84,25 @@ export function useMarkPaid(id: string, onPaid?: () => void) {
 export function useVoidPayment() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
-      const res = await api.post<{ ok: true; data: RecordUpdate }>(`/api/v1/billing/void/${id}`, { reason });
-      return res.data.data;
+    mutationFn: async ({ record, reason }: { record: BillRecord; reason: string }) => {
+      try {
+        const res = await api.post<{ ok: true; data: RecordUpdate }>(`/api/v1/billing/void/${record.id}`, {
+          reason, expectedAmount: record.totalAmount, expectedPaidAt: record.paidAt,
+        });
+        return res.data.data;
+      } catch (error) {
+        if (!isAxiosError(error) || error.response) throw error;
+        // The answer was lost, so ask the server what actually happened before telling the officer to retry.
+        const res = await api.get<{ ok: true; data: BillRecord[] }>('/api/v1/billing/records', { params: { period: record.periodMonth } });
+        const current = res.data.data.find((row) => row.id === record.id);
+        if (!current || current.paymentStat === 'Paid') throw error;
+        return current;
+      }
     },
     onSuccess: (record) => {
       qc.setQueriesData<BillRecord[]>({ queryKey: ['billing', 'records'] }, (rows) =>
         rows?.map((row) => row.id === record.id ? { ...row, ...record } : row));
     },
-    // After a lost response the refreshed list shows whether the payment was voided.
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ['dashboard'] });
       void qc.invalidateQueries({ queryKey: ['billing'] });
@@ -128,13 +144,17 @@ export function useCheckPayment(id: string) {
 export function useUpdateMeter() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, initialMeter, finalMeter, notes }: { id: string; initialMeter: number; finalMeter: number; notes?: string }) => {
-      const res = await api.put<{ ok: true; data: RecordUpdate }>(`/api/v1/billing/meter/${id}`, {
+    mutationFn: async ({ record, initialMeter, finalMeter }: { record: BillRecord; initialMeter: number; finalMeter: number }) => {
+      const res = await api.put<{ ok: true; data: RecordUpdate & { nextPeriodToCheck?: string | null } }>(`/api/v1/billing/meter/${record.id}`, {
         initialMeter,
         finalMeter,
-        notes,
+        seen: { initialMeter: record.initialMeter, finalMeter: record.finalMeter },
       });
       return res.data.data;
+    },
+    onError: (error) => {
+      // Refused because the bill changed: show the current one. Other failures keep the explicit status check.
+      if (isAxiosError(error) && error.response?.status === 409) void qc.invalidateQueries({ queryKey: ['billing', 'records'] });
     },
     onSuccess: (record) => {
       qc.setQueriesData<BillRecord[]>({ queryKey: ['billing', 'records'] }, (rows) =>

@@ -51,6 +51,28 @@ const meterValue = z.number().int().min(0).max(2147483647);
 export const meterSchema = z.object({ initialMeter: meterValue, finalMeter: meterValue })
   .refine((value) => value.finalMeter >= value.initialMeter, 'Meter akhir tidak boleh kurang dari meter awal.');
 
+// Digits only. A pasted "1.250" or "1e3" is refused instead of being read as another number.
+export function parseMeter(value: string): number {
+  return /^\d+$/.test(value.trim()) ? Number(value) : NaN;
+}
+
+interface Reading { periodMonth: string; initialMeter: number | null; finalMeter: number | null }
+
+// A typo such as 1170 for 117 is legal but must be confirmed. 100 m3 is far above a household's month.
+export function unusualUsage(usage: number, previous: Reading | null | undefined): string | null {
+  const last = previous?.initialMeter != null && previous.finalMeter != null ? previous.finalMeter - previous.initialMeter : null;
+  const count = new Intl.NumberFormat('id-ID').format;
+  if (last !== null ? usage <= Math.max(30, last * 3) : usage <= 100) return null;
+  return last !== null
+    ? `Pemakaian ${count(usage)}, jauh di atas bulan sebelumnya (${count(last)}).`
+    : `Pemakaian ${count(usage)} sangat besar untuk satu bulan.`;
+}
+
+export function openingMismatch(initial: number, previous: Reading | null | undefined): string | null {
+  if (previous?.finalMeter == null || previous.finalMeter === initial) return null;
+  return `Meter awal ${initial} tidak sama dengan meter akhir ${previous.periodMonth}, yaitu ${previous.finalMeter}.`;
+}
+
 export function metersReady(record: { initialMeter: number | null; finalMeter: number | null }): boolean {
   return meterSchema.safeParse(record).success;
 }

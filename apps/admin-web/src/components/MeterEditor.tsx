@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { BillRecord } from '@/hooks/useBilling';
 import { getErrorMessage, useUpdateMeter } from '@/hooks/useMutations';
 import { useMeterDrafts } from '@/context/useMeterDrafts';
-import { formatIDR, meterSchema, meterTotal } from '@/lib/billing';
+import { formatIDR, meterSchema, meterTotal, openingMismatch, parseMeter, unusualUsage } from '@/lib/billing';
 import { Button, Input } from './ui';
 import { FadeIn } from './motion/FadeIn';
 
@@ -24,6 +24,8 @@ export function MeterEditor({
   const initial = draft?.initial ?? record.initialMeter?.toString() ?? '';
   const final = draft?.final ?? record.finalMeter?.toString() ?? '';
   const [error, setError] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState<string | null>(null);
+  const [nextPeriod, setNextPeriod] = useState<string | null>(null);
   const update = useUpdateMeter();
   const dirty = initial !== (record.initialMeter?.toString() ?? '') || final !== (record.finalMeter?.toString() ?? '');
   useEffect(() => {
@@ -41,13 +43,17 @@ export function MeterEditor({
     );
   }
 
-  const values = meterSchema.safeParse({ initialMeter: Number(initial), finalMeter: Number(final) });
+  const values = meterSchema.safeParse({ initialMeter: parseMeter(initial), finalMeter: parseMeter(final) });
   const complete = initial.trim() !== '' && final.trim() !== '';
   const snapshot = Number(record.ratePerUnitSnapshot);
   const hasSnapshot =
     typeof record.ratePerUnitSnapshot === 'string' &&
     /^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(record.ratePerUnitSnapshot) &&
     Number.isFinite(snapshot);
+
+  const unusual = complete && values.success ? unusualUsage(values.data.finalMeter - values.data.initialMeter, record.previousReading) : null;
+  const mismatch = complete && values.success ? openingMismatch(values.data.initialMeter, record.previousReading) : null;
+  const asking = Boolean(unusual) && confirmed === `${initial}:${final}` && dirty;
 
   function save() {
     setError(null);
@@ -56,11 +62,16 @@ export function MeterEditor({
       return;
     }
     if (!values.success) {
-      setError('Gunakan bilangan bulat 0–2147483647. Meter akhir tidak boleh kurang dari meter awal.');
+      setError('Isi angka bulat tanpa titik atau koma. Meter akhir tidak boleh kurang dari meter awal.');
       return;
     }
-    update.mutate({ id: record.id, ...values.data }, {
-      onSuccess: () => {
+    if (unusual && confirmed !== `${initial}:${final}`) {
+      setConfirmed(`${initial}:${final}`);
+      return;
+    }
+    update.mutate({ record, ...values.data }, {
+      onSuccess: (saved) => {
+        setNextPeriod(saved.nextPeriodToCheck ?? null);
         removeDraft(record.id);
         onSaved();
       },
@@ -81,10 +92,8 @@ export function MeterEditor({
         <label className="text-xs text-text-secondary">
           Meter awal
           <Input
-            type="number"
-            min={0}
-            max={2147483647}
-            step={1}
+            inputMode="numeric"
+            autoComplete="off"
             value={initial}
             onChange={(e) => setDraft(record.id, { initial: e.target.value, final })}
             onKeyDown={saveOnEnter}
@@ -97,10 +106,8 @@ export function MeterEditor({
         <label className="text-xs text-text-secondary">
           Meter akhir
           <Input
-            type="number"
-            min={0}
-            max={2147483647}
-            step={1}
+            inputMode="numeric"
+            autoComplete="off"
             value={final}
             onChange={(e) => setDraft(record.id, { initial, final: e.target.value })}
             onKeyDown={saveOnEnter}
@@ -116,7 +123,7 @@ export function MeterEditor({
           disabled={!dirty || disabled || update.isPending}
           onClick={save}
         >
-          {update.isPending ? 'Menyimpan…' : 'Simpan meter'}
+          {update.isPending ? 'Menyimpan…' : asking ? 'Ya, simpan' : 'Simpan meter'}
         </Button>
       </div>
       {dirty && complete && values.success && hasSnapshot && (
@@ -129,6 +136,9 @@ export function MeterEditor({
         <FadeIn as="p" className="text-xs text-danger">Tarif tidak tersedia. Muat ulang transaksi untuk melihat pratinjau.</FadeIn>
       )}
       {dirty && <FadeIn as="p" className="text-xs text-text-secondary">Simpan meter sebelum mencatat pembayaran.</FadeIn>}
+      {asking && <FadeIn as="p" role="alert" className="text-xs text-warning">{unusual} Periksa angkanya. Tekan Ya, simpan bila sudah benar.</FadeIn>}
+      {mismatch && <p className="text-xs text-warning">{mismatch}</p>}
+      {nextPeriod && <FadeIn as="p" role="status" className="text-xs text-warning">Meter awal {nextPeriod} belum sesuai dengan angka ini. Periksa juga periode itu.</FadeIn>}
       {error && (
         <FadeIn as="p" id={errorId} role="alert" className="text-xs text-danger">
           {error}

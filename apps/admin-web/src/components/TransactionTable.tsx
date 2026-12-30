@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BillRecord } from '@/hooks/useBilling';
 import { getErrorMessage, useCheckPayment, useMarkPaid, usePaymentState } from '@/hooks/useMutations';
-import { formatDateTime, formatIDR, metersReady } from '@/lib/billing';
+import { formatDateTime, formatIDR, metersReady, openingMismatch } from '@/lib/billing';
 import { Badge, Button, EmptyState, Input, Select, Spinner, Td, Th } from './ui';
 import { ConfirmDialog } from './ui/ConfirmDialog';
 import { MeterEditor } from './MeterEditor';
@@ -46,10 +46,11 @@ function PaymentControl({ record, disabled, stale, onPaid, onVoid }: {
   record: BillRecord;
   disabled: boolean;
   stale: boolean;
-  onPaid: (record: BillRecord) => void;
+  onPaid: (record: BillRecord, alreadyPaid: boolean) => void;
   onVoid: (record: BillRecord) => void;
 }) {
-  const payment = useMarkPaid(record.id, () => onPaid(record));
+  const payment = useMarkPaid(record.id, ({ alreadyPaid, ...saved }) => onPaid({ ...record, ...saved }, Boolean(alreadyPaid)));
+  const mismatch = record.initialMeter === null ? null : openingMismatch(record.initialMeter, record.previousReading);
   const check = useCheckPayment(record.id);
   const attempt = usePaymentState(record.id);
   const pending = attempt?.status === 'pending';
@@ -70,7 +71,7 @@ function PaymentControl({ record, disabled, stale, onPaid, onVoid }: {
     if (locked.current || blocked || !confirming) return;
     locked.current = true;
     setConfirming(false);
-    payment.mutate(record.id, { onSettled: () => { locked.current = false; } });
+    payment.mutate(record, { onSettled: () => { locked.current = false; } });
   }
 
   const hasMessage = Boolean(error || notice);
@@ -104,6 +105,7 @@ function PaymentControl({ record, disabled, stale, onPaid, onVoid }: {
               <p>{record.household.headOfFamily}</p>
               <p>{record.billType.name}</p>
               <p className="text-xl font-semibold tabular-nums text-text-primary">{formatIDR(record.totalAmount)}</p>
+              {mismatch && <p className="text-warning">{mismatch} Periksa meter sebelum menerima pembayaran.</p>}
               <p>Pastikan uang sudah diterima. Pembatalan nanti wajib disertai alasan dan tersimpan di riwayat.</p>
             </div>
           }
@@ -148,7 +150,7 @@ function TransactionRow({ record: r, readOnly, stale, onPaid, onVoid }: {
   record: BillRecord;
   readOnly: boolean;
   stale: boolean;
-  onPaid: (record: BillRecord) => void;
+  onPaid: (record: BillRecord, alreadyPaid: boolean) => void;
   onVoid: (record: BillRecord) => void;
 }) {
   const [meterDirty, setMeterDirty] = useState(false);
@@ -166,7 +168,6 @@ function TransactionRow({ record: r, readOnly, stale, onPaid, onVoid }: {
     <tr ref={rowRef} data-row className="transition-colors duration-100 hover:bg-surface/70 max-xl:grid max-xl:grid-cols-[minmax(0,1fr)_auto] max-xl:items-center max-xl:gap-2 max-xl:border-b max-xl:p-4 max-xl:last:border-0 max-xl:[&>td]:border-0 max-xl:[&>td]:p-0">
       {readOnly && <Td className="whitespace-nowrap font-mono text-xs text-text-secondary max-xl:hidden">{r.periodMonth}</Td>}
       <Td className="font-mono text-xs font-medium sm:text-sm max-xl:hidden">{r.household.houseNumber}</Td>
-      <Td className="xl:min-w-[120px] max-w-xs break-words max-xl:hidden">{r.household.headOfFamily}</Td>
       <Td className="xl:max-w-[180px] break-words max-xl:font-medium">{r.billType.name}</Td>
       {!readOnly && (
         <Td className={r.billType.chargeType === 'Flat' ? 'max-xl:hidden' : 'max-xl:col-span-2'}>
@@ -219,7 +220,7 @@ function HouseHeader({ bills, open, onToggle, readOnly }: { bills: BillRecord[];
   const due = unpaid.reduce((sum, bill) => sum + Number(bill.totalAmount), 0);
   return (
     <tr className="bg-surface max-xl:block">
-      <th scope="rowgroup" colSpan={7} className="border-b border-border p-0 text-left font-normal max-xl:block">
+      <th scope="rowgroup" colSpan={6} className="border-b border-border p-0 text-left font-normal max-xl:block">
         <button
           type="button"
           data-house-toggle
@@ -262,7 +263,7 @@ export function TransactionTable({
   const defaultStatus = readOnly ? 'all' : 'unpaid';
   const [statusFilter, setStatusFilter] = useState(defaultStatus);
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
-  const [notice, setNotice] = useState<{ record: BillRecord; voided: boolean } | null>(null);
+  const [notice, setNotice] = useState<{ record: BillRecord; kind: 'paid' | 'already' | 'voided' } | null>(null);
   const [voiding, setVoiding] = useState<BillRecord | null>(null);
   const [focusAfter, setFocusAfter] = useState<{ houseNumber: string; next?: string } | null>(null);
   const drafts = useMeterDrafts((state) => state.drafts);
@@ -291,10 +292,10 @@ export function TransactionTable({
     return draft && r.paymentStat !== 'Paid' && (draft.initial !== (r.initialMeter?.toString() ?? '') || draft.final !== (r.finalMeter?.toString() ?? ''));
   });
 
-  function handlePaid(record: BillRecord) {
+  function handlePaid(record: BillRecord, alreadyPaid: boolean) {
     const order = houses.map(([houseNumber]) => houseNumber);
     const { houseNumber } = record.household;
-    setNotice({ record: { ...record, paymentStat: 'Paid', paidAt: new Date().toISOString() }, voided: false });
+    setNotice({ record, kind: alreadyPaid ? 'already' : 'paid' });
     setFocusAfter({ houseNumber, next: order[order.indexOf(houseNumber) + 1] });
   }
 
@@ -429,7 +430,6 @@ export function TransactionTable({
               <tr>
                 {readOnly && <Th>Periode</Th>}
                 <Th>No. rumah</Th>
-                <Th>Kepala keluarga</Th>
                 <Th>Jenis iuran</Th>
                 {!readOnly && <Th>Meter</Th>}
                 <Th className="text-right">Nominal</Th>
@@ -459,12 +459,14 @@ export function TransactionTable({
         <p role="status" className="min-w-0 flex-1 break-words text-text-primary">
           {notice && (
             <>
-              <span className={`font-semibold ${notice.voided ? '' : 'text-success'}`}>{notice.voided ? 'Pembayaran dibatalkan.' : 'Pembayaran tercatat.'}</span>{' '}
+              <span className={`font-semibold ${notice.kind === 'paid' ? 'text-success' : ''}`}>
+                {notice.kind === 'paid' ? 'Pembayaran tercatat.' : notice.kind === 'voided' ? 'Pembayaran dibatalkan.' : 'Sudah tercatat lunas sebelumnya. Jangan terima uang dua kali.'}
+              </span>{' '}
               {notice.record.billType.name} · Rumah {notice.record.household.houseNumber} · {formatIDR(notice.record.totalAmount)}
             </>
           )}
         </p>
-        {notice && !notice.voided && <Button variant="ghost" disabled={stale} onClick={() => setVoiding(notice.record)} aria-label="Batalkan pembayaran yang baru dicatat">Batalkan</Button>}
+        {notice?.kind === 'paid' && <Button variant="ghost" disabled={stale} onClick={() => setVoiding(notice.record)} aria-label="Batalkan pembayaran yang baru dicatat">Batalkan</Button>}
         {notice && <Button variant="ghost" onClick={() => setNotice(null)} aria-label="Tutup pemberitahuan" className="!px-2.5"><IconX className="h-4 w-4" /></Button>}
       </div>
     </div>
@@ -473,7 +475,7 @@ export function TransactionTable({
         record={voiding}
         onClose={() => setVoiding(null)}
         onVoided={() => {
-          setNotice({ record: voiding, voided: true });
+          setNotice({ record: voiding, kind: 'voided' });
           setVoiding(null);
           setFocusAfter({ houseNumber: voiding.household.houseNumber });
         }}

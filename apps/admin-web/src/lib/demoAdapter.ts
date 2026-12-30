@@ -1,6 +1,6 @@
 // Mock API router for demo mode. Returns shapes identical to the real backend.
 import { AxiosError, type AxiosAdapter, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
-import { demoDb, type DemoRecord } from './demoDb';
+import { demoDb, previousReading, type DemoRecord } from './demoDb';
 
 interface Route {
   method: string;
@@ -11,7 +11,7 @@ interface Route {
 function buildRecord(r: DemoRecord) {
   const household = demoDb.getHousehold(r.householdId);
   const billType = demoDb.listBillTypes().find((b) => b.id === r.billTypeId);
-  return { ...r, totalAmount: String(r.totalAmount), ratePerUnitSnapshot: String(r.ratePerUnitSnapshot), household, billType: billType && { ...billType, ratePerUnit: String(billType.ratePerUnit) } };
+  return { ...r, previousReading: previousReading(r.householdId, r.billTypeId, r.periodMonth), totalAmount: String(r.totalAmount), ratePerUnitSnapshot: String(r.ratePerUnitSnapshot), household, billType: billType && { ...billType, ratePerUnit: String(billType.ratePerUnit) } };
 }
 
 const routes: Route[] = [
@@ -176,7 +176,7 @@ const routes: Route[] = [
     pattern: /^\/api\/v1\/billing\/events$/,
     handle: (_p, _b, query) => ({
       ok: true,
-      data: demoDb.listEvents(query.period!).map((event) => ({ ...event, amount: String(event.amount), billRecord: buildRecord(event.billRecord) })),
+      data: demoDb.listEvents(query.period!).map((event) => ({ ...event, amount: String(event.amount) })),
     }),
   },
   {

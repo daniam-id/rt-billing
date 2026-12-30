@@ -52,6 +52,10 @@ export interface DemoPaymentEvent {
   reason: string | null;
   actorName: string;
   createdAt: string;
+  periodMonth: string;
+  houseNumber: string;
+  headOfFamily: string;
+  billTypeName: string;
 }
 
 export interface DemoDbShape {
@@ -179,14 +183,20 @@ function db(): DemoDbShape {
 
 const byHouseNumber = new Intl.Collator('id', { numeric: true, sensitivity: 'base' });
 
-function addEvent(event: Omit<DemoPaymentEvent, 'id' | 'actorName' | 'createdAt'>): void {
-  (db().events ??= []).push({ ...event, id: rid(), actorName: 'admin', createdAt: now() });
+function addEvent(record: DemoRecord, event: Pick<DemoPaymentEvent, 'type' | 'statusBefore' | 'statusAfter' | 'reason'>): void {
+  const household = db().households.find((h) => h.id === record.householdId);
+  (db().events ??= []).push({
+    ...event, billRecordId: record.id, amount: record.totalAmount, paidAt: record.paidAt, periodMonth: record.periodMonth,
+    houseNumber: household?.houseNumber ?? '-', headOfFamily: household?.headOfFamily ?? '-',
+    billTypeName: db().billTypes.find((type) => type.id === record.billTypeId)?.name ?? '-',
+    id: rid(), actorName: 'admin', createdAt: now() });
 }
 
-function previousFinalMeter(householdId: string, billTypeId: string, period: string): number | null {
-  return db().records
-    .filter((r) => r.householdId === householdId && r.billTypeId === billTypeId && r.periodMonth < period && r.finalMeter !== null)
-    .sort((a, b) => b.periodMonth.localeCompare(a.periodMonth))[0]?.finalMeter ?? null;
+export function previousReading(householdId: string, billTypeId: string, period: string) {
+  const previous = db().records
+    .filter((r) => r.householdId === householdId && r.billTypeId === billTypeId && r.periodMonth < period)
+    .sort((a, b) => b.periodMonth.localeCompare(a.periodMonth))[0];
+  return previous ? { periodMonth: previous.periodMonth, initialMeter: previous.initialMeter, finalMeter: previous.finalMeter } : null;
 }
 
 function newRecord(householdId: string, period: string, type: { id: string; chargeType: 'Flat' | 'Variable'; rate: number }): DemoRecord {
@@ -194,7 +204,7 @@ function newRecord(householdId: string, period: string, type: { id: string; char
   const variable = type.chargeType === 'Variable';
   return {
     id: rid(), householdId, billTypeId: type.id, periodMonth: period, totalAmount: variable ? 0 : type.rate, ratePerUnitSnapshot: type.rate,
-    initialMeter: variable ? previousFinalMeter(householdId, type.id, period) : null, finalMeter: null,
+    initialMeter: variable ? previousReading(householdId, type.id, period)?.finalMeter ?? null : null, finalMeter: null,
     paymentStat: 'Pending', paidAt: null, notes: null, createdAt: t, updatedAt: t,
   };
 }
@@ -327,7 +337,7 @@ export const demoDb = {
     if (paid.length > 0) {
       throw new Error(`Periode ${period} tidak dapat diatur ulang karena sudah memiliki ${paid.length} tagihan lunas`);
     }
-    if (db().events?.some((e) => db().records.find((r) => r.id === e.billRecordId)?.periodMonth === period)) {
+    if (db().events?.some((e) => e.periodMonth === period)) {
       throw new Error(`Periode ${period} tidak dapat diatur ulang karena memiliki riwayat pembayaran`);
     }
     const before = db().records.length;
@@ -336,7 +346,7 @@ export const demoDb = {
     commit();
     return { deleted, period };
   },
-  updateMeter(id: string, initial: number, final: number, notes?: string | null, at: Date = new Date()): DemoRecord {
+  updateMeter(id: string, initial: number, final: number, notes?: string | null, at: Date = new Date()): DemoRecord & { nextPeriodToCheck: string | null } {
     const r = db().records.find((x) => x.id === id);
     if (!r) throw new Error('Tagihan tidak ditemukan');
     if (r.paymentStat === 'Paid') throw new Error('Tagihan yang sudah lunas tidak dapat diubah');
@@ -353,8 +363,13 @@ export const demoDb = {
       notes: notes ?? null,
       updatedAt: now(),
     });
+    const next = db().records
+      .filter((x) => x.householdId === r.householdId && x.billTypeId === r.billTypeId && x.periodMonth > r.periodMonth)
+      .sort((x, y) => x.periodMonth.localeCompare(y.periodMonth))[0];
+    if (next && next.finalMeter === null && next.paymentStat !== 'Paid') next.initialMeter = final;
     commit();
-    return { ...r, paymentStat: effectivePaymentStat(r, at) };
+    const nextPeriodToCheck = next && next.finalMeter !== null && next.initialMeter !== final ? next.periodMonth : null;
+    return { ...r, paymentStat: effectivePaymentStat(r, at), nextPeriodToCheck };
   },
   markPaid(id: string): DemoRecord {
     const r = db().records.find((x) => x.id === id);
@@ -366,7 +381,7 @@ export const demoDb = {
     r.paymentStat = 'Paid';
     r.paidAt = now();
     r.updatedAt = now();
-    addEvent({ billRecordId: id, type: 'Paid', amount: r.totalAmount, statusBefore, statusAfter: 'Paid', paidAt: r.paidAt, reason: null });
+    addEvent(r, { type: 'Paid', statusBefore, statusAfter: 'Paid', reason: null });
     commit();
     return r;
   },
@@ -376,16 +391,13 @@ export const demoDb = {
     if (r.paymentStat !== 'Paid') throw new Error('Tagihan ini belum lunas, jadi tidak ada pembayaran untuk dibatalkan');
     if (reason.trim().length < 5) throw new Error('Tulis alasan pembatalan, minimal 5 huruf');
     const statusAfter = effectivePaymentStat({ ...r, paymentStat: 'Pending' }, at);
-    addEvent({ billRecordId: id, type: 'Voided', amount: r.totalAmount, statusBefore: 'Paid', statusAfter, paidAt: r.paidAt, reason: reason.trim() });
+    addEvent(r, { type: 'Voided', statusBefore: 'Paid', statusAfter, reason: reason.trim() });
     Object.assign(r, { paymentStat: 'Pending', paidAt: null, updatedAt: now() });
     commit();
     return { ...r, paymentStat: statusAfter };
   },
-  listEvents(period: string): (DemoPaymentEvent & { billRecord: DemoRecord })[] {
-    return (db().events ?? []).flatMap((event) => {
-      const billRecord = db().records.find((r) => r.id === event.billRecordId);
-      return billRecord?.periodMonth === period ? [{ ...event, billRecord }] : [];
-    }).reverse();
+  listEvents(period: string): DemoPaymentEvent[] {
+    return (db().events ?? []).filter((event) => event.periodMonth === period).reverse();
   },
   listAvailablePeriods(): string[] {
     return Array.from(new Set(db().records.map((r) => r.periodMonth))).sort().reverse();

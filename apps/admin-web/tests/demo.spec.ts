@@ -117,6 +117,13 @@ test('demo reverses a payment with history, carries meters over and bills late h
 
   demoDb.initializePeriod('2099-02');
   expect(demoDb.listRecords('2099-02').find((r) => r.billTypeId === 'bt-3' && r.householdId === water.householdId)).toMatchObject({ initialMeter: 13, finalMeter: null });
+  demoDb.initializePeriod('2099-03');
+  const at = (period: string) => demoDb.listRecords(period).find((r) => r.billTypeId === 'bt-3' && r.householdId === water.householdId)!;
+  expect(at('2099-03').initialMeter).toBeNull();
+  expect(demoDb.updateMeter(at('2099-02').id, 13, 20).nextPeriodToCheck).toBeNull();
+  expect(at('2099-03').initialMeter).toBe(20);
+  demoDb.updateMeter(at('2099-03').id, 20, 25);
+  expect(demoDb.updateMeter(at('2099-02').id, 13, 21).nextPeriodToCheck).toBe('2099-03');
   demoDb.updateBillType('bt-1', { ratePerUnit: 90000, isActive: true });
   const late = demoDb.createHousehold({ houseNumber: 'A-10', headOfFamily: 'Warga baru', status: 'Active' } as never);
   expect(demoDb.completePeriod('2099-02')).toMatchObject({ created: 3, households: 1 });

@@ -111,7 +111,7 @@ test('a new RT reaches its first bill and cannot see another RT', async ({ page 
     headOfFamily: 'Warga A',
   });
   expect(periodA).toMatch(/^\d{4}-\d{2}$/);
-  await expect(page.locator('tr[data-row]').filter({ hasText: 'Warga A' })).toHaveCount(1);
+  await expect(page.locator('tbody[data-house]').filter({ hasText: 'Warga A' })).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Keluar', exact: true }).click();
   await expect(page).toHaveURL(/\/login\/?$/);
@@ -125,7 +125,7 @@ test('a new RT reaches its first bill and cannot see another RT', async ({ page 
     headOfFamily: 'Warga B',
   });
   expect(periodB).toBe(periodA);
-  await expect(page.locator('tr[data-row]').filter({ hasText: 'Warga B' })).toHaveCount(1);
+  await expect(page.locator('tbody[data-house]').filter({ hasText: 'Warga B' })).toHaveCount(1);
   await expect(page.getByText('Warga A')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Tandai lunas Iuran Keamanan rumah A-01' }).click();

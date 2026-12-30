@@ -21,7 +21,7 @@ export function VoidPaymentDialog({ record, onClose, onVoided }: { record: BillR
       return;
     }
     setError(null);
-    voiding.mutate({ id: record.id, reason: reason.trim() }, { onSuccess: onVoided, onError: (e) => setError(getErrorMessage(e)) });
+    voiding.mutate({ record, reason: reason.trim() }, { onSuccess: onVoided, onError: (e) => setError(getErrorMessage(e)) });
   }
 
   return (

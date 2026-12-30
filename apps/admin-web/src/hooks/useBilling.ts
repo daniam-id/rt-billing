@@ -26,6 +26,7 @@ export interface BillRecord {
   finalMeter: number | null;
   paymentStat: 'Paid' | 'Pending' | 'Overdue';
   paidAt: string | null;
+  previousReading?: { periodMonth: string; initialMeter: number | null; finalMeter: number | null } | null;
   household: { id: string; houseNumber: string; headOfFamily: string; status: string };
   billType: { id: string; name: string; chargeType: 'Flat' | 'Variable'; ratePerUnit: string; unit: string | null };
 }
@@ -39,7 +40,9 @@ export interface PaymentEvent {
   reason: string | null;
   actorName: string;
   createdAt: string;
-  billRecord: { household: { houseNumber: string; headOfFamily: string }; billType: { name: string } };
+  houseNumber: string;
+  headOfFamily: string;
+  billTypeName: string;
 }
 
 interface ListRecordsResponse {
