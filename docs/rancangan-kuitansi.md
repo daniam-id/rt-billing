@@ -1,6 +1,6 @@
 # Rancangan pembayaran kolektif dan nomor kuitansi
 
-Status: rancangan, belum diimplementasikan. Bergantung pada PR #23 (`PaymentEvent`, pembatalan beralasan).
+Status: prinsip disetujui pemilik pada 30 Desember 2026, belum diimplementasikan. Bergantung pada PR #23 (`PaymentEvent`, pembatalan beralasan).
 
 ## Tujuan
 
@@ -78,7 +78,7 @@ model PaymentEvent {
 }
 ```
 
-Rincian kuitansi adalah baris `PaymentEvent` bertipe `Paid` dengan `receiptId` yang sama. Tidak ada tabel rincian kedua, jadi tidak ada dua sumber nominal. `Receipt` dan `ReceiptVoid` mendapat trigger append-only seperti `PaymentEvent`.
+**Alokasi nominal.** Rincian kuitansi adalah baris `PaymentEvent` bertipe `Paid` dengan `receiptId` yang sama. Tiap baris menyimpan tagihan, periode, jenis iuran, dan nominalnya, jadi uang pada satu kuitansi bisa ditelusuri sampai ke satu iuran di satu bulan. Jumlah barisnya harus sama dengan `Receipt.total`. Tidak ada tabel rincian kedua, jadi tidak ada dua sumber nominal. `Receipt` dan `ReceiptVoid` mendapat trigger append-only seperti `PaymentEvent`.
 
 ## Alur satu transaksi
 
@@ -148,7 +148,7 @@ Prototipe SQLite di luar repo: 600 permintaan dari 12 proses untuk 200 kelompok 
 | Gagal setelah nomor diambil, lalu dibatalkan | 8 |
 | Tagihan lunas | 600, tepat tiga per kuitansi |
 
-Ini membuktikan pola kunci dan penomoran, bukan kode aplikasi.
+**Ini bukan bukti bahwa backend sudah aman.** Yang diuji adalah pola kunci dan penomoran pada skrip terpisah. Keamanan implementasi baru boleh dinyatakan setelah tes di bawah lulus pada kode API dan migrasi yang sebenarnya, termasuk balapan antarproses.
 
 ## Tes yang wajib ada
 
@@ -161,7 +161,13 @@ Ini membuktikan pola kunci dan penomoran, bukan kode aplikasi.
 7. Migrasi dari data #23, pemulihan kode, dan trigger yang tetap ada.
 8. Seluruh tes P0 dan P1 tetap lulus tanpa dilemahkan.
 
-## Keputusan yang diperlukan
+## Keputusan pemilik
 
-1. **Penomoran:** berurutan terus per RT (disarankan), atau mulai lagi tiap tahun. Pilihan kedua mengubah kunci unik menjadi RT, tahun, dan nomor.
-2. **Tunggakan:** satu kuitansi boleh memuat beberapa periode (disarankan), atau satu periode saja.
+1. Nomor kuitansi berurutan terus per RT, tanpa mulai lagi tiap tahun.
+2. Satu kuitansi boleh memuat beberapa jenis iuran dan tunggakan lintas periode.
+3. Setiap pembayaran punya rincian alokasi nominal per tagihan.
+4. Pembatalan tidak menghapus riwayat, dan nomor batal tidak dipakai ulang.
+
+## Yang masih terbuka
+
+Rancangan ini mengartikan "bayar sebagian" sebagai melunasi beberapa tagihan dari satu rumah. Tiap tagihan tetap dibayar penuh. Mencicil satu tagihan, misalnya Rp30.000 dari Rp50.000, memerlukan status dan sisa per tagihan, serta mengubah KPI, pembatalan, dan pengaturan ulang periode. Itu perlu keputusan terpisah sebelum implementasi.
