@@ -64,7 +64,7 @@ export async function getDashboard(rtId: string, period: string, now: Date = new
 function numericTotal(amount: Prisma.Decimal): number {
   // Fifteen significant digits preserve decimal cents in the existing JSON number contract.
   if (amount.abs().gt('9999999999999.99')) {
-    throw new HttpError(422, 'Dashboard total exceeds the safe numeric response range');
+    throw new HttpError(422, 'Total tagihan melebihi batas yang dapat ditampilkan');
   }
   return amount.toDecimalPlaces(2).toNumber();
 }

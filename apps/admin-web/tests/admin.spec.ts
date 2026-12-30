@@ -339,14 +339,14 @@ test('rates validate, save active state and reread without changing historical r
   await form.getByRole('button', { name: 'Simpan tarif' }).click();
   await expect(form.getByRole('alert')).toBeVisible();
   expect(state.rateWrites).toHaveLength(0);
-  await form.getByLabel('Tarif per satuan').fill('1500.75');
+  await form.getByLabel('Tarif per satuan').fill('1.500,75');
   await form.getByLabel('Aktif').uncheck();
   await form.getByRole('button', { name: 'Simpan tarif' }).click();
   await expect(form.getByRole('status')).toContainText('Tersimpan');
   await capture(page, 'rates-saved');
   expect(state.rateWrites).toEqual([{ ratePerUnit: 1500.75, isActive: false }]);
   await page.reload();
-  await expect(form.getByLabel('Tarif per satuan')).toHaveValue('1500.75');
+  await expect(form.getByLabel('Tarif per satuan')).toHaveValue('1.500,75');
   await expect(form.getByLabel('Aktif')).not.toBeChecked();
   await expect(page.getByText(/saat membuat tagihan berikutnya/)).toBeVisible();
   await dashboard(page);
@@ -427,11 +427,11 @@ test('rate save failure preserves input and does not claim saved', async ({ page
   const state = await fixture(page);
   await page.goto('/invoices/');
   const form = page.getByRole('form', { name: 'Fixture flat' });
-  await form.getByLabel('Tarif per satuan').fill('2000.50');
+  await form.getByLabel('Tarif per satuan').fill('2.000,50');
   state.rateSaveError = 500;
   await form.getByRole('button', { name: 'Simpan tarif' }).click();
   await expect(form.getByRole('alert')).toContainText('Fixture 500');
-  await expect(form.getByLabel('Tarif per satuan')).toHaveValue('2000.50');
+  await expect(form.getByLabel('Tarif per satuan')).toHaveValue('2.000,50');
   await expect(form.getByRole('status')).toHaveCount(0);
 });
 
@@ -560,7 +560,7 @@ test('390px payment review supports keyboard cancellation and sends only one pay
   const row = flatRow(page);
   await row.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const action = row.getByRole('button', { name: 'Tandai lunas' });
-  for (const item of [row.getByText(/TEST-01/), row.getByText('Fixture flat'), row.getByText(/1.250,50/), action]) {
+  for (const item of [page.getByText('Rumah TEST-01'), row.getByText('Fixture flat'), row.getByText(/1.250,50/), action]) {
     await expect(item).toBeInViewport({ ratio: 1 });
   }
   await action.click();
@@ -586,4 +586,65 @@ test('dashboard navigation remains active on the exported trailing slash URL', a
   await fixture(page);
   await dashboard(page);
   await expect(page.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('phones show one card per house with its bills, meters and payment actions', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await fixture(page);
+  await page.goto('/dashboard/');
+  await page.getByRole('combobox').first().selectOption(period);
+
+  const card = page.locator('tbody').filter({ hasText: 'TEST-01' });
+  await expect(card).toHaveCount(1);
+  await expect(card.getByText('Rumah TEST-01')).toBeVisible();
+  await expect(card.getByText('Fixture flat')).toBeVisible();
+  await expect(card.getByText('Fixture water')).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Simpan meter' })).toBeVisible();
+  const region = page.getByRole('region', { name: 'Transaksi' });
+  expect(await region.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+  for (const pay of await card.getByRole('button', { name: 'Tandai lunas' }).all()) {
+    const box = (await pay.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+
+  await card.getByRole('button', { name: 'Tandai lunas' }).and(page.locator(':enabled')).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Konfirmasi pembayaran' });
+  for (const text of ['Rumah TEST-01', 'Synthetic Family', 'Fixture flat', 'Rp']) await expect(dialog).toContainText(text);
+});
+
+test('household actions stay inside a 320px screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await fixture(page);
+  await page.goto('/households/');
+  const remove = page.getByRole('button', { name: 'Hapus' }).first();
+  await expect(remove).toBeVisible();
+  const table = page.getByRole('region', { name: 'Daftar warga' }).or(page.locator('[data-lenis-horizontal]')).first();
+  expect(await table.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+});
+
+test('desktop keeps a rule between the last bill of one house and the next house', async ({ page }) => {
+  await fixture(page);
+  await dashboard(page);
+  const cell = page.locator('tbody').filter({ hasText: 'TEST-01' }).locator('tr[data-row]').last().locator('td').first();
+  expect(await cell.evaluate((e) => getComputedStyle(e).borderBottomWidth)).toBe('1px');
+});
+
+test('a rate typed with Indonesian thousands separators is saved at full value', async ({ page }) => {
+  const state = await fixture(page);
+  await page.goto('/invoices/');
+  const form = page.getByRole('form', { name: 'Fixture flat' });
+  const rate = form.getByLabel('Tarif per satuan');
+  await expect(rate).toHaveValue('1.250,50');
+  for (const ambiguous of ['55.00', '55.5', '1250.50', '55,000', '5.50.000', '0.500']) {
+    await rate.fill(ambiguous);
+    await form.getByRole('button', { name: 'Simpan tarif' }).click();
+    await expect(form.getByRole('alert')).toContainText('Titik untuk ribuan');
+  }
+  expect(state.rateWrites).toEqual([]);
+  await rate.fill('55.000');
+  await form.getByRole('button', { name: 'Simpan tarif' }).click();
+  await expect(form.getByText('Tersimpan')).toBeVisible();
+  expect(state.rateWrites).toEqual([{ ratePerUnit: 55000, isActive: true }]);
+  await expect(rate).toHaveValue('55.000');
 });

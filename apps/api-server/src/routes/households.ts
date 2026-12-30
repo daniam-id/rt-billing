@@ -7,8 +7,8 @@ import { HttpError, ok } from '../types';
 const router = Router();
 
 const createSchema = z.object({
-  houseNumber: z.string().min(1, 'houseNumber is required'),
-  headOfFamily: z.string().min(1, 'headOfFamily is required'),
+  houseNumber: z.string().min(1, 'Nomor rumah wajib diisi'),
+  headOfFamily: z.string().min(1, 'Nama kepala keluarga wajib diisi'),
   phone: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
   status: z.enum(['Active', 'Vacant']).default('Active'),
@@ -34,7 +34,7 @@ router.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const data = await service.getHousehold(req.user!.rtId, req.params.id);
-      if (!data) throw new HttpError(404, 'Household not found');
+      if (!data) throw new HttpError(404, 'Warga tidak ditemukan. Muat ulang halaman');
       res.json(ok(data));
     } catch (err) {
       next(err);

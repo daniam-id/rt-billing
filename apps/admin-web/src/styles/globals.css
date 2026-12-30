@@ -78,7 +78,7 @@ table {
   font-size: 13px;
 }
 
-tbody tr:last-child td {
+tbody:last-child tr:last-child td {
   border-bottom: 0;
 }
 

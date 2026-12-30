@@ -10,7 +10,7 @@ export const billTypeUpdateSchema = z.object({
   ratePerUnit: ratePerUnitSchema.optional(),
   isActive: z.boolean().optional(),
 }).strict().refine((input) => input.ratePerUnit !== undefined || input.isActive !== undefined, {
-  message: 'Provide ratePerUnit or isActive',
+  message: 'Isi tarif atau status aktif yang ingin diubah',
 });
 
 export const billTypeCreateSchema = z.object({

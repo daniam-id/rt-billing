@@ -257,3 +257,44 @@ test('API records, meter updates and KPI expose the same overdue status', async 
   const future = await json(await overdueRequest('/billing/records?period=2099-01'), rowsResponse);
   assert.ok(future.data.every((row) => row.paymentStat === 'Pending'));
 });
+
+test('errors that reach the admin are written in Indonesian', async () => {
+  const errorBody = z.object({ ok: z.literal(false), error: z.string(), details: z.unknown() });
+  const login = await json(await request('/auth/login', 'POST', { username: 'synthetic-admin', password: 'synthetic-password' }, null),
+    z.object({ data: z.object({ token: z.string() }) }).passthrough());
+  const bearer = login.data.token;
+  const house = await json(await request('/households', 'POST', { houseNumber: 'ID-01', headOfFamily: 'Warga Bahasa' }, bearer), entityResponse);
+  const period = '2031-01';
+  assert.equal((await request('/billing/initialize', 'POST', { period }, bearer)).status, 201);
+  const rows = (await json(await request(`/billing/records?period=${period}`, 'GET', undefined, bearer), rowsResponse)).data
+    .filter((row) => row.householdId === house.data.id);
+  const flat = rows.find((row) => row.chargeTypeSnapshot === 'Flat')!;
+  const water = rows.find((row) => row.chargeTypeSnapshot === 'Variable')!;
+  assert.equal((await request(`/billing/pay/${flat.id}`, 'PUT', undefined, bearer)).status, 200);
+
+  const cases: [string, string, unknown, number, RegExp][] = [
+    ['/billing/initialize', 'POST', { period }, 409, /sudah dibuat/],
+    ['/billing/initialize', 'POST', { period: 'x' }, 400, /Periode harus/],
+    ['/billing/initialize', 'POST', {}, 400, /Wajib diisi/],
+    [`/billing/reset/${period}`, 'DELETE', undefined, 400, /tidak dapat diatur ulang/],
+    [`/billing/pay/${water.id}`, 'PUT', undefined, 400, /simpan meter awal dan akhir/],
+    ['/billing/pay/none', 'PUT', undefined, 404, /Tagihan tidak ditemukan/],
+    [`/billing/meter/${water.id}`, 'PUT', { initialMeter: 9, finalMeter: 2 }, 400, /Meter akhir tidak boleh/],
+    [`/billing/meter/${water.id}`, 'PUT', { initialMeter: 'a', finalMeter: 2 }, 400, /Nilai tidak valid/],
+    [`/billing/meter/${flat.id}`, 'PUT', { initialMeter: 1, finalMeter: 2 }, 409, /sudah lunas/],
+    ['/households', 'POST', { houseNumber: '', headOfFamily: 'X' }, 400, /Nomor rumah wajib/],
+    [`/households/${house.data.id}`, 'DELETE', undefined, 409, /sudah memiliki tagihan/],
+    ['/households/none', 'DELETE', undefined, 404, /tidak ditemukan/],
+    ['/bill-types/water', 'PUT', { ratePerUnit: -1 }, 400, /Nominal harus/],
+    ['/bill-types/water', 'PUT', { name: 'x' }, 400, /tidak dikenal/],
+    ['/none', 'GET', undefined, 404, /tidak ditemukan/],
+  ];
+  for (const [route, method, body, status, message] of cases) {
+    const response = await request(route, method, body, bearer);
+    const result = await json(response, errorBody);
+    assert.equal(response.status, status, `${method} ${route}: ${result.error}`);
+    assert.match(result.error, message);
+  }
+  const anonymous = await request('/households', 'GET', undefined, null);
+  assert.match((await json(anonymous, errorBody)).error, /Silakan masuk/);
+});

@@ -162,7 +162,7 @@ test('dashboard preview numbers match its illustrated rows', async ({ page }) =>
   expect(parsed).toEqual([
     { house: 'A-07', resident: 'Warga A-07', type: 'PDAM', amount: 87500, status: 'Lunas' },
     { house: 'A-01', resident: 'Warga A-01', type: 'Keamanan', amount: 50000, status: 'Lunas' },
-    { house: 'A-02', resident: 'Warga A-02', type: 'Kebersihan', amount: 25000, status: 'Belum dibayar' },
+    { house: 'A-02', resident: 'Warga A-02', type: 'Kebersihan', amount: 25000, status: 'Tunggakan' },
     { house: 'A-03', resident: 'Warga A-03', type: 'PDAM', amount: 52500, status: 'Tunggakan' },
     { house: 'B-01', resident: 'Warga B-01', type: 'Keamanan', amount: 50000, status: 'Lunas' },
   ]);
@@ -170,13 +170,12 @@ test('dashboard preview numbers match its illustrated rows', async ({ page }) =>
   const collected = parsed.filter((row) => row.status === 'Lunas').reduce((sum, row) => sum + row.amount, 0);
   const arrears = parsed.filter((row) => row.status === 'Tunggakan').reduce((sum, row) => sum + row.amount, 0);
   const rate = `${(Math.round((collected / total) * 1000) / 10).toFixed(1).replace('.', ',')}%`;
-  expect({ total, collected, arrears, rate }).toEqual({ total: 265000, collected: 187500, arrears: 52500, rate: '70,8%' });
+  expect({ total, collected, arrears, rate }).toEqual({ total: 265000, collected: 187500, arrears: 77500, rate: '70,8%' });
   await expect(preview.locator('[data-kpi="collected"]')).toHaveText('Rp187.500');
   await expect(preview.locator('[data-kpi="total"]')).toHaveText('Rp265.000');
-  await expect(preview.locator('[data-kpi="arrears"]')).toHaveText('Rp52.500');
+  await expect(preview.locator('[data-kpi="arrears"]')).toHaveText('Rp77.500');
   await expect(preview.locator('[data-kpi="rate"]')).toHaveText('70,8%');
   await expect(preview.getByText('3 lunas dari 5 tagihan')).toBeVisible();
-  await expect(preview.locator('[data-kpi="pending"]')).toHaveText('Rp25.000');
   await expect(preview.getByRole('progressbar', { name: '70,8% nominal terkumpul' })).toHaveAttribute('aria-valuenow', '70.8');
   await expect(preview.locator('[data-collection-bar]')).toHaveAttribute('style', /width:\s*70\.8%/);
 });
@@ -277,7 +276,7 @@ for (const javaScriptEnabled of [false, true]) {
     await expect(bills.nth(0)).toContainText('Lunas');
     await expect(bills.nth(0)).toContainText('Rp87.500');
     await expect(bills.nth(1)).toContainText('Rumah A-02');
-    await expect(bills.nth(1)).toContainText('Belum dibayar');
+    await expect(bills.nth(1)).toContainText('Tunggakan');
     await expect(bills.nth(1)).toContainText('Rp25.000');
     await expect(bills.nth(2)).toContainText('Rumah A-03');
     await expect(bills.nth(2)).toContainText('Tunggakan');
@@ -306,3 +305,9 @@ for (const javaScriptEnabled of [false, true]) {
     await page.close();
   });
 }
+
+test('unknown addresses show an Indonesian page with a way back', async ({ page }) => {
+  await page.goto('/alamat-yang-tidak-ada/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Halaman tidak ditemukan');
+  await expect(page.getByRole('link', { name: 'Kembali ke halaman utama' })).toHaveAttribute('href', '/');
+});

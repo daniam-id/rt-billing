@@ -85,7 +85,7 @@ const routes: Route[] = [
     pattern: /^\/api\/v1\/households\/(.+)$/,
     handle: (p, body) => {
       const data = demoDb.updateHousehold(p[1]!, body as never);
-      if (!data) throw new HttpErr(404, 'Not found');
+      if (!data) throw new HttpErr(404, 'Warga tidak ditemukan');
       return { ok: true, data };
     },
   },
@@ -93,7 +93,7 @@ const routes: Route[] = [
     method: 'DELETE',
     pattern: /^\/api\/v1\/households\/(.+)$/,
     handle: (p) => {
-      if (!demoDb.deleteHousehold(p[1]!)) throw new HttpErr(404, 'Not found');
+      if (!demoDb.deleteHousehold(p[1]!)) throw new HttpErr(404, 'Warga tidak ditemukan');
       return { ok: true, data: null };
     },
   },
@@ -260,11 +260,11 @@ export const demoAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
   }
 
   const response: AxiosResponse = {
-    data: { ok: false, error: `Demo route not found: ${method} ${path}` },
+    data: { ok: false, error: `Fitur tidak tersedia di mode demo: ${method} ${path}` },
     status: 404,
     statusText: 'Not Found',
     headers: {},
     config,
   };
-  throw new AxiosError('Demo route not found', '404', config, undefined, response);
+  throw new AxiosError('Fitur tidak tersedia di mode demo', '404', config, undefined, response);
 };

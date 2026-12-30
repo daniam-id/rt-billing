@@ -175,7 +175,7 @@ test('handover: new officer takes over and the old password stops working', asyn
     await newPage.getByLabel('Email atau nama pengguna').fill(oldEmail);
     await newPage.getByLabel('Password').fill(oldPassword);
     await newPage.getByRole('button', { name: 'Masuk', exact: true }).click();
-    await expect(newPage.locator('main').getByRole('alert')).toContainText('Invalid credentials');
+    await expect(newPage.locator('main').getByRole('alert')).toContainText('Email, nama pengguna, atau password salah');
     await expect(newPage).toHaveURL(/\/login\/?$/);
 
     await newPage.getByLabel('Email atau nama pengguna').fill(newEmail);

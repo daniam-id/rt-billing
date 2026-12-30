@@ -243,8 +243,8 @@ export const demoDb = {
   },
   updateBillType(id: string, input: { ratePerUnit: number; isActive: boolean }): DemoBillType {
     const type = db().billTypes.find((item) => item.id === id);
-    if (!type) throw new Error('Bill type not found');
-    if (!Number.isFinite(input.ratePerUnit) || input.ratePerUnit < 0 || typeof input.isActive !== 'boolean') throw new Error('Invalid rate or activation');
+    if (!type) throw new Error('Jenis iuran tidak ditemukan');
+    if (!Number.isFinite(input.ratePerUnit) || input.ratePerUnit < 0 || typeof input.isActive !== 'boolean') throw new Error('Tarif atau status aktif tidak valid');
     Object.assign(type, input, { updatedAt: now() });
     commit();
     return type;
@@ -261,7 +261,7 @@ export const demoDb = {
   },
   initializePeriod(period: string): { created: number; period: string } {
     if (db().records.some((r) => r.periodMonth === period)) {
-      throw new Error(`Period ${period} already initialized`);
+      throw new Error(`Tagihan periode ${period} sudah dibuat`);
     }
     const active = db().households.filter((h) => h.status === 'Active');
     const t = now();
@@ -293,7 +293,7 @@ export const demoDb = {
   resetPeriod(period: string): { deleted: number; period: string } {
     const paid = db().records.filter((r) => r.periodMonth === period && r.paymentStat === 'Paid');
     if (paid.length > 0) {
-      throw new Error(`Cannot reset: ${paid.length} paid record(s) exist`);
+      throw new Error(`Periode ${period} tidak dapat diatur ulang karena sudah memiliki ${paid.length} tagihan lunas`);
     }
     const before = db().records.length;
     db().records = db().records.filter((r) => r.periodMonth !== period);
@@ -303,13 +303,13 @@ export const demoDb = {
   },
   updateMeter(id: string, initial: number, final: number, notes?: string | null, at: Date = new Date()): DemoRecord {
     const r = db().records.find((x) => x.id === id);
-    if (!r) throw new Error('Record not found');
-    if (r.paymentStat === 'Paid') throw new Error('Paid meters are read-only');
-    if (!Number.isInteger(initial) || !Number.isInteger(final) || initial < 0 || final < 0) throw new Error('Invalid meters');
-    if (final < initial) throw new Error('Final meter must be ≥ initial');
+    if (!r) throw new Error('Tagihan tidak ditemukan');
+    if (r.paymentStat === 'Paid') throw new Error('Tagihan yang sudah lunas tidak dapat diubah');
+    if (!Number.isInteger(initial) || !Number.isInteger(final) || initial < 0 || final < 0) throw new Error('Angka meter tidak valid');
+    if (final < initial) throw new Error('Meter akhir tidak boleh kurang dari meter awal');
     const bt = db().billTypes.find((b) => b.id === r.billTypeId);
-    if (!bt) throw new Error('Bill type not found');
-    if (bt.chargeType !== 'Variable') throw new Error('Not a variable bill');
+    if (!bt) throw new Error('Jenis iuran tidak ditemukan');
+    if (bt.chargeType !== 'Variable') throw new Error('Angka meter hanya berlaku untuk iuran per meter, seperti PDAM');
     const delta = final - initial;
     Object.assign(r, {
       initialMeter: initial,
@@ -323,10 +323,10 @@ export const demoDb = {
   },
   markPaid(id: string): DemoRecord {
     const r = db().records.find((x) => x.id === id);
-    if (!r) throw new Error('Record not found');
+    if (!r) throw new Error('Tagihan tidak ditemukan');
     if (r.paymentStat === 'Paid') return r;
     const type = db().billTypes.find((item) => item.id === r.billTypeId);
-    if (type?.chargeType === 'Variable' && (r.initialMeter === null || r.finalMeter === null || r.finalMeter < r.initialMeter)) throw new Error('Save both meters before payment');
+    if (type?.chargeType === 'Variable' && (r.initialMeter === null || r.finalMeter === null || r.finalMeter < r.initialMeter)) throw new Error('Isi dan simpan meter awal dan akhir sebelum menandai lunas');
     r.paymentStat = 'Paid';
     r.paidAt = now();
     r.updatedAt = now();

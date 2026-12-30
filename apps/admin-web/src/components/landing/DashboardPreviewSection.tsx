@@ -8,7 +8,7 @@ import { IconAlertTriangle } from '@/components/icons';
 const rows = [
   { house: 'A-07', resident: 'Warga A-07', type: 'PDAM', amount: 87500, status: 'Lunas' },
   { house: 'A-01', resident: 'Warga A-01', type: 'Keamanan', amount: 50000, status: 'Lunas' },
-  { house: 'A-02', resident: 'Warga A-02', type: 'Kebersihan', amount: 25000, status: 'Belum dibayar' },
+  { house: 'A-02', resident: 'Warga A-02', type: 'Kebersihan', amount: 25000, status: 'Tunggakan' },
   { house: 'A-03', resident: 'Warga A-03', type: 'PDAM', amount: 52500, status: 'Tunggakan' },
   { house: 'B-01', resident: 'Warga B-01', type: 'Keamanan', amount: 50000, status: 'Lunas' },
 ] as const;
@@ -19,7 +19,6 @@ const total = rows.reduce((sum, row) => sum + row.amount, 0);
 const collected = rows.filter((row) => row.status === 'Lunas').reduce((sum, row) => sum + row.amount, 0);
 const arrears = rows.filter((row) => row.status === 'Tunggakan').reduce((sum, row) => sum + row.amount, 0);
 const paidCount = rows.filter((row) => row.status === 'Lunas').length;
-const pending = rows.filter((row) => row.status === 'Belum dibayar').reduce((sum, row) => sum + row.amount, 0);
 const rate = collected / total;
 const mobileRows = [rows[0], rows[2], rows[3], rows[1], rows[4]];
 
@@ -35,9 +34,7 @@ function StatusBadge({ status }: { status: Status }) {
   const tone =
     status === 'Lunas'
       ? 'border-success-border bg-success-soft text-success'
-      : status === 'Tunggakan'
-        ? 'border-danger-border bg-danger-soft text-danger'
-        : 'border-warning-border bg-warning-soft text-warning';
+      : 'border-danger-border bg-danger-soft text-danger';
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium sm:px-2.5 ${tone}`}>
       <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
@@ -129,15 +126,11 @@ export function DashboardPreviewSection() {
                 <span className="text-sm text-text-secondary">Total tagihan</span>
                 <strong data-kpi="total">{formatRupiah(total)}</strong>
               </div>
-              <div className="flex items-center justify-between border-b px-5 py-3 sm:px-6">
+              <div className="flex items-center justify-between px-5 py-3 sm:px-6">
                 <span className="inline-flex items-center gap-1.5 text-sm text-text-secondary">
                   <IconAlertTriangle className="h-4 w-4 text-danger" />Tunggakan
                 </span>
                 <strong className="text-danger" data-kpi="arrears">{formatRupiah(arrears)}</strong>
-              </div>
-              <div className="flex items-center justify-between px-5 py-3 sm:px-6">
-                <span className="text-sm text-text-secondary">Belum dibayar</span>
-                <strong data-kpi="pending">{formatRupiah(pending)}</strong>
               </div>
             </div>
           </div>

@@ -218,7 +218,7 @@ Custom 24px stroke icons at 1.75 weight, drawn for the product's objects: dashbo
 - **Why clear inline transforms after reveals and dialogs?** A settled element should not keep an identity matrix or compositing layer; clearing props returns it to plain layout and makes the reduced-motion and no-JS states identical.
 - **Why continue the KPI number from the displayed value?** Restarting from zero on every refresh makes a small change look like a full recount; continuing from the number on screen keeps the eye on the delta.
 - **Why let the KPI bar shrink from its previous ratio?** Clamping the start scale to 1 made a falling collection rate jump to the new width; starting from the previous ratio shows the decrease as a continuous move.
-- **Why one bill per status on mobile?** The three visible rows show the dashboard's range (Lunas, Belum dibayar, Tunggakan) instead of two paid rows; the two hidden paid rows stay one tap away.
+- **Why these three bills on mobile?** The visible rows show one paid bill and both arrears; the two hidden paid rows stay one tap away. Unpaid bills in one period always share one status (`overdue.ts`), so the preview never mixes Belum dibayar and Tunggakan.
 - **Why is Masuk the fallback CTA?** Registration is closed by default; offering Daftar RT before the status is confirmed would promise an action the API rejects, while Masuk always works.
 
 ## Buku iuran publik dan tinjauan pembayaran
@@ -232,7 +232,7 @@ Di bawah 1280px, tampilkan baris transaksi sebagai kartu dengan nomor rumah dan 
 ### Alur visual A-07
 
 - Tiga visual setinggi 224px menghubungkan catatan A-07, skala dengan 25 interval, lalu bukti pembayaran. Panah mengarah ke kanan pada desktop dan ke bawah saat langkah bertumpuk. GSAP mulai ketika tengah visual mencapai 80% tinggi layar. Teks Lunas selalu terlihat.
-- Gunakan `brand-border/60` di atas putih untuk area dashboard dan `brand-soft` untuk baris PDAM A-07. Baris ini tanpa aksi. Lima tagihan berjumlah Rp265.000, dengan Rp187.500 terkumpul, Rp52.500 tunggakan dan Rp25.000 belum dibayar. Pisahkan label “70,8% nominal terkumpul” dari hitungan “3 lunas dari 5 tagihan”.
-- Di bawah 1024px, tampilkan tiga tagihan yang mewakili Lunas, Belum dibayar, dan Tunggakan, lalu dua tagihan lunas lainnya dalam `details` native. Ringkasan selalu mencakup kelima tagihan. Empat FAQ dan informasi layanan juga menggunakan kontrol native agar dapat dibuka tanpa JavaScript.
+- Gunakan `brand-border/60` di atas putih untuk area dashboard dan `brand-soft` untuk baris PDAM A-07. Baris ini tanpa aksi. Lima tagihan berjumlah Rp265.000, dengan Rp187.500 terkumpul dan Rp77.500 tunggakan. Pisahkan label “70,8% nominal terkumpul” dari hitungan “3 lunas dari 5 tagihan”.
+- Di bawah 1024px, tampilkan satu tagihan lunas dan kedua tunggakan, lalu dua tagihan lunas lainnya dalam `details` native. Ringkasan selalu mencakup kelima tagihan. Empat FAQ dan informasi layanan juga menggunakan kontrol native agar dapat dibuka tanpa JavaScript.
 - Teks penjelasan, tiga aturan data dan jawaban FAQ memakai 16px. Tutup dengan bidang `brand-active`, judul setara bagian lain, aksi utama putih dan tautan Masuk sekunder. Pertahankan status pendaftaran dari layanan dan pilihan Coba demo pada mode demo. Tampilkan Daftar RT hanya setelah status terbuka terkonfirmasi; selama status belum diketahui atau gagal, aksi utama adalah Masuk dengan tautan Cara kerja, dan saat ditutup tampilkan pesan penutupan serta tautan Coba lagi saat pemeriksaan gagal.
 - Pemilik masih perlu mengonfirmasi identitas pengelola, kontak bantuan, kebijakan privasi, ketentuan layanan dan syarat masa gratis.

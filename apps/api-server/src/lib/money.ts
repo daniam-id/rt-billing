@@ -5,11 +5,11 @@ export const MAX_MONEY = new Prisma.Decimal('999999999.99');
 
 export function money(value: string | number | Prisma.Decimal): Prisma.Decimal {
   if (!(value instanceof Prisma.Decimal) && !/^\d+(\.\d{1,2})?$/.test(String(value))) {
-    throw new HttpError(400, 'Money must be a non-negative decimal with at most two fractional digits');
+    throw new HttpError(400, 'Nominal harus berupa angka nol atau lebih, dengan paling banyak dua angka desimal');
   }
   const amount = new Prisma.Decimal(value);
   if (!amount.isFinite() || amount.isNegative() || amount.decimalPlaces() > 2 || amount.gt(MAX_MONEY)) {
-    throw new HttpError(400, 'Money must be between 0 and 999999999.99 with at most two fractional digits');
+    throw new HttpError(400, 'Nominal harus antara 0 dan 999.999.999,99, dengan paling banyak dua angka desimal');
   }
   return amount;
 }

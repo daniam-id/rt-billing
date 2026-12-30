@@ -68,7 +68,9 @@ export function getErrorMessage(err: unknown): string {
   if (axios.isAxiosError<ApiErrorBody>(err)) {
     const data = err.response?.data;
     if (!data) return 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.';
-    return firstDetailMessage(data.details) ?? data.error ?? err.message;
+    const message = firstDetailMessage(data.details) ?? data.error ?? err.message;
+    // Callers append a next step, so the message must end as a sentence.
+    return /[.!?…]$/.test(message) ? message : `${message}.`;
   }
   if (err instanceof Error) return err.message;
   return 'Terjadi kesalahan. Coba lagi.';
