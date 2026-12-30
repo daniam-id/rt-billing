@@ -68,8 +68,10 @@ export function unusualUsage(usage: number, previous: Reading | null | undefined
     : `Pemakaian ${count(usage)} sangat besar untuk satu bulan.`;
 }
 
-export function openingMismatch(initial: number, previous: Reading | null | undefined): string | null {
-  if (previous?.finalMeter == null || previous.finalMeter === initial) return null;
+export function openingWarning(initial: number | null, previous: Reading | null | undefined): string | null {
+  if (!previous) return null;
+  if (previous.finalMeter === null) return `Meter ${previous.periodMonth} belum diisi. Isi dahulu supaya pemakaian tidak ditagih dua kali.`;
+  if (initial === null || previous.finalMeter === initial) return null;
   return `Meter awal ${initial} tidak sama dengan meter akhir ${previous.periodMonth}, yaitu ${previous.finalMeter}.`;
 }
 

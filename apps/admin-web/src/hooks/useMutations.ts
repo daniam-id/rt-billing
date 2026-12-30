@@ -40,6 +40,10 @@ export function useResetPeriod() {
   });
 }
 
+export function isConflict(error: unknown): boolean {
+  return isAxiosError(error) && error.response?.status === 409;
+}
+
 export function usePaymentState(id: string) {
   const attempts = useMutationState({
     filters: { mutationKey: ['billing', 'payment', id], exact: true },
@@ -47,6 +51,8 @@ export function usePaymentState(id: string) {
       status: mutation.state.status,
       error: mutation.state.error,
       checking: mutation.options.meta?.operation === 'check',
+      // The server refused because the bill changed. Nothing is uncertain, so no status check is needed.
+      refused: isConflict(mutation.state.error),
     }),
   });
   return attempts[attempts.length - 1];
@@ -67,7 +73,7 @@ export function useMarkPaid(id: string, onPaid?: (saved: RecordUpdate & { alread
     },
     onError: (error) => {
       // Refused because the bill changed: show the current one. Other failures keep the explicit status check.
-      if (isAxiosError(error) && error.response?.status === 409) void qc.invalidateQueries({ queryKey: ['billing', 'records'] });
+      if (isConflict(error)) void qc.invalidateQueries({ queryKey: ['billing', 'records'] });
     },
     onSuccess: (record) => {
       qc.setQueriesData<BillRecord[]>({ queryKey: ['billing', 'records'] }, (rows) =>
@@ -144,17 +150,17 @@ export function useCheckPayment(id: string) {
 export function useUpdateMeter() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ record, initialMeter, finalMeter }: { record: BillRecord; initialMeter: number; finalMeter: number }) => {
-      const res = await api.put<{ ok: true; data: RecordUpdate & { nextPeriodToCheck?: string | null } }>(`/api/v1/billing/meter/${record.id}`, {
+    mutationFn: async ({ id, initialMeter, finalMeter, seen }: { id: string; initialMeter: number; finalMeter: number; seen: { initialMeter: number | null; finalMeter: number | null } }) => {
+      const res = await api.put<{ ok: true; data: RecordUpdate & { nextPeriodToCheck?: string | null } }>(`/api/v1/billing/meter/${id}`, {
         initialMeter,
         finalMeter,
-        seen: { initialMeter: record.initialMeter, finalMeter: record.finalMeter },
+        seen,
       });
       return res.data.data;
     },
     onError: (error) => {
       // Refused because the bill changed: show the current one. Other failures keep the explicit status check.
-      if (isAxiosError(error) && error.response?.status === 409) void qc.invalidateQueries({ queryKey: ['billing', 'records'] });
+      if (isConflict(error)) void qc.invalidateQueries({ queryKey: ['billing', 'records'] });
     },
     onSuccess: (record) => {
       qc.setQueriesData<BillRecord[]>({ queryKey: ['billing', 'records'] }, (rows) =>

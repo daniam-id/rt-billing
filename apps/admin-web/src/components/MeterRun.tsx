@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { BillRecord } from '@/hooks/useBilling';
-import { getErrorMessage, useUpdateMeter } from '@/hooks/useMutations';
-import { useMeterDrafts } from '@/context/useMeterDrafts';
-import { formatIDR, meterSchema, meterTotal, openingMismatch, parseMeter, unusualUsage } from '@/lib/billing';
+import { getErrorMessage, isConflict, useUpdateMeter } from '@/hooks/useMutations';
+import { draftFor, useMeterDrafts } from '@/context/useMeterDrafts';
+import { formatIDR, meterSchema, meterTotal, openingWarning, parseMeter, unusualUsage } from '@/lib/billing';
 import { Alert, Button, Input, Select } from './ui';
 import { Modal } from './ui/Modal';
 
@@ -23,11 +23,18 @@ export function MeterRun({ records, onClose }: { records: BillRecord[]; onClose:
   const [confirmed, setConfirmed] = useState<string | null>(null);
   const [lastSaved, setLastSaved] = useState('');
   const [toCheck, setToCheck] = useState<string[]>([]);
-  const { drafts, set, remove } = useMeterDrafts();
+  const { drafts, set, remove, forgetSeen } = useMeterDrafts();
+  const askedAt = useRef(0);
+  const pickedHouse = useRef(false);
   const update = useUpdateMeter();
   const record = records.find((r) => r.id === queue[index]);
 
   useEffect(() => {
+    // Arrow keys and typing in the house picker must stay in the picker.
+    if (pickedHouse.current) {
+      pickedHouse.current = false;
+      return;
+    }
     const initial = document.getElementById(`${id}-initial`) as HTMLInputElement | null;
     document.getElementById(`${id}-${!initial ? 'done' : initial.value ? 'final' : 'initial'}`)?.focus();
   }, [id, index]);
@@ -46,13 +53,13 @@ export function MeterRun({ records, onClose }: { records: BillRecord[]; onClose:
     );
   }
 
-  const draft = drafts[record.id] ?? { initial: record.initialMeter?.toString() ?? '', final: record.finalMeter?.toString() ?? '' };
+  const draft = draftFor(record, drafts[record.id]);
   const values = meterSchema.safeParse({ initialMeter: parseMeter(draft.initial), finalMeter: parseMeter(draft.final) });
   const complete = draft.initial.trim() !== '' && draft.final.trim() !== '';
   const usage = complete && values.success ? values.data.finalMeter - values.data.initialMeter : null;
   const unusual = usage === null ? null : unusualUsage(usage, record.previousReading);
-  const mismatch = usage === null ? null : openingMismatch(values.data!.initialMeter, record.previousReading);
-  const asking = unusual !== null && confirmed === `${record.id}:${draft.initial}:${draft.final}`;
+  const opening = openingWarning(values.success ? values.data.initialMeter : null, record.previousReading);
+  const asking = (unusual !== null || opening !== null) && confirmed === `${record.id}:${draft.initial}:${draft.final}`;
 
   function change(next: Partial<typeof draft>) {
     set(record!.id, { ...draft, ...next });
@@ -72,13 +79,16 @@ export function MeterRun({ records, onClose }: { records: BillRecord[]; onClose:
       focus(draft.initial.trim() === '' ? 'initial' : 'final');
       return;
     }
-    if (unusual && !asking) {
+    if ((unusual || opening) && !asking) {
+      askedAt.current = Date.now();
       setConfirmed(`${record!.id}:${draft.initial}:${draft.final}`);
       return;
     }
+    // A held or doubled Enter must not answer a question nobody has read.
+    if (asking && Date.now() - askedAt.current < 700) return;
     const { household, billType } = record!;
     const { initialMeter, finalMeter } = values.data;
-    update.mutate({ record: record!, initialMeter, finalMeter }, {
+    update.mutate({ id: record!.id, initialMeter, finalMeter, seen: draft.seen }, {
       onSuccess: (saved) => {
         remove(record!.id);
         setLastSaved(`Tersimpan: rumah ${household.houseNumber}, ${finalMeter - initialMeter} ${billType.unit ?? 'satuan'}, ${formatIDR(saved.totalAmount)}.`);
@@ -86,7 +96,10 @@ export function MeterRun({ records, onClose }: { records: BillRecord[]; onClose:
         setSavedIds((ids) => (ids.includes(record!.id) ? ids : [...ids, record!.id]));
         go(index + 1);
       },
-      onError: (e) => setError(getErrorMessage(e)),
+      onError: (e) => {
+        if (isConflict(e)) forgetSeen(record!.id);
+        setError(getErrorMessage(e));
+      },
     });
   }
 
@@ -97,11 +110,11 @@ export function MeterRun({ records, onClose }: { records: BillRecord[]; onClose:
 
   return (
     <Modal open title="Catat meter" onClose={onClose}>
-      <form onSubmit={submit} noValidate className="space-y-4 text-sm">
+      <form onSubmit={submit} onKeyDown={(e) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); }} noValidate className="space-y-4 text-sm">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <label className="min-w-0 flex-1 font-medium text-text-secondary">
             Pindah ke rumah
-            <Select value={index} onChange={(e) => go(Number(e.target.value))} disabled={update.isPending} className="mt-1">
+            <Select value={index} onChange={(e) => { pickedHouse.current = true; go(Number(e.target.value)); }} disabled={update.isPending} className="mt-1">
               {queue.map((recordId, position) => {
                 const item = records.find((r) => r.id === recordId);
                 return item && <option key={recordId} value={position}>{item.household.houseNumber}{savedIds.includes(recordId) ? ' (tersimpan)' : ''}</option>;
@@ -130,8 +143,8 @@ export function MeterRun({ records, onClose }: { records: BillRecord[]; onClose:
             <>Pemakaian {values.data.finalMeter - values.data.initialMeter} {record.billType.unit ?? 'satuan'} · <span className="font-medium text-text-primary">{formatIDR(meterTotal(record.ratePerUnitSnapshot, values.data.finalMeter - values.data.initialMeter))}</span></>
           )}
         </p>
-        {mismatch && <p className="text-warning">{mismatch}</p>}
-        {asking && <Alert tone="warning">{unusual} Periksa angkanya. Tekan Ya, simpan bila sudah benar.</Alert>}
+        {opening && !asking && <p className="text-warning">{opening}</p>}
+        {asking && <Alert tone="warning">{unusual} {opening} Tekan Ya, simpan bila angkanya sudah benar.</Alert>}
         {error && <Alert tone="error" inline><span id={`${id}-error`}>{error}</span></Alert>}
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="ghost" onClick={() => go(index - 1)} disabled={index === 0 || update.isPending}>Sebelumnya</Button>

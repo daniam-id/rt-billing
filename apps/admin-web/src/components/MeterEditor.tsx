@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BillRecord } from '@/hooks/useBilling';
-import { getErrorMessage, useUpdateMeter } from '@/hooks/useMutations';
-import { useMeterDrafts } from '@/context/useMeterDrafts';
-import { formatIDR, meterSchema, meterTotal, openingMismatch, parseMeter, unusualUsage } from '@/lib/billing';
+import { getErrorMessage, isConflict, useUpdateMeter } from '@/hooks/useMutations';
+import { draftFor, useMeterDrafts } from '@/context/useMeterDrafts';
+import { formatIDR, meterSchema, meterTotal, openingWarning, parseMeter, unusualUsage } from '@/lib/billing';
 import { Button, Input } from './ui';
 import { FadeIn } from './motion/FadeIn';
 
@@ -20,9 +20,9 @@ export function MeterEditor({
   onSaved: () => void;
 }) {
   const draft = useMeterDrafts((state) => state.drafts[record.id]);
-  const { set: setDraft, remove: removeDraft } = useMeterDrafts.getState();
-  const initial = draft?.initial ?? record.initialMeter?.toString() ?? '';
-  const final = draft?.final ?? record.finalMeter?.toString() ?? '';
+  const { set: setDraft, remove: removeDraft, forgetSeen } = useMeterDrafts.getState();
+  const { initial, final, seen } = draftFor(record, draft);
+  const askedAt = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState<string | null>(null);
   const [nextPeriod, setNextPeriod] = useState<string | null>(null);
@@ -52,8 +52,8 @@ export function MeterEditor({
     Number.isFinite(snapshot);
 
   const unusual = complete && values.success ? unusualUsage(values.data.finalMeter - values.data.initialMeter, record.previousReading) : null;
-  const mismatch = complete && values.success ? openingMismatch(values.data.initialMeter, record.previousReading) : null;
-  const asking = Boolean(unusual) && confirmed === `${initial}:${final}` && dirty;
+  const opening = openingWarning(values.success ? values.data.initialMeter : null, record.previousReading);
+  const asking = Boolean(unusual || opening) && confirmed === `${initial}:${final}` && dirty;
 
   function save() {
     setError(null);
@@ -65,22 +65,28 @@ export function MeterEditor({
       setError('Isi angka bulat tanpa titik atau koma. Meter akhir tidak boleh kurang dari meter awal.');
       return;
     }
-    if (unusual && confirmed !== `${initial}:${final}`) {
+    if ((unusual || opening) && confirmed !== `${initial}:${final}`) {
+      askedAt.current = Date.now();
       setConfirmed(`${initial}:${final}`);
       return;
     }
-    update.mutate({ record, ...values.data }, {
+    // A double press must not answer a question nobody has read.
+    if (asking && Date.now() - askedAt.current < 700) return;
+    update.mutate({ id: record.id, ...values.data, seen }, {
       onSuccess: (saved) => {
         setNextPeriod(saved.nextPeriodToCheck ?? null);
         removeDraft(record.id);
         onSaved();
       },
-      onError: (e) => setError(getErrorMessage(e)),
+      onError: (e) => {
+        if (isConflict(e)) forgetSeen(record.id);
+        setError(getErrorMessage(e));
+      },
     });
   }
 
   function saveOnEnter(event: React.KeyboardEvent) {
-    if (event.key !== 'Enter' || !dirty || disabled || update.isPending) return;
+    if (event.key !== 'Enter' || event.repeat || !dirty || disabled || update.isPending) return;
     event.preventDefault();
     save();
   }
@@ -95,7 +101,7 @@ export function MeterEditor({
             inputMode="numeric"
             autoComplete="off"
             value={initial}
-            onChange={(e) => setDraft(record.id, { initial: e.target.value, final })}
+            onChange={(e) => setDraft(record.id, { initial: e.target.value, final, seen })}
             onKeyDown={saveOnEnter}
             disabled={disabled || update.isPending}
             aria-invalid={Boolean(error)}
@@ -109,7 +115,7 @@ export function MeterEditor({
             inputMode="numeric"
             autoComplete="off"
             value={final}
-            onChange={(e) => setDraft(record.id, { initial, final: e.target.value })}
+            onChange={(e) => setDraft(record.id, { initial, final: e.target.value, seen })}
             onKeyDown={saveOnEnter}
             disabled={disabled || update.isPending}
             aria-invalid={Boolean(error)}
@@ -136,8 +142,8 @@ export function MeterEditor({
         <FadeIn as="p" className="text-xs text-danger">Tarif tidak tersedia. Muat ulang transaksi untuk melihat pratinjau.</FadeIn>
       )}
       {dirty && <FadeIn as="p" className="text-xs text-text-secondary">Simpan meter sebelum mencatat pembayaran.</FadeIn>}
-      {asking && <FadeIn as="p" role="alert" className="text-xs text-warning">{unusual} Periksa angkanya. Tekan Ya, simpan bila sudah benar.</FadeIn>}
-      {mismatch && <p className="text-xs text-warning">{mismatch}</p>}
+      {asking && <FadeIn as="p" role="alert" className="text-xs text-warning">{unusual} {opening} Tekan Ya, simpan bila angkanya sudah benar.</FadeIn>}
+      {opening && !asking && <p className="text-xs text-warning">{opening}</p>}
       {nextPeriod && <FadeIn as="p" role="status" className="text-xs text-warning">Meter awal {nextPeriod} belum sesuai dengan angka ini. Periksa juga periode itu.</FadeIn>}
       {error && (
         <FadeIn as="p" id={errorId} role="alert" className="text-xs text-danger">

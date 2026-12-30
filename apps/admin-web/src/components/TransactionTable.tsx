@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BillRecord } from '@/hooks/useBilling';
 import { getErrorMessage, useCheckPayment, useMarkPaid, usePaymentState } from '@/hooks/useMutations';
-import { formatDateTime, formatIDR, metersReady, openingMismatch } from '@/lib/billing';
+import { formatDateTime, formatIDR, metersReady, openingWarning } from '@/lib/billing';
 import { Badge, Button, EmptyState, Input, Select, Spinner, Td, Th } from './ui';
 import { ConfirmDialog } from './ui/ConfirmDialog';
 import { MeterEditor } from './MeterEditor';
@@ -50,22 +50,29 @@ function PaymentControl({ record, disabled, stale, onPaid, onVoid }: {
   onVoid: (record: BillRecord) => void;
 }) {
   const payment = useMarkPaid(record.id, ({ alreadyPaid, ...saved }) => onPaid({ ...record, ...saved }, Boolean(alreadyPaid)));
-  const mismatch = record.initialMeter === null ? null : openingMismatch(record.initialMeter, record.previousReading);
+  const mismatch = record.billType.chargeType === 'Variable' ? openingWarning(record.initialMeter, record.previousReading) : null;
   const check = useCheckPayment(record.id);
   const attempt = usePaymentState(record.id);
   const pending = attempt?.status === 'pending';
   const checking = pending && attempt.checking;
-  const needsCheck = attempt?.status === 'error' || checking;
+  const refused = attempt?.status === 'error' && attempt.refused;
+  const needsCheck = (attempt?.status === 'error' && !refused) || checking;
   const [confirming, setConfirming] = useState(false);
   const locked = useRef(false);
   const blocked = disabled || needsCheck || pending || record.paymentStat === 'Paid';
   const bill = `${record.billType.name} rumah ${record.household.houseNumber}`;
-  const error = attempt?.status === 'error'
+  const error = refused ? getErrorMessage(attempt.error) : attempt?.status === 'error'
     ? `Pembayaran belum terkonfirmasi. ${attempt.checking ? 'Pemeriksaan gagal. ' : ''}${getErrorMessage(attempt.error)} Periksa status sebelum mencoba lagi.`
     : null;
   const notice = attempt?.status === 'success' && attempt.checking
     ? record.paymentStat === 'Paid' ? 'Pembayaran tercatat.' : 'Pembayaran belum tercatat. Anda dapat mencoba lagi.'
     : null;
+
+  const payRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The refreshed amount remounts this control; return to it instead of the top of the page.
+    if (refused && document.activeElement === document.body) payRef.current?.querySelector<HTMLElement>('[data-pay]:enabled')?.focus();
+  }, [refused]);
 
   function confirm() {
     if (locked.current || blocked || !confirming) return;
@@ -76,7 +83,7 @@ function PaymentControl({ record, disabled, stale, onPaid, onVoid }: {
 
   const hasMessage = Boolean(error || notice);
   return (
-    <div className="ml-auto flex min-h-11 min-w-[140px] max-w-xs flex-col items-end lg:min-h-9">
+    <div ref={payRef} className="ml-auto flex min-h-11 min-w-[140px] max-w-xs flex-col items-end lg:min-h-9">
       {record.paymentStat !== 'Paid' && (
         <Button
           disabled={blocked}

@@ -815,9 +815,9 @@ test('payment and reversal send exactly what the officer saw, and the notice sho
   await dashboard(page);
   await flatRow(page).getByRole('button', { name: /Tandai lunas/ }).click();
   await page.getByRole('button', { name: 'Ya, tandai lunas' }).click();
-  await expect(flatRow(page).getByRole('alert')).toContainText('Nominal tagihan sudah berubah.');
+  await expect(flatRow(page).getByRole('alert')).toHaveText('Nominal tagihan sudah berubah.');
   await expect(page.locator('[data-notice]')).not.toContainText('Pembayaran tercatat');
-  await flatRow(page).getByRole('button', { name: 'Periksa status pembayaran' }).click();
+  await expect(flatRow(page).getByRole('button', { name: 'Periksa status pembayaran' })).toHaveCount(0);
   await flatRow(page).getByRole('button', { name: /Tandai lunas/ }).click();
   await page.getByRole('button', { name: 'Ya, tandai lunas' }).click();
   await expect(page.locator('[data-notice]')).toContainText('Sudah tercatat lunas sebelumnya. Jangan terima uang dua kali.');
@@ -857,7 +857,10 @@ test('an implausible reading needs a second confirmation and the wheel never cha
   expect(state.meterWrites).toEqual([]);
   await final.fill('1171');
   await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
   expect(state.meterWrites).toEqual([]);
+  await page.waitForTimeout(800);
   await page.keyboard.press('Enter');
   await expect(dialog.getByText('1 dari 1 meter tersimpan.')).toBeVisible();
   expect(state.meterWrites).toMatchObject([{ initialMeter: 115, finalMeter: 1171 }]);
@@ -884,7 +887,52 @@ test('the meter run can jump to any house and bills fit at 1280px with long name
   await expect(region.getByRole('button', { name: /Tandai lunas/ })).toBeVisible();
   expect(await region.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
   await page.getByRole('button', { name: 'Catat meter (41)' }).click();
-  await page.getByLabel('Pindah ke rumah').selectOption({ label: 'C-37' });
+  await page.getByLabel('Pindah ke rumah').focus();
+  await page.keyboard.type('C-37');
   await expect(page.getByRole('dialog').getByText('Rumah 38 dari 41')).toBeVisible();
-  await expect(page.getByRole('dialog').getByLabel('Meter awal')).toBeFocused();
+  await expect(page.getByLabel('Pindah ke rumah')).toBeFocused();
+  await expect(page.getByRole('dialog').getByLabel('Meter akhir')).toHaveValue('');
+});
+
+test('a draft typed before another officer saved is refused, then can be saved knowingly', async ({ page }) => {
+  const state = await fixture(page);
+  const water = state.records.find((r) => r.id === 'water-1')!;
+  const seen: unknown[] = [];
+  await page.route('**/billing/meter/water-1', async (route) => {
+    const body = route.request().postDataJSON() as { seen: { initialMeter: number | null; finalMeter: number | null } };
+    seen.push(body.seen);
+    if (body.seen.finalMeter !== water.finalMeter) return route.fulfill({ status: 409, json: { ok: false, error: 'Meter ini sudah diubah pengguna lain menjadi 10 → 40' } });
+    return route.fallback();
+  });
+  await dashboard(page);
+  await waterRow(page).getByLabel('Meter awal').fill('10');
+  await waterRow(page).getByLabel('Meter akhir').fill('16');
+  Object.assign(water, { initialMeter: 10, finalMeter: 40, totalAmount: '105007.50' });
+  await flatRow(page).getByRole('button', { name: /Tandai lunas/ }).click();
+  await page.getByRole('button', { name: 'Ya, tandai lunas' }).click();
+  await expect(waterRow(page)).toContainText('105.007,50');
+  await expect(waterRow(page).getByLabel('Meter akhir')).toHaveValue('16');
+  await waterRow(page).getByRole('button', { name: 'Simpan meter' }).click();
+  await expect(waterRow(page).getByRole('alert')).toContainText('sudah diubah pengguna lain menjadi 10 → 40');
+  await waterRow(page).getByRole('button', { name: 'Simpan meter' }).click();
+  await expect(waterRow(page).getByRole('alert')).toHaveCount(0);
+  expect(seen).toEqual([{ initialMeter: null, finalMeter: null }, { initialMeter: 10, finalMeter: 40 }]);
+});
+
+test('an unread previous month is named before saving and before payment', async ({ page }) => {
+  const state = await fixture(page);
+  Object.assign(state.records.find((r) => r.id === 'water-1')!, { previousReading: { periodMonth: '2026-05', initialMeter: 203, finalMeter: null } });
+  await dashboard(page);
+  const warning = 'Meter 2026-05 belum diisi. Isi dahulu';
+  await expect(waterRow(page)).toContainText(warning);
+  await waterRow(page).getByLabel('Meter awal').fill('203');
+  await waterRow(page).getByLabel('Meter akhir').fill('220');
+  await waterRow(page).getByRole('button', { name: 'Simpan meter' }).click();
+  await expect(waterRow(page).getByRole('alert')).toContainText(warning);
+  expect(state.meterWrites).toEqual([]);
+  await page.waitForTimeout(800);
+  await waterRow(page).getByRole('button', { name: 'Ya, simpan' }).click();
+  await expect(waterRow(page).getByRole('button', { name: /Tandai lunas/ })).toBeEnabled();
+  await waterRow(page).getByRole('button', { name: /Tandai lunas/ }).click();
+  await expect(page.getByRole('dialog')).toContainText(warning);
 });
