@@ -636,7 +636,7 @@ test('a rate typed with Indonesian thousands separators is saved at full value',
   const form = page.getByRole('form', { name: 'Fixture flat' });
   const rate = form.getByLabel('Tarif per satuan');
   await expect(rate).toHaveValue('1.250,50');
-  for (const ambiguous of ['55.00', '55.5', '1250.50', '55,000', '5.50.000']) {
+  for (const ambiguous of ['55.00', '55.5', '1250.50', '55,000', '5.50.000', '0.500']) {
     await rate.fill(ambiguous);
     await form.getByRole('button', { name: 'Simpan tarif' }).click();
     await expect(form.getByRole('alert')).toContainText('Titik untuk ribuan');

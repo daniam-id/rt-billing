@@ -26,7 +26,7 @@ export function formatIDR(value: string | number): string {
 export const rateSchema = z
   .string()
   .trim()
-  .regex(/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/, 'Tulis tarif seperti 55.000 atau 3.500,50. Titik untuk ribuan, koma untuk desimal.')
+  .regex(/^(?:\d+|[1-9]\d{0,2}(?:\.\d{3})+)(?:,\d{1,2})?$/, 'Tulis tarif seperti 55.000 atau 3.500,50. Titik untuk ribuan, koma untuk desimal.')
   .transform((value) => Number(value.replace(/\./g, '').replace(',', '.')))
   .pipe(z.number().max(999999999.99, 'Tarif maksimal 999.999.999,99.'));
 
