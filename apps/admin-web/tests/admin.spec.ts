@@ -901,7 +901,7 @@ test('a draft typed before another officer saved is refused, then can be saved k
   await page.route('**/billing/meter/water-1', async (route) => {
     const body = route.request().postDataJSON() as { seen: { initialMeter: number | null; finalMeter: number | null } };
     seen.push(body.seen);
-    if (body.seen.finalMeter !== water.finalMeter) return route.fulfill({ status: 409, json: { ok: false, error: 'Meter ini sudah diubah pengguna lain menjadi 10 → 40' } });
+    if (body.seen.finalMeter !== water.finalMeter) return route.fulfill({ status: 409, json: { ok: false, error: 'Meter ini sudah berubah menjadi 10 → 40' } });
     return route.fallback();
   });
   await dashboard(page);
@@ -913,7 +913,7 @@ test('a draft typed before another officer saved is refused, then can be saved k
   await expect(waterRow(page)).toContainText('105.007,50');
   await expect(waterRow(page).getByLabel('Meter akhir')).toHaveValue('16');
   await waterRow(page).getByRole('button', { name: 'Simpan meter' }).click();
-  await expect(waterRow(page).getByRole('alert')).toContainText('sudah diubah pengguna lain menjadi 10 → 40');
+  await expect(waterRow(page).getByRole('alert')).toContainText('sudah berubah menjadi 10 → 40');
   await waterRow(page).getByRole('button', { name: 'Simpan meter' }).click();
   await expect(waterRow(page).getByRole('alert')).toHaveCount(0);
   expect(seen).toEqual([{ initialMeter: null, finalMeter: null }, { initialMeter: 10, finalMeter: 40 }]);
@@ -935,4 +935,18 @@ test('an unread previous month is named before saving and before payment', async
   await expect(waterRow(page).getByRole('button', { name: /Tandai lunas/ })).toBeEnabled();
   await waterRow(page).getByRole('button', { name: /Tandai lunas/ }).click();
   await expect(page.getByRole('dialog')).toContainText(warning);
+});
+
+test('an untouched opening meter follows the server while the closing draft is kept', async ({ page }) => {
+  const state = await fixture(page);
+  await dashboard(page);
+  await waterRow(page).getByLabel('Meter akhir').fill('190');
+  Object.assign(state.records.find((r) => r.id === 'water-1')!, { initialMeter: 175 });
+  await flatRow(page).getByRole('button', { name: /Tandai lunas/ }).click();
+  await page.getByRole('button', { name: 'Ya, tandai lunas' }).click();
+  await expect(waterRow(page).getByLabel('Meter awal')).toHaveValue('175');
+  await expect(waterRow(page).getByLabel('Meter akhir')).toHaveValue('190');
+  await waterRow(page).getByRole('button', { name: 'Simpan meter' }).click();
+  await expect(waterRow(page).getByRole('button', { name: /Tandai lunas/ })).toBeFocused();
+  expect(state.meterWrites).toEqual([{ initialMeter: 175, finalMeter: 190, seen: { initialMeter: 175, finalMeter: null } }]);
 });
