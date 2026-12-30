@@ -425,3 +425,6 @@ After `npm install` and `docker compose up --build`, run:
 - `HouseholdTable`: tombol Ubah dan Hapus ditumpuk di bawah 360px, sehingga Hapus tidak terpotong di 320px.
 - Tes baru: pesan API berbahasa Indonesia, kartu per rumah di 320px, aksi warga di 320px, garis antarrumah di desktop.
 - Diketahui, sudah ada sebelumnya: `motion-lenis.spec.ts:218` tidak stabil; gagal 4 dari 6 juga pada `4d97ca0` tanpa perubahan.
+- Tinjauan independen menemukan P0 tambahan: tarif `55.000` tersimpan sebagai 55. Kini titik memisahkan ribuan dan koma memisahkan desimal; bentuk ambigu seperti `55.00` ditolak (`rateSchema` di `lib/billing.ts`). Tarif yang pernah disimpan dengan titik ribuan perlu diperiksa ulang.
+- Pratinjau landing tidak lagi mencampur "Belum dibayar" dan "Tunggakan" dalam satu periode, sesuai aturan backend.
+- Halaman 404 berbahasa Indonesia; nginx kini menyajikan `404.html`.

@@ -339,14 +339,14 @@ test('rates validate, save active state and reread without changing historical r
   await form.getByRole('button', { name: 'Simpan tarif' }).click();
   await expect(form.getByRole('alert')).toBeVisible();
   expect(state.rateWrites).toHaveLength(0);
-  await form.getByLabel('Tarif per satuan').fill('1500.75');
+  await form.getByLabel('Tarif per satuan').fill('1.500,75');
   await form.getByLabel('Aktif').uncheck();
   await form.getByRole('button', { name: 'Simpan tarif' }).click();
   await expect(form.getByRole('status')).toContainText('Tersimpan');
   await capture(page, 'rates-saved');
   expect(state.rateWrites).toEqual([{ ratePerUnit: 1500.75, isActive: false }]);
   await page.reload();
-  await expect(form.getByLabel('Tarif per satuan')).toHaveValue('1500.75');
+  await expect(form.getByLabel('Tarif per satuan')).toHaveValue('1.500,75');
   await expect(form.getByLabel('Aktif')).not.toBeChecked();
   await expect(page.getByText(/saat membuat tagihan berikutnya/)).toBeVisible();
   await dashboard(page);
@@ -427,11 +427,11 @@ test('rate save failure preserves input and does not claim saved', async ({ page
   const state = await fixture(page);
   await page.goto('/invoices/');
   const form = page.getByRole('form', { name: 'Fixture flat' });
-  await form.getByLabel('Tarif per satuan').fill('2000.50');
+  await form.getByLabel('Tarif per satuan').fill('2.000,50');
   state.rateSaveError = 500;
   await form.getByRole('button', { name: 'Simpan tarif' }).click();
   await expect(form.getByRole('alert')).toContainText('Fixture 500');
-  await expect(form.getByLabel('Tarif per satuan')).toHaveValue('2000.50');
+  await expect(form.getByLabel('Tarif per satuan')).toHaveValue('2.000,50');
   await expect(form.getByRole('status')).toHaveCount(0);
 });
 
@@ -628,4 +628,23 @@ test('desktop keeps a rule between the last bill of one house and the next house
   await dashboard(page);
   const cell = page.locator('tbody').filter({ hasText: 'TEST-01' }).locator('tr[data-row]').last().locator('td').first();
   expect(await cell.evaluate((e) => getComputedStyle(e).borderBottomWidth)).toBe('1px');
+});
+
+test('a rate typed with Indonesian thousands separators is saved at full value', async ({ page }) => {
+  const state = await fixture(page);
+  await page.goto('/invoices/');
+  const form = page.getByRole('form', { name: 'Fixture flat' });
+  const rate = form.getByLabel('Tarif per satuan');
+  await expect(rate).toHaveValue('1.250,50');
+  for (const ambiguous of ['55.00', '55.5', '1250.50', '55,000', '5.50.000']) {
+    await rate.fill(ambiguous);
+    await form.getByRole('button', { name: 'Simpan tarif' }).click();
+    await expect(form.getByRole('alert')).toContainText('Titik untuk ribuan');
+  }
+  expect(state.rateWrites).toEqual([]);
+  await rate.fill('55.000');
+  await form.getByRole('button', { name: 'Simpan tarif' }).click();
+  await expect(form.getByText('Tersimpan')).toBeVisible();
+  expect(state.rateWrites).toEqual([{ ratePerUnit: 55000, isActive: true }]);
+  await expect(rate).toHaveValue('55.000');
 });

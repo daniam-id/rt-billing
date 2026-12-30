@@ -2,10 +2,9 @@
 
 import { useRef, useState } from 'react';
 import axios from 'axios';
-import { z } from 'zod';
 import { BillType, useBillTypes, useCreateBillType, useUpdateBillType } from '@/hooks/useBillTypes';
 import { getErrorMessage } from '@/lib/axios';
-import { formatIDR } from '@/lib/billing';
+import { formatIDR, rateInput, rateSchema } from '@/lib/billing';
 import { QueryStatus } from '@/components/QueryStatus';
 import { TableSkeleton } from '@/components/TransactionTable';
 import { Alert, Badge, Button, EmptyState, Input, PageHeader, Select } from '@/components/ui';
@@ -13,29 +12,15 @@ import { gsap, useGSAP } from '@/lib/gsap';
 import { MOTION, prefersReducedMotion } from '@/lib/motion';
 import { IconPlus, IconReceipt } from '@/components/icons';
 
-const rateSchema = z
-  .string()
-  .trim()
-  .regex(/^\d+(?:\.\d+)?$/, 'Masukkan tarif nol atau lebih. Gunakan titik untuk desimal.')
-  .transform(Number)
-  .pipe(z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER));
-
-const addRateSchema = z
-  .string()
-  .trim()
-  .regex(/^\d+(?:\.\d{1,2})?$/, 'Isi tarif dengan angka 0 atau lebih, maksimal 2 angka desimal.')
-  .transform(Number)
-  .pipe(z.number().finite().nonnegative().max(999999999.99, 'Tarif maksimal 999999999.99.'));
-
 const ZERO_RATE_ACTIVE_ERROR = 'Isi tarif lebih dari 0 sebelum mengaktifkan.';
 
 function RateForm({ type, stale }: { type: BillType; stale: boolean }) {
-  const [rate, setRate] = useState(type.ratePerUnit);
+  const [rate, setRate] = useState(rateInput(type.ratePerUnit));
   const [active, setActive] = useState(type.isActive);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const update = useUpdateBillType();
-  const dirty = rate !== type.ratePerUnit || active !== type.isActive;
+  const dirty = rate !== rateInput(type.ratePerUnit) || active !== type.isActive;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -54,7 +39,7 @@ function RateForm({ type, stale }: { type: BillType; stale: boolean }) {
       { id: type.id, ratePerUnit: parsed.data, isActive: active },
       {
         onSuccess: (result) => {
-          setRate(result.ratePerUnit);
+          setRate(rateInput(result.ratePerUnit));
           setActive(result.isActive);
           setSaved(true);
         },
@@ -149,9 +134,9 @@ function AddBillTypeForm({ stale }: { stale: boolean }) {
       setError('Nama iuran maksimal 100 karakter.');
       return;
     }
-    const parsed = addRateSchema.safeParse(rate);
+    const parsed = rateSchema.safeParse(rate);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Isi tarif dengan angka 0 atau lebih, maksimal 2 angka desimal.');
+      setError(parsed.error.issues[0]?.message ?? 'Masukkan tarif yang valid.');
       return;
     }
     if (active && parsed.data <= 0) {

@@ -22,6 +22,19 @@ export function formatIDR(value: string | number): string {
   return `${whole === '-0' ? '-' : ''}${formatted},${fraction.padEnd(2, '0')}`;
 }
 
+// Dots group thousands and a comma starts the decimals, so "55.000" is 55000 and never 55.
+export const rateSchema = z
+  .string()
+  .trim()
+  .regex(/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/, 'Tulis tarif seperti 55.000 atau 3.500,50. Titik untuk ribuan, koma untuk desimal.')
+  .transform((value) => Number(value.replace(/\./g, '').replace(',', '.')))
+  .pipe(z.number().max(999999999.99, 'Tarif maksimal 999.999.999,99.'));
+
+export function rateInput(value: string): string {
+  const [whole = '', fraction] = value.split('.');
+  return `${whole.replace(/\B(?=(\d{3})+$)/g, '.')}${fraction ? `,${fraction}` : ''}`;
+}
+
 export function formatDateTime(value: string | null): string {
   if (!value) return '-';
   const date = new Date(value);
