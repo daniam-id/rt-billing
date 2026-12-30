@@ -111,7 +111,7 @@ test('a new RT reaches its first bill and cannot see another RT', async ({ page 
     headOfFamily: 'Warga A',
   });
   expect(periodA).toMatch(/^\d{4}-\d{2}$/);
-  await expect(page.getByRole('row').filter({ hasText: 'Warga A' })).toHaveCount(1);
+  await expect(page.locator('tr[data-row]').filter({ hasText: 'Warga A' })).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Keluar', exact: true }).click();
   await expect(page).toHaveURL(/\/login\/?$/);
@@ -125,8 +125,25 @@ test('a new RT reaches its first bill and cannot see another RT', async ({ page 
     headOfFamily: 'Warga B',
   });
   expect(periodB).toBe(periodA);
-  await expect(page.getByRole('row').filter({ hasText: 'Warga B' })).toHaveCount(1);
+  await expect(page.locator('tr[data-row]').filter({ hasText: 'Warga B' })).toHaveCount(1);
   await expect(page.getByText('Warga A')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Tandai lunas Iuran Keamanan rumah A-01' }).click();
+  await page.getByRole('button', { name: 'Ya, tandai lunas' }).click();
+  const notice = page.locator('[data-notice]');
+  await expect(notice).toContainText('Pembayaran tercatat.');
+  await expect(page.getByText('1 lunas dari 1 tagihan')).toBeVisible();
+  await notice.getByRole('button', { name: 'Batalkan pembayaran yang baru dicatat' }).click();
+  await page.getByLabel('Alasan pembatalan').fill('Uang belum diterima');
+  await page.getByRole('dialog').getByRole('button', { name: 'Batalkan pembayaran' }).click();
+  await expect(notice).toContainText('Pembayaran dibatalkan.');
+  await expect(page.getByText('0 lunas dari 1 tagihan')).toBeVisible();
+  await page.getByRole('link', { name: 'Buku pembayaran', exact: true }).click();
+  const history = page.getByRole('region', { name: 'Riwayat pembayaran' }).getByRole('listitem');
+  await expect(history).toHaveCount(2);
+  await expect(history.first()).toContainText('Alasan: Uang belum diterima');
+  await expect(history.first()).toContainText('oleh rt-b@contoh.id');
+  await expect(history.last()).toContainText('Pembayaran dicatat · Rumah A-01');
 
   await page.getByRole('link', { name: 'Warga', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Warga', exact: true })).toBeVisible();

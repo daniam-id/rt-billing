@@ -660,7 +660,7 @@ test('household delete fades the row before removing it', async ({ browser }) =>
   const second = { ...baseHousehold, id: 'synthetic-house-2', houseNumber: 'TEST-02' };
   const { context, page } = await openAdmin(browser, '/households/', { households: [baseHousehold, second] });
   const row = page.getByRole('row').filter({ hasText: 'TEST-02' });
-  await row.getByRole('button', { name: 'Hapus', exact: true }).click();
+  await row.getByRole('button', { name: 'Hapus rumah TEST-02', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Hapus warga TEST-02?' });
   await expect(dialog).toBeVisible();
   await watchMotion(page, 'tr[data-household-id="synthetic-house-2"]');
