@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BillRecord } from '@/hooks/useBilling';
-import { getErrorMessage, useUpdateMeter } from '@/hooks/useMutations';
-import { formatIDR, meterSchema, meterTotal } from '@/lib/billing';
+import { getErrorMessage, isConflict, useUpdateMeter } from '@/hooks/useMutations';
+import { draftFor, useMeterDrafts } from '@/context/useMeterDrafts';
+import { formatIDR, meterSchema, meterTotal, openingWarning, parseMeter, unusualUsage } from '@/lib/billing';
 import { Button, Input } from './ui';
 import { FadeIn } from './motion/FadeIn';
 
@@ -11,14 +12,20 @@ export function MeterEditor({
   record,
   disabled,
   onDirtyChange,
+  onSaved,
 }: {
   record: BillRecord;
   disabled?: boolean;
   onDirtyChange: (dirty: boolean) => void;
+  onSaved: () => void;
 }) {
-  const [initial, setInitial] = useState(record.initialMeter?.toString() ?? '');
-  const [final, setFinal] = useState(record.finalMeter?.toString() ?? '');
+  const draft = useMeterDrafts((state) => state.drafts[record.id]);
+  const { set: setDraft, remove: removeDraft, forgetSeen } = useMeterDrafts.getState();
+  const { initial, final, seen } = draftFor(record, draft);
+  const askedAt = useRef(0);
   const [error, setError] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState<string | null>(null);
+  const [nextPeriod, setNextPeriod] = useState<string | null>(null);
   const update = useUpdateMeter();
   const dirty = initial !== (record.initialMeter?.toString() ?? '') || final !== (record.finalMeter?.toString() ?? '');
   useEffect(() => {
@@ -36,13 +43,17 @@ export function MeterEditor({
     );
   }
 
-  const values = meterSchema.safeParse({ initialMeter: Number(initial), finalMeter: Number(final) });
+  const values = meterSchema.safeParse({ initialMeter: parseMeter(initial), finalMeter: parseMeter(final) });
   const complete = initial.trim() !== '' && final.trim() !== '';
   const snapshot = Number(record.ratePerUnitSnapshot);
   const hasSnapshot =
     typeof record.ratePerUnitSnapshot === 'string' &&
     /^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(record.ratePerUnitSnapshot) &&
     Number.isFinite(snapshot);
+
+  const unusual = complete && values.success ? unusualUsage(values.data.finalMeter - values.data.initialMeter, record.previousReading) : null;
+  const opening = openingWarning(values.success ? values.data.initialMeter : null, record.previousReading);
+  const asking = Boolean(unusual || opening) && confirmed === `${initial}:${final}` && dirty;
 
   function save() {
     setError(null);
@@ -51,10 +62,33 @@ export function MeterEditor({
       return;
     }
     if (!values.success) {
-      setError('Gunakan bilangan bulat 0–2147483647. Meter akhir tidak boleh kurang dari meter awal.');
+      setError('Isi angka bulat tanpa titik atau koma. Meter akhir tidak boleh kurang dari meter awal.');
       return;
     }
-    update.mutate({ id: record.id, ...values.data }, { onError: (e) => setError(getErrorMessage(e)) });
+    if ((unusual || opening) && confirmed !== `${initial}:${final}`) {
+      askedAt.current = Date.now();
+      setConfirmed(`${initial}:${final}`);
+      return;
+    }
+    // A double press must not answer a question nobody has read.
+    if (asking && Date.now() - askedAt.current < 700) return;
+    update.mutate({ id: record.id, ...values.data, seen }, {
+      onSuccess: (saved) => {
+        setNextPeriod(saved.nextPeriodToCheck ?? null);
+        removeDraft(record.id);
+        onSaved();
+      },
+      onError: (e) => {
+        if (isConflict(e)) forgetSeen(record.id);
+        setError(getErrorMessage(e));
+      },
+    });
+  }
+
+  function saveOnEnter(event: React.KeyboardEvent) {
+    if (event.key !== 'Enter' || event.repeat || !dirty || disabled || update.isPending) return;
+    event.preventDefault();
+    save();
   }
 
   const errorId = `meter-error-${record.id}`;
@@ -64,12 +98,11 @@ export function MeterEditor({
         <label className="text-xs text-text-secondary">
           Meter awal
           <Input
-            type="number"
-            min={0}
-            max={2147483647}
-            step={1}
+            inputMode="numeric"
+            autoComplete="off"
             value={initial}
-            onChange={(e) => setInitial(e.target.value)}
+            onChange={(e) => setDraft(record.id, { initial: e.target.value, final, seen })}
+            onKeyDown={saveOnEnter}
             disabled={disabled || update.isPending}
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
@@ -79,12 +112,11 @@ export function MeterEditor({
         <label className="text-xs text-text-secondary">
           Meter akhir
           <Input
-            type="number"
-            min={0}
-            max={2147483647}
-            step={1}
+            inputMode="numeric"
+            autoComplete="off"
             value={final}
-            onChange={(e) => setFinal(e.target.value)}
+            onChange={(e) => setDraft(record.id, { initial, final: e.target.value, seen })}
+            onKeyDown={saveOnEnter}
             disabled={disabled || update.isPending}
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
@@ -97,7 +129,7 @@ export function MeterEditor({
           disabled={!dirty || disabled || update.isPending}
           onClick={save}
         >
-          {update.isPending ? 'Menyimpan…' : 'Simpan meter'}
+          {update.isPending ? 'Menyimpan…' : asking ? 'Ya, simpan' : 'Simpan meter'}
         </Button>
       </div>
       {dirty && complete && values.success && hasSnapshot && (
@@ -110,6 +142,9 @@ export function MeterEditor({
         <FadeIn as="p" className="text-xs text-danger">Tarif tidak tersedia. Muat ulang transaksi untuk melihat pratinjau.</FadeIn>
       )}
       {dirty && <FadeIn as="p" className="text-xs text-text-secondary">Simpan meter sebelum mencatat pembayaran.</FadeIn>}
+      {asking && <FadeIn as="p" role="alert" className="text-xs text-warning">{unusual} {opening} Tekan Ya, simpan bila angkanya sudah benar.</FadeIn>}
+      {opening && !asking && <p className="text-xs text-warning">{opening}</p>}
+      {nextPeriod && <FadeIn as="p" role="status" className="text-xs text-warning">Meter awal {nextPeriod} belum sesuai dengan angka ini. Periksa juga periode itu.</FadeIn>}
       {error && (
         <FadeIn as="p" id={errorId} role="alert" className="text-xs text-danger">
           {error}

@@ -102,3 +102,32 @@ test('demo derives overdue status at the WIB boundary and keeps Paid paid', asyn
   expect(after.totalCollected).toBe(50000);
   expect(after.totalArrears).toBe(250000);
 });
+
+test('demo reverses a payment with history, carries meters over and bills late households', () => {
+  demoDb.initializePeriod('2099-01');
+  const water = demoDb.listRecords('2099-01').find((r) => r.billTypeId === 'bt-3')!;
+  demoDb.updateMeter(water.id, 10, 13);
+  const { paidAt } = demoDb.markPaid(water.id);
+  expect(() => demoDb.voidPayment(water.id, ' ')).toThrow(/alasan/);
+  expect(demoDb.voidPayment(water.id, 'Salah pilih rumah')).toMatchObject({ paymentStat: 'Pending', paidAt: null, totalAmount: 10500 });
+  expect(() => demoDb.voidPayment(water.id, 'Salah pilih rumah')).toThrow(/belum lunas/);
+  expect(() => demoDb.resetPeriod('2099-01')).toThrow(/riwayat pembayaran/);
+  expect(demoDb.listEvents('2099-01')).toMatchObject([{ type: 'Voided', paidAt, reason: 'Salah pilih rumah', amount: 10500 }, { type: 'Paid', paidAt }]);
+  expect(demoDb.computeKpi('2099-01')).toMatchObject({ paidCount: 0, totalCollected: 0 });
+
+  demoDb.initializePeriod('2099-02');
+  expect(demoDb.listRecords('2099-02').find((r) => r.billTypeId === 'bt-3' && r.householdId === water.householdId)).toMatchObject({ initialMeter: 13, finalMeter: null });
+  demoDb.initializePeriod('2099-03');
+  const at = (period: string) => demoDb.listRecords(period).find((r) => r.billTypeId === 'bt-3' && r.householdId === water.householdId)!;
+  expect(at('2099-03').initialMeter).toBeNull();
+  expect(demoDb.updateMeter(at('2099-02').id, 13, 20).nextPeriodToCheck).toBeNull();
+  expect(at('2099-03').initialMeter).toBe(20);
+  demoDb.updateMeter(at('2099-03').id, 20, 25);
+  expect(demoDb.updateMeter(at('2099-02').id, 13, 21).nextPeriodToCheck).toBe('2099-03');
+  demoDb.updateBillType('bt-1', { ratePerUnit: 90000, isActive: true });
+  const late = demoDb.createHousehold({ houseNumber: 'A-10', headOfFamily: 'Warga baru', status: 'Active' } as never);
+  expect(demoDb.completePeriod('2099-02')).toMatchObject({ created: 3, households: 1 });
+  expect(demoDb.listRecords('2099-02').find((r) => r.householdId === late.id && r.billTypeId === 'bt-1')).toMatchObject({ totalAmount: 50000 });
+  expect(demoDb.completePeriod('2099-02').created).toBe(0);
+  expect(demoDb.listHouseholds().map((h) => h.houseNumber)).toEqual(['A-01', 'A-02', 'A-03', 'A-10', 'B-01', 'B-02']);
+});

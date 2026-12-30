@@ -26,6 +26,8 @@ async function fixture(page: Page, authenticated = true) {
     householdWrites: [] as unknown[],
     payMode: 'success' as 'success' | 'lost-saved' | 'timeout' | '404' | '500' | 'hold',
     payCalls: [] as string[],
+    voidCalls: [] as { id: string; reason: string }[],
+    voidError: 0,
     recordPeriods: [] as (string | null)[],
     rateWrites: [] as unknown[],
     meterWrites: [] as unknown[],
@@ -50,6 +52,7 @@ async function fixture(page: Page, authenticated = true) {
       return fulfill(route, { id: 'rt-fixture', name: 'RT Fixture', username: 'fixture-admin' });
     }
     if (path.endsWith('/dashboard/periods')) return fulfill(route, [period]);
+    if (path.endsWith('/billing/events')) return fulfill(route, []);
     if (path.endsWith('/billing/records')) {
       state.recordPeriods.push(url.searchParams.get('period'));
       if (state.recordsError) return fail(route, state.recordsError);
@@ -59,6 +62,14 @@ async function fixture(page: Page, authenticated = true) {
       if (state.kpiError) return fail(route, state.kpiError);
       return fulfill(route, { period: url.searchParams.get('period'), totalBilled: 5151, totalCollected: 3500.25, totalArrears: 400.25, collectionRate: 0.6795, paidCount: 1, pendingCount: 2, overdueCount: 1, totalCount: 4 });
     }
+    if (path.includes('/billing/void/')) {
+      state.voidCalls.push({ id: path.split('/').pop()!, ...(route.request().postDataJSON() as { reason: string }) });
+      if (state.voidError) return fail(route, state.voidError);
+      const record = state.records.find((r) => r.id === path.split('/').pop())!;
+      Object.assign(record, { paymentStat: 'Pending', paidAt: null });
+      return fulfill(route, record);
+    }
+    if (path.endsWith('/billing/complete')) return fulfill(route, { periodMonth: period, created: 2, households: 1 });
     if (path.includes('/billing/pay/')) {
       const id = path.split('/').pop()!;
       state.payCalls.push(id);
@@ -120,6 +131,7 @@ async function dashboard(page: Page) {
   await page.goto('/dashboard/');
   // Select the same historical period at every wall-clock date.
   await page.getByRole('combobox').first().selectOption(period);
+  await page.getByRole('combobox', { name: 'Status', exact: true }).selectOption('all');
   await expect(page.getByRole('row').filter({ hasText: 'TEST-01' }).first()).toBeVisible();
 }
 
@@ -180,13 +192,13 @@ test('status filter narrows rows to the selected payment status', async ({ page 
   await dashboard(page);
   const status = page.getByRole('combobox', { name: 'Status', exact: true });
   await status.selectOption('Overdue');
-  await expect(page.getByRole('row').filter({ hasText: 'TEST-02' })).toBeVisible();
+  await expect(page.locator('tr[data-row]').filter({ hasText: 'TEST-02' })).toBeVisible();
   await expect(flatRow(page)).toHaveCount(0);
   await status.selectOption('Pending');
   await expect(flatRow(page)).toBeVisible();
-  await expect(page.getByRole('row').filter({ hasText: 'TEST-02' })).toHaveCount(0);
+  await expect(page.locator('tr[data-row]').filter({ hasText: 'TEST-02' })).toHaveCount(0);
   await status.selectOption('Paid');
-  await expect(page.getByRole('row').filter({ hasText: 'TEST-PAID' })).toBeVisible();
+  await expect(page.locator('tr[data-row]').filter({ hasText: 'TEST-PAID' })).toBeVisible();
   await expect(flatRow(page)).toHaveCount(0);
 });
 
@@ -209,15 +221,15 @@ test('blank meters cannot be saved or paid, zero consumption is payable and uses
   await row.getByRole('button', { name: 'Tandai lunas' }).click();
   await page.getByRole('button', { name: 'Ya, tandai lunas' }).click();
   await expect(row.getByText('Lunas', { exact: true })).toBeVisible();
-  expect(state.meterWrites).toEqual([{ initialMeter: 10, finalMeter: 10 }]);
+  expect(state.meterWrites).toEqual([{ initialMeter: 10, finalMeter: 10, seen: { initialMeter: null, finalMeter: null } }]);
 });
 
 test('paid meters are read-only and fractional amounts and overdue count stay visible', async ({ page }) => {
   await fixture(page);
   await dashboard(page);
   await expect(flatRow(page)).toContainText('1.250,50');
-  const paid = page.getByRole('row').filter({ hasText: 'TEST-PAID' });
-  await expect(paid.getByRole('spinbutton')).toHaveCount(0);
+  const paid = page.locator('tr[data-row]').filter({ hasText: 'TEST-PAID' });
+  await expect(paid.getByRole('textbox')).toHaveCount(0);
   await expect(page.getByText('1 tertunggak', { exact: false })).toBeVisible();
 });
 
@@ -313,7 +325,7 @@ for (const mode of ['404', '500', 'timeout'] as const) {
     await page.getByRole('button', { name: 'Ya, tandai lunas' }).click();
     await expect(flatRow(page).getByRole('button', { name: 'Periksa status pembayaran' })).toBeVisible({ timeout: 20000 });
     await expect(flatRow(page)).toContainText('belum terkonfirmasi');
-    await expect(page.getByRole('row').filter({ hasText: 'TEST-02' }).getByRole('button', { name: 'Tandai lunas' })).toBeEnabled();
+    await expect(page.locator('tr[data-row]').filter({ hasText: 'TEST-02' }).getByRole('button', { name: 'Tandai lunas' })).toBeEnabled();
     await flatRow(page).getByRole('button', { name: 'Periksa status pembayaran' }).click();
     await expect(flatRow(page).getByRole('button', { name: 'Tandai lunas' })).toBeEnabled();
     expect(state.payCalls).toEqual(['flat-1']);
@@ -327,7 +339,7 @@ test('payment pending disables only its own row', async ({ page }) => {
   await flatRow(page).getByRole('button', { name: 'Tandai lunas' }).click();
   await page.getByRole('button', { name: 'Ya, tandai lunas' }).click();
   await expect(flatRow(page).getByRole('button', { name: 'Menyimpan pembayaran…' })).toBeDisabled();
-  await expect(page.getByRole('row').filter({ hasText: 'TEST-02' }).getByRole('button', { name: 'Tandai lunas' })).toBeEnabled();
+  await expect(page.locator('tr[data-row]').filter({ hasText: 'TEST-02' }).getByRole('button', { name: 'Tandai lunas' })).toBeEnabled();
 });
 
 test('rates validate, save active state and reread without changing historical records', async ({ page }) => {
@@ -444,7 +456,7 @@ test('household GET and delete errors are actionable and keep existing data', as
   state.householdsError = 0;
   await page.getByRole('button', { name: 'Coba lagi untuk warga' }).click();
   state.householdDeleteError = 400;
-  await page.getByRole('button', { name: 'Hapus', exact: true }).click();
+  await page.getByRole('button', { name: 'Hapus rumah TEST-01', exact: true }).click();
   const confirm = page.getByRole('dialog', { name: 'Hapus warga TEST-01?' });
   await expect(confirm).toBeVisible();
   await confirm.getByRole('button', { name: 'Hapus warga' }).click();
@@ -468,7 +480,7 @@ test('household form rejects whitespace, creates and edits a synthetic household
   await form.getByRole('button', { name: 'Simpan', exact: true }).click();
   await expect(form).not.toBeVisible();
   const row = page.getByRole('row').filter({ hasText: 'TEST-NEW' });
-  await row.getByRole('button', { name: 'Ubah', exact: true }).click();
+  await row.getByRole('button', { name: 'Ubah rumah TEST-NEW', exact: true }).click();
   await page.getByRole('dialog').getByLabel('Status').selectOption('Vacant');
   await page.getByRole('dialog').getByRole('button', { name: 'Simpan', exact: true }).click();
   await expect(row.getByText('Kosong', { exact: true })).toBeVisible();
@@ -577,8 +589,9 @@ test('390px payment review supports keyboard cancellation and sends only one pay
     (button as HTMLButtonElement).click();
     (button as HTMLButtonElement).click();
   });
-  await expect(row.getByRole('status')).toContainText('Pembayaran tercatat');
-  await expect(row.getByRole('status')).not.toContainText('flat-1');
+  const notice = page.locator('[data-notice]').getByRole('status');
+  await expect(notice).toContainText('Pembayaran tercatat. Fixture flat · Rumah TEST-01');
+  await expect(notice).not.toContainText('flat-1');
   expect(state.payCalls).toEqual(['flat-1']);
 });
 
@@ -647,4 +660,293 @@ test('a rate typed with Indonesian thousands separators is saved at full value',
   await expect(form.getByText('Tersimpan')).toBeVisible();
   expect(state.rateWrites).toEqual([{ ratePerUnit: 55000, isActive: true }]);
   await expect(rate).toHaveValue('55.000');
+});
+
+test('the default view hides paid bills, and a payment stays visible with a way to reverse it', async ({ page }) => {
+  const state = await fixture(page);
+  await page.goto('/dashboard/');
+  await page.getByLabel('Periode', { exact: true }).selectOption(period);
+  await expect(page.getByRole('combobox', { name: 'Status', exact: true })).toHaveValue('unpaid');
+  await expect(page.locator('tr[data-row]').filter({ hasText: 'TEST-PAID' })).toHaveCount(0);
+
+  await flatRow(page).getByRole('button', { name: 'Tandai lunas Fixture flat rumah TEST-01' }).click();
+  await page.getByRole('button', { name: 'Ya, tandai lunas' }).click();
+  const notice = page.locator('[data-notice]');
+  await expect(notice.getByRole('status')).toContainText('Pembayaran tercatat. Fixture flat · Rumah TEST-01');
+  await expect(notice.getByRole('status')).toBeInViewport();
+  await expect(flatRow(page)).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => document.activeElement?.closest('tbody')?.dataset.house)).toBe('TEST-02');
+
+  await notice.getByRole('button', { name: 'Batalkan pembayaran yang baru dicatat' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Batalkan pembayaran' });
+  await expect(dialog.getByLabel('Alasan pembatalan')).toBeFocused();
+  await dialog.getByRole('button', { name: 'Batalkan pembayaran' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('minimal 5 huruf');
+  expect(state.voidCalls).toEqual([]);
+  state.voidError = 500;
+  await dialog.getByLabel('Alasan pembatalan').fill('  Salah pilih rumah ');
+  await dialog.getByRole('button', { name: 'Batalkan pembayaran' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Fixture 500');
+  await expect(dialog.getByLabel('Alasan pembatalan')).toHaveValue('  Salah pilih rumah ');
+  state.voidError = 0;
+  await dialog.getByRole('button', { name: 'Batalkan pembayaran' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(notice.getByRole('status')).toContainText('Pembayaran dibatalkan. Fixture flat · Rumah TEST-01');
+  await expect(flatRow(page).getByRole('button', { name: /Tandai lunas/ })).toBeEnabled();
+  expect(state.voidCalls.at(-1)).toMatchObject({ id: 'flat-1', reason: 'Salah pilih rumah', expectedAmount: '1250.50' });
+});
+
+test('unsaved meters survive filtering, closing the house and leaving the page', async ({ page }) => {
+  await fixture(page);
+  await dashboard(page);
+  await waterRow(page).getByLabel('Meter awal').fill('10');
+  await waterRow(page).getByLabel('Meter akhir').fill('17');
+  await page.getByPlaceholder('Cari nomor rumah atau nama…').fill('TEST-02');
+  await expect(waterRow(page)).toHaveCount(0);
+  await expect(page.getByText('1 isian meter belum disimpan')).toBeVisible();
+  await page.getByPlaceholder('Cari nomor rumah atau nama…').fill('');
+  const toggle = page.getByRole('button', { name: /Rumah TEST-01/ });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(waterRow(page).getByLabel('Meter akhir')).toHaveValue('17');
+  await page.getByRole('link', { name: 'Warga' }).click();
+  await expect(page.getByRole('heading', { name: 'Warga', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: 'Dashboard' }).click();
+  await page.getByLabel('Periode', { exact: true }).selectOption(period);
+  await expect(waterRow(page).getByLabel('Meter awal')).toHaveValue('10');
+  await waterRow(page).getByLabel('Meter akhir').press('Enter');
+  await expect(page.getByText('isian meter belum disimpan')).toHaveCount(0);
+  await expect(waterRow(page).getByRole('button', { name: /Tandai lunas/ })).toBeFocused();
+});
+
+test('meter run records house after house from the keyboard and keeps skipped ones waiting', async ({ page }) => {
+  const state = await fixture(page);
+  const water = state.records.find((r) => r.id === 'water-1')!;
+  state.records.push(...[2, 3].map((n) => ({ ...structuredClone(water), id: `water-${n}`, initialMeter: 40 * n, household: { ...household, houseNumber: `TEST-0${n}` } })) as never[]);
+  await dashboard(page);
+  await page.getByRole('button', { name: 'Catat meter (3)' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Catat meter' });
+  await expect(dialog.getByLabel('Meter awal')).toBeFocused();
+  await page.keyboard.type('5');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('3');
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('alert')).toContainText('tidak boleh kurang dari meter awal');
+  await expect(dialog.getByLabel('Meter akhir')).toBeFocused();
+  await dialog.getByLabel('Meter akhir').fill('8');
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByText('Rumah 2 dari 3 · 1 tersimpan')).toBeVisible();
+  await expect(dialog.getByLabel('Meter awal')).toHaveValue('80');
+  await expect(dialog.getByLabel('Meter akhir')).toBeFocused();
+  await dialog.getByRole('button', { name: 'Lewati' }).click();
+  await dialog.getByLabel('Meter akhir').fill('130');
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('status')).toHaveText('2 dari 3 meter tersimpan.');
+  await expect(dialog.getByRole('button', { name: 'Selesai' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Catat meter (1)' })).toBeVisible();
+  expect(state.meterWrites).toMatchObject([{ initialMeter: 5, finalMeter: 8 }, { initialMeter: 120, finalMeter: 130 }]);
+});
+
+test('meter run starts on the closing meter when the opening one is known', async ({ page }) => {
+  const state = await fixture(page);
+  state.records.find((r) => r.id === 'water-1')!.initialMeter = 115 as never;
+  await dashboard(page);
+  await page.getByRole('button', { name: 'Catat meter (1)' }).click();
+  await expect(page.getByRole('dialog').getByLabel('Meter akhir')).toBeFocused();
+  await page.keyboard.type('128');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog').getByRole('status')).toHaveText('1 dari 1 meter tersimpan.');
+  expect(state.meterWrites).toEqual([{ initialMeter: 115, finalMeter: 128, seen: { initialMeter: 115, finalMeter: null } }]);
+});
+
+test('ninety houses start closed, and search opens the match', async ({ page }) => {
+  const state = await fixture(page);
+  const flat = state.records[0]!;
+  state.records = Array.from({ length: 90 }, (_, n) => ({ ...structuredClone(flat), id: `many-${n}`, household: { ...household, houseNumber: `C-${n + 1}` } })) as never;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/dashboard/');
+  await page.getByLabel('Periode', { exact: true }).selectOption(period);
+  await expect(page.locator('tbody[data-house]')).toHaveCount(90);
+  await expect(page.locator('tr[data-row]')).toHaveCount(0);
+  await page.getByPlaceholder('Cari nomor rumah atau nama…').fill('C-77');
+  await expect(page.getByRole('button', { name: /Tandai lunas .* rumah C-77/ })).toBeVisible();
+});
+
+test('households without bills can be added to an existing period', async ({ page }) => {
+  const state = await fixture(page);
+  state.households.push({ ...state.households[0]!, id: 'late', houseNumber: 'TEST-LATE' });
+  await dashboard(page);
+  await expect(page.getByText('1 warga aktif belum memiliki tagihan periode ini: TEST-LATE.')).toBeVisible();
+  await page.getByRole('button', { name: 'Tambahkan tagihan' }).click();
+  await expect(page.getByText('2 tagihan ditambahkan untuk 1 rumah.')).toBeInViewport();
+});
+
+test('households can be searched and every action fits at each width', async ({ page }) => {
+  const state = await fixture(page);
+  state.households = Array.from({ length: 12 }, (_, n) => ({
+    ...state.households[0]!, id: `h-${n}`, houseNumber: `Blok C-${n + 1}`, headOfFamily: 'Raden Mas Suryaningrat Kusumawardhana', phone: '081234567890', status: n === 4 ? 'Vacant' : 'Active',
+  })) as never;
+  await page.goto('/households/');
+  for (const width of [320, 390, 768, 1024, 1279, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const region = page.getByRole('region', { name: 'Warga' });
+    expect(await region.evaluate((e) => e.scrollWidth - e.clientWidth), `${width}px`).toBe(0);
+  }
+  await page.getByLabel('Cari rumah, nama, atau telepon').fill('c-12');
+  await expect(page.getByRole('status').filter({ hasText: 'Menampilkan 1 dari 12 rumah' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Hapus rumah Blok C-12' })).toBeVisible();
+  await page.getByLabel('Status hunian').selectOption('Vacant');
+  await expect(page.getByText('Warga tidak ditemukan')).toBeVisible();
+  await page.getByRole('button', { name: 'Hapus filter' }).click();
+  await expect(page.getByText('12 rumah terdaftar')).toBeVisible();
+});
+
+test('payment and reversal send exactly what the officer saw, and the notice shows what the server stored', async ({ page }) => {
+  await fixture(page);
+  const bodies: Record<string, unknown>[] = [];
+  await page.route('**/billing/pay/flat-1', async (route) => {
+    bodies.push(route.request().postDataJSON());
+    if (bodies.length === 1) return route.fulfill({ status: 409, json: { ok: false, error: 'Nominal tagihan sudah berubah' } });
+    return route.fulfill({ json: { ok: true, data: { id: 'flat-1', paymentStat: 'Paid', paidAt: '2026-06-09T01:00:00.000Z', totalAmount: '1250.50', initialMeter: null, finalMeter: null, alreadyPaid: true } } });
+  });
+  await dashboard(page);
+  await flatRow(page).getByRole('button', { name: /Tandai lunas/ }).click();
+  await page.getByRole('button', { name: 'Ya, tandai lunas' }).click();
+  await expect(flatRow(page).getByRole('alert')).toHaveText('Nominal tagihan sudah berubah.');
+  await expect(page.locator('[data-notice]')).not.toContainText('Pembayaran tercatat');
+  await expect(flatRow(page).getByRole('button', { name: 'Periksa status pembayaran' })).toHaveCount(0);
+  await flatRow(page).getByRole('button', { name: /Tandai lunas/ }).click();
+  await page.getByRole('button', { name: 'Ya, tandai lunas' }).click();
+  await expect(page.locator('[data-notice]')).toContainText('Sudah tercatat lunas sebelumnya. Jangan terima uang dua kali.');
+  expect(bodies).toEqual([{ expectedAmount: '1250.50' }, { expectedAmount: '1250.50' }]);
+});
+
+test('a lost reversal response is checked before asking the officer to retry', async ({ page }) => {
+  const state = await fixture(page);
+  await dashboard(page);
+  const paid = page.locator('tr[data-row]').filter({ hasText: 'TEST-PAID' });
+  await page.route('**/billing/void/**', async (route) => {
+    Object.assign(state.records.find((r) => r.id === 'water-paid')!, { paymentStat: 'Pending', paidAt: null });
+    await route.abort();
+  });
+  await paid.getByRole('button', { name: /Batalkan pembayaran/ }).click();
+  await page.getByLabel('Alasan pembatalan').fill('Salah pilih rumah');
+  await page.getByRole('dialog').getByRole('button', { name: 'Batalkan pembayaran' }).click();
+  await expect(page.locator('[data-notice]')).toContainText('Pembayaran dibatalkan.');
+});
+
+test('an implausible reading needs a second confirmation and the wheel never changes it', async ({ page }) => {
+  const state = await fixture(page);
+  Object.assign(state.records.find((r) => r.id === 'water-1')!, { initialMeter: 115, previousReading: { periodMonth: '2026-05', initialMeter: 100, finalMeter: 115 } });
+  await dashboard(page);
+  await page.getByRole('button', { name: 'Catat meter (1)' }).click();
+  const dialog = page.getByRole('dialog');
+  const final = dialog.getByLabel('Meter akhir');
+  await final.fill('1.250');
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('alert')).toContainText('tanpa titik atau koma');
+  await final.fill('1170');
+  await final.hover();
+  await page.mouse.wheel(0, 300);
+  await expect(final).toHaveValue('1170');
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('alert')).toContainText('Pemakaian 1.055, jauh di atas bulan sebelumnya (15).');
+  expect(state.meterWrites).toEqual([]);
+  await final.fill('1171');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  expect(state.meterWrites).toEqual([]);
+  await page.waitForTimeout(800);
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByText('1 dari 1 meter tersimpan.')).toBeVisible();
+  expect(state.meterWrites).toMatchObject([{ initialMeter: 115, finalMeter: 1171 }]);
+});
+
+test('an opening meter that does not follow the previous month is flagged before payment', async ({ page }) => {
+  const state = await fixture(page);
+  Object.assign(state.records.find((r) => r.id === 'water-1')!, { initialMeter: 203, finalMeter: 253, totalAmount: '175012.50', previousReading: { periodMonth: '2026-05', initialMeter: 203, finalMeter: 233 } });
+  await dashboard(page);
+  const warning = 'Meter awal 203 tidak sama dengan meter akhir 2026-05, yaitu 233.';
+  await expect(waterRow(page)).toContainText(warning);
+  await waterRow(page).getByRole('button', { name: /Tandai lunas/ }).click();
+  await expect(page.getByRole('dialog')).toContainText(warning);
+});
+
+test('the meter run can jump to any house and bills fit at 1280px with long names', async ({ page }) => {
+  const state = await fixture(page);
+  const water = state.records.find((r) => r.id === 'water-1')!;
+  state.records.push(...Array.from({ length: 40 }, (_, n) => ({ ...structuredClone(water), id: `jump-${n}`, household: { ...household, houseNumber: `C-${n + 1}`, headOfFamily: 'Raden Mas Suryaningrat Kusumawardhana' } })) as never[]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await dashboard(page);
+  await page.getByPlaceholder('Cari nomor rumah atau nama…').fill('C-37');
+  const region = page.getByRole('region', { name: 'Transaksi' });
+  await expect(region.getByRole('button', { name: /Tandai lunas/ })).toBeVisible();
+  expect(await region.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+  await page.getByRole('button', { name: 'Catat meter (41)' }).click();
+  await page.getByLabel('Pindah ke rumah').focus();
+  await page.keyboard.type('C-37');
+  await expect(page.getByRole('dialog').getByText('Rumah 38 dari 41')).toBeVisible();
+  await expect(page.getByLabel('Pindah ke rumah')).toBeFocused();
+  await expect(page.getByRole('dialog').getByLabel('Meter akhir')).toHaveValue('');
+});
+
+test('a draft typed before another officer saved is refused, then can be saved knowingly', async ({ page }) => {
+  const state = await fixture(page);
+  const water = state.records.find((r) => r.id === 'water-1')!;
+  const seen: unknown[] = [];
+  await page.route('**/billing/meter/water-1', async (route) => {
+    const body = route.request().postDataJSON() as { seen: { initialMeter: number | null; finalMeter: number | null } };
+    seen.push(body.seen);
+    if (body.seen.finalMeter !== water.finalMeter) return route.fulfill({ status: 409, json: { ok: false, error: 'Meter ini sudah berubah menjadi 10 → 40' } });
+    return route.fallback();
+  });
+  await dashboard(page);
+  await waterRow(page).getByLabel('Meter awal').fill('10');
+  await waterRow(page).getByLabel('Meter akhir').fill('16');
+  Object.assign(water, { initialMeter: 10, finalMeter: 40, totalAmount: '105007.50' });
+  await flatRow(page).getByRole('button', { name: /Tandai lunas/ }).click();
+  await page.getByRole('button', { name: 'Ya, tandai lunas' }).click();
+  await expect(waterRow(page)).toContainText('105.007,50');
+  await expect(waterRow(page).getByLabel('Meter akhir')).toHaveValue('16');
+  await waterRow(page).getByRole('button', { name: 'Simpan meter' }).click();
+  await expect(waterRow(page).getByRole('alert')).toContainText('sudah berubah menjadi 10 → 40');
+  await waterRow(page).getByRole('button', { name: 'Simpan meter' }).click();
+  await expect(waterRow(page).getByRole('alert')).toHaveCount(0);
+  expect(seen).toEqual([{ initialMeter: null, finalMeter: null }, { initialMeter: 10, finalMeter: 40 }]);
+});
+
+test('an unread previous month is named before saving and before payment', async ({ page }) => {
+  const state = await fixture(page);
+  Object.assign(state.records.find((r) => r.id === 'water-1')!, { previousReading: { periodMonth: '2026-05', initialMeter: 203, finalMeter: null } });
+  await dashboard(page);
+  const warning = 'Meter 2026-05 belum diisi. Isi dahulu';
+  await expect(waterRow(page)).toContainText(warning);
+  await waterRow(page).getByLabel('Meter awal').fill('203');
+  await waterRow(page).getByLabel('Meter akhir').fill('220');
+  await waterRow(page).getByRole('button', { name: 'Simpan meter' }).click();
+  await expect(waterRow(page).getByRole('alert')).toContainText(warning);
+  expect(state.meterWrites).toEqual([]);
+  await page.waitForTimeout(800);
+  await waterRow(page).getByRole('button', { name: 'Ya, simpan' }).click();
+  await expect(waterRow(page).getByRole('button', { name: /Tandai lunas/ })).toBeEnabled();
+  await waterRow(page).getByRole('button', { name: /Tandai lunas/ }).click();
+  await expect(page.getByRole('dialog')).toContainText(warning);
+});
+
+test('an untouched opening meter follows the server while the closing draft is kept', async ({ page }) => {
+  const state = await fixture(page);
+  await dashboard(page);
+  await waterRow(page).getByLabel('Meter akhir').fill('190');
+  Object.assign(state.records.find((r) => r.id === 'water-1')!, { initialMeter: 175 });
+  await flatRow(page).getByRole('button', { name: /Tandai lunas/ }).click();
+  await page.getByRole('button', { name: 'Ya, tandai lunas' }).click();
+  await expect(waterRow(page).getByLabel('Meter awal')).toHaveValue('175');
+  await expect(waterRow(page).getByLabel('Meter akhir')).toHaveValue('190');
+  await waterRow(page).getByRole('button', { name: 'Simpan meter' }).click();
+  await expect(waterRow(page).getByRole('button', { name: /Tandai lunas/ })).toBeFocused();
+  expect(state.meterWrites).toEqual([{ initialMeter: 175, finalMeter: 190, seen: { initialMeter: 175, finalMeter: null } }]);
 });

@@ -172,20 +172,21 @@ test('bill type creation validates and stays unique per RT', async () => {
 
 test('payment response and GET records confirm a lost-response replay without changing ledger', async () => {
   const row = await prisma.billRecord.findFirstOrThrow({ where: { billTypeId: 'water', periodMonth: '2026-12' } });
-  assert.equal((await request(`/billing/pay/${row.id}`, 'PUT')).status, 400);
+  assert.equal((await request(`/billing/pay/${row.id}`, 'PUT', { expectedAmount: '0' })).status, 400);
   for (const body of [{}, { initialMeter: 1 }, { initialMeter: -1, finalMeter: 2 }, { initialMeter: 1, finalMeter: 0 }, { initialMeter: 0.5, finalMeter: 1 }]) {
     assert.equal((await request(`/billing/meter/${row.id}`, 'PUT', body)).status, 400);
   }
   assert.equal((await request(`/billing/meter/${row.id}`, 'PUT', { initialMeter: 10, finalMeter: 13 })).status, 200);
-  const paidResponse = await request(`/billing/pay/${row.id}`, 'PUT');
+  const expectedAmount = '0.3';
+  const paidResponse = await request(`/billing/pay/${row.id}`, 'PUT', { expectedAmount });
   assert.equal(paidResponse.status, 200);
   const { data: paid } = await json(paidResponse, entityResponse);
   assert.equal(paid.id, row.id);
   assert.equal(paid.paymentStat, 'Paid');
   assert.equal(paid.totalAmount, '0.3');
   assert.ok(paid.paidAt);
-  const replay = await request(`/billing/pay/${row.id}`, 'PUT');
-  assert.deepEqual((await json(replay, entityResponse)).data, paid);
+  const replay = await request(`/billing/pay/${row.id}`, 'PUT', { expectedAmount });
+  assert.deepEqual((await json(replay, entityResponse)).data, { ...paid, alreadyPaid: true });
   const confirmed = (await json(await request('/billing/records?period=2026-12'), rowsResponse)).data.find((r) => r.id === row.id);
   assert.ok(confirmed);
   assert.equal(confirmed.totalAmount, paid.totalAmount);
@@ -195,7 +196,7 @@ test('payment response and GET records confirm a lost-response replay without ch
   assert.equal((await request(`/billing/meter/${row.id}`, 'PUT', { initialMeter: 0, finalMeter: 1 })).status, 409);
   assert.equal((await request('/billing/reset/2026-12', 'DELETE')).status, 400);
   assert.equal((await request('/billing/reset/2027-01', 'DELETE')).status, 200);
-  assert.equal((await request('/billing/pay/missing', 'PUT')).status, 404);
+  assert.equal((await request('/billing/pay/missing', 'PUT', { expectedAmount: '0' })).status, 404);
 });
 
 test('API records, meter updates and KPI expose the same overdue status', async () => {
@@ -242,7 +243,7 @@ test('API records, meter updates and KPI expose the same overdue status', async 
   assert.equal(meter.status, 200);
   assert.equal((await json(meter, entityResponse)).data.paymentStat, 'Overdue');
   const flat = past.data.find((row) => row.billTypeId === 'overdue-flat')!;
-  const paid = await overdueRequest(`/billing/pay/${flat.id}`, 'PUT');
+  const paid = await overdueRequest(`/billing/pay/${flat.id}`, 'PUT', { expectedAmount: String(flat.totalAmount) });
   assert.equal(paid.status, 200);
   assert.equal((await json(paid, entityResponse)).data.paymentStat, 'Paid');
   const after = await json(await overdueRequest('/dashboard?period=2020-01'), kpiSchema);
@@ -270,15 +271,15 @@ test('errors that reach the admin are written in Indonesian', async () => {
     .filter((row) => row.householdId === house.data.id);
   const flat = rows.find((row) => row.chargeTypeSnapshot === 'Flat')!;
   const water = rows.find((row) => row.chargeTypeSnapshot === 'Variable')!;
-  assert.equal((await request(`/billing/pay/${flat.id}`, 'PUT', undefined, bearer)).status, 200);
+  assert.equal((await request(`/billing/pay/${flat.id}`, 'PUT', { expectedAmount: String(flat.totalAmount) }, bearer)).status, 200);
 
   const cases: [string, string, unknown, number, RegExp][] = [
     ['/billing/initialize', 'POST', { period }, 409, /sudah dibuat/],
     ['/billing/initialize', 'POST', { period: 'x' }, 400, /Periode harus/],
     ['/billing/initialize', 'POST', {}, 400, /Wajib diisi/],
     [`/billing/reset/${period}`, 'DELETE', undefined, 400, /tidak dapat diatur ulang/],
-    [`/billing/pay/${water.id}`, 'PUT', undefined, 400, /simpan meter awal dan akhir/],
-    ['/billing/pay/none', 'PUT', undefined, 404, /Tagihan tidak ditemukan/],
+    [`/billing/pay/${water.id}`, 'PUT', { expectedAmount: '0' }, 400, /simpan meter awal dan akhir/],
+    ['/billing/pay/none', 'PUT', { expectedAmount: '0' }, 404, /Tagihan tidak ditemukan/],
     [`/billing/meter/${water.id}`, 'PUT', { initialMeter: 9, finalMeter: 2 }, 400, /Meter akhir tidak boleh/],
     [`/billing/meter/${water.id}`, 'PUT', { initialMeter: 'a', finalMeter: 2 }, 400, /Nilai tidak valid/],
     [`/billing/meter/${flat.id}`, 'PUT', { initialMeter: 1, finalMeter: 2 }, 409, /sudah lunas/],

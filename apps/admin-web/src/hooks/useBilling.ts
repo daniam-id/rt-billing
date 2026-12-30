@@ -26,8 +26,23 @@ export interface BillRecord {
   finalMeter: number | null;
   paymentStat: 'Paid' | 'Pending' | 'Overdue';
   paidAt: string | null;
+  previousReading?: { periodMonth: string; initialMeter: number | null; finalMeter: number | null } | null;
   household: { id: string; houseNumber: string; headOfFamily: string; status: string };
   billType: { id: string; name: string; chargeType: 'Flat' | 'Variable'; ratePerUnit: string; unit: string | null };
+}
+
+export interface PaymentEvent {
+  id: string;
+  billRecordId: string;
+  type: 'Paid' | 'Voided';
+  amount: string;
+  paidAt: string | null;
+  reason: string | null;
+  actorName: string;
+  createdAt: string;
+  houseNumber: string;
+  headOfFamily: string;
+  billTypeName: string;
 }
 
 interface ListRecordsResponse {
@@ -55,6 +70,17 @@ export function useBillingRecords(period: string) {
       const res = await api.get<ListRecordsResponse>('/api/v1/billing/records', {
         params: { period },
       });
+      return res.data.data;
+    },
+    enabled: Boolean(period),
+  });
+}
+
+export function usePaymentEvents(period: string) {
+  return useQuery<PaymentEvent[]>({
+    queryKey: ['billing', 'events', period],
+    queryFn: async () => {
+      const res = await api.get<{ ok: true; data: PaymentEvent[] }>('/api/v1/billing/events', { params: { period } });
       return res.data.data;
     },
     enabled: Boolean(period),

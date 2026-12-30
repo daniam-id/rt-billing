@@ -207,6 +207,13 @@ export function HouseholdTable({ households, stale }: Props) {
   const [formError, setFormError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<'all' | Household['status']>('all');
+  const query = search.trim().toLowerCase();
+  const shown = households.filter((h) =>
+    (status === 'all' || h.status === status) &&
+    `${h.houseNumber} ${h.headOfFamily} ${h.phone ?? ''}`.toLowerCase().includes(query));
+
   const create = useCreateHousehold();
   const update = useUpdateHousehold();
   const remove = useDeleteHousehold();
@@ -312,8 +319,8 @@ export function HouseholdTable({ households, stale }: Props) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-text-secondary">
-          {households.length} rumah terdaftar
+        <p role="status" className="text-sm text-text-secondary">
+          {shown.length === households.length ? `${households.length} rumah terdaftar` : `Menampilkan ${shown.length} dari ${households.length} rumah`}
         </p>
         <Button
           variant="primary"
@@ -329,6 +336,22 @@ export function HouseholdTable({ households, stale }: Props) {
       {deleteError && <Alert tone="error">{deleteError}</Alert>}
 
       <div ref={tableRef} className="overflow-hidden rounded-xl border border-border bg-canvas">
+        {households.length > 0 && (
+          <div className="flex flex-wrap items-end gap-3 border-b border-border bg-surface p-3 sm:p-4">
+            <label className="w-full text-xs font-medium text-text-secondary sm:max-w-xs">
+              Cari rumah, nama, atau telepon
+              <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} className="mt-1" />
+            </label>
+            <label className="min-w-[130px] flex-1 text-xs font-medium text-text-secondary sm:flex-none">
+              Status hunian
+              <Select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="mt-1">
+                <option value="all">Semua status</option>
+                <option value="Active">Aktif</option>
+                <option value="Vacant">Kosong</option>
+              </Select>
+            </label>
+          </div>
+        )}
         <div
           className="overflow-x-auto focus-visible:outline-offset-[-2px]"
           role="region"
@@ -340,9 +363,9 @@ export function HouseholdTable({ households, stale }: Props) {
             <caption className="sr-only">Daftar warga</caption>
             <thead>
               <tr>
-                <Th className="hidden lg:table-cell">No. rumah</Th>
+                <Th className="hidden xl:table-cell">No. rumah</Th>
                 <Th>Kepala keluarga</Th>
-                <Th className="hidden lg:table-cell">Telepon</Th>
+                <Th className="hidden xl:table-cell">Telepon</Th>
                 <Th>Status</Th>
                 <Th className="text-right">Aksi</Th>
               </tr>
@@ -359,18 +382,31 @@ export function HouseholdTable({ households, stale }: Props) {
                   </Td>
                 </tr>
               )}
-              {households.map((h) => (
+              {households.length > 0 && shown.length === 0 && (
+                <tr>
+                  <Td colSpan={5} className="p-0">
+                    <EmptyState
+                      icon={<IconHouseholds className="h-5 w-5" />}
+                      title="Warga tidak ditemukan"
+                      hint="Periksa ejaan atau hapus filter."
+                      action={<Button variant="secondary" onClick={() => { setSearch(''); setStatus('all'); }}>Hapus filter</Button>}
+                    />
+                  </Td>
+                </tr>
+              )}
+              {shown.map((h) => (
                 <tr key={h.id} data-household-id={h.id} className="transition-colors duration-100 hover:bg-surface/70">
-                  <Td className="hidden whitespace-nowrap font-mono text-xs font-medium lg:table-cell lg:text-sm">
+                  <Td className="hidden whitespace-nowrap font-mono text-xs font-medium xl:table-cell xl:text-sm">
                     {h.houseNumber}
                   </Td>
                   <Td className="min-w-0 break-words sm:min-w-[120px]">
-                    <span className="mb-0.5 block font-mono text-xs font-medium text-text-secondary lg:hidden">
+                    <span className="mb-0.5 block font-mono text-xs font-medium text-text-secondary xl:hidden">
                       {h.houseNumber}
                     </span>
                     {h.headOfFamily}
+                    {h.phone && <span className="mt-0.5 block font-mono text-xs text-text-secondary xl:hidden">{h.phone}</span>}
                   </Td>
-                  <Td className="hidden whitespace-nowrap font-mono text-xs text-text-secondary lg:table-cell">
+                  <Td className="hidden whitespace-nowrap font-mono text-xs text-text-secondary xl:table-cell">
                     {h.phone ?? 'Belum diisi'}
                   </Td>
                   <Td>
@@ -389,7 +425,7 @@ export function HouseholdTable({ households, stale }: Props) {
                           setEditing(h);
                         }}
                         disabled={stale}
-                        aria-label="Ubah"
+                        aria-label={`Ubah rumah ${h.houseNumber}`}
                         className="min-w-11 justify-center !px-0 lg:min-w-0 lg:!px-2.5"
                       >
                         <IconPencil className="h-4 w-4" />
@@ -402,7 +438,7 @@ export function HouseholdTable({ households, stale }: Props) {
                           setDeleting(h);
                         }}
                         disabled={stale || remove.isPending}
-                        aria-label="Hapus"
+                        aria-label={`Hapus rumah ${h.houseNumber}`}
                         className="min-w-11 justify-center !px-0 lg:min-w-0 lg:!px-2.5"
                       >
                         <IconTrash className="h-4 w-4" />

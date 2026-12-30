@@ -5,7 +5,7 @@ const rules = [
   },
   {
     title: 'Tagihan lunas terkunci',
-    body: 'Setelah ditandai lunas, meter dan nominal tagihan tidak bisa diubah. Periode yang sudah punya tagihan lunas tidak bisa diatur ulang.',
+    body: 'Setelah ditandai lunas, meter dan nominal tidak bisa diubah. Pembayaran yang salah dicatat hanya bisa dibatalkan dengan alasan, dan riwayatnya tetap tersimpan.',
   },
   {
     title: 'Tarif tersimpan per periode',

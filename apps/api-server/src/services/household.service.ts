@@ -1,4 +1,5 @@
 import { prisma } from '../lib/prisma';
+import { compareHouseNumbers } from './billing.service';
 
 export interface HouseholdInput {
   houseNumber: string;
@@ -10,10 +11,8 @@ export interface HouseholdInput {
 }
 
 export async function listHouseholds(rtId: string) {
-  return prisma.household.findMany({
-    where: { rtId },
-    orderBy: { houseNumber: 'asc' },
-  });
+  const households = await prisma.household.findMany({ where: { rtId } });
+  return households.sort((a, b) => compareHouseNumbers(a.houseNumber, b.houseNumber));
 }
 
 export async function getHousehold(rtId: string, id: string) {

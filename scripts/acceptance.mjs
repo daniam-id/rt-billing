@@ -54,7 +54,7 @@ function databaseSnapshot(volume) {
 with sqlite3.connect('file:'+sys.argv[1]+'?mode=ro',uri=True) as db:
  assert db.execute('PRAGMA integrity_check').fetchall()==[('ok',)]
  assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
- print(json.dumps({t:db.execute('SELECT * FROM "'+t+'" ORDER BY id').fetchall() for t in ['Rt','User','PasswordToken','Household','BillType','BillRecord','_prisma_migrations']},sort_keys=True))`, source]);
+ print(json.dumps({t:db.execute('SELECT * FROM "'+t+'" ORDER BY id').fetchall() for t in ['Rt','User','PasswordToken','Household','BillType','BillRecord','PaymentEvent','_prisma_migrations']},sort_keys=True))`, source]);
 }
 function startApi(name, volume, image) {
   podman('run', '-d', '--name', name, '-p', `127.0.0.1:${apiPort}:3001`, '-v', `${volume}:/data`,
@@ -91,12 +91,13 @@ try {
   await request('/billing/initialize', 'POST', { period: '2026-12' }, 409);
   const records = await request('/billing/records?period=2026-12');
   const row = records.find((record) => record.billTypeId === water.id);
-  await request(`/billing/pay/${row.id}`, 'PUT', undefined, 400);
+  await request(`/billing/pay/${row.id}`, 'PUT', { expectedAmount: '0' }, 400);
   await request(`/bill-types/${water.id}`, 'PUT', { ratePerUnit: '5' });
   await request(`/billing/meter/${row.id}`, 'PUT', { initialMeter: 10, finalMeter: 13 });
-  const paid = await request(`/billing/pay/${row.id}`, 'PUT');
+  const paid = await request(`/billing/pay/${row.id}`, 'PUT', { expectedAmount: '0.3' });
+  await request(`/billing/pay/${row.id}`, 'PUT', { expectedAmount: '15' }, 409);
   assert.equal(paid.totalAmount, '0.3');
-  assert.deepEqual(await request(`/billing/pay/${row.id}`, 'PUT'), paid);
+  assert.deepEqual(await request(`/billing/pay/${row.id}`, 'PUT', { expectedAmount: '0.3' }), { ...paid, alreadyPaid: true });
   await request(`/billing/meter/${row.id}`, 'PUT', { initialMeter: 0, finalMeter: 1 }, 409);
   await request('/billing/reset/2026-12', 'DELETE', undefined, 400);
   assert.equal((await request('/dashboard?period=2026-12')).totalCollected, 0.3);
@@ -141,12 +142,12 @@ try {
   assert.equal(restoredPaid.totalAmount, paid.totalAmount);
   assert.equal(restoredPaid.paidAt, paid.paidAt);
   assert.equal(restoredPaid.paymentStat, 'Paid');
-  assert.deepEqual(await request(`/billing/pay/${paid.id}`, 'PUT'), paid);
+  assert.deepEqual(await request(`/billing/pay/${paid.id}`, 'PUT', { expectedAmount: '0.3' }), { ...paid, alreadyPaid: true });
   assert.equal((await request('/dashboard?period=2026-12')).totalCollected, 0.3);
   await request('/billing/initialize', 'POST', { period: '2027-03' }, 201);
   const freshWater = (await request('/billing/records?period=2027-03')).find((record) => record.billTypeId === water.id);
   await request(`/billing/meter/${freshWater.id}`, 'PUT', { initialMeter: 20, finalMeter: 22 });
-  assert.equal((await request(`/billing/pay/${freshWater.id}`, 'PUT')).totalAmount, '10');
+  assert.equal((await request(`/billing/pay/${freshWater.id}`, 'PUT', { expectedAmount: '10' })).totalAmount, '10');
   await request('/billing/reset/2027-03', 'DELETE', undefined, 400);
   await request('/billing/initialize', 'POST', { period: '2027-04' }, 201);
   await request('/billing/reset/2027-04', 'DELETE');
