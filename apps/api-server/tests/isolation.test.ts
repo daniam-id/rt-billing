@@ -119,8 +119,8 @@ test('RT 1 cannot read, change or delete RT 2 by id', async () => {
     ['DELETE', `/households/${b.emptyHouse}`],
     ['PUT', `/bill-types/${b.flat}`, { ratePerUnit: '1' }],
     ['PUT', `/billing/meter/${b.waterBill}`, { initialMeter: 1, finalMeter: 2 }],
-    ['POST', `/billing/void/${b.waterBill}`, { reason: 'Bukan milik RT ini' }],
-    ['PUT', `/billing/pay/${b.flatBill}`],
+    ['POST', `/billing/void/${b.waterBill}`, { reason: 'Bukan milik RT ini', expectedAmount: '0', expectedPaidAt: null }],
+    ['PUT', `/billing/pay/${b.flatBill}`, { expectedAmount: '0' }],
   ] as const) {
     assert.equal((await as1(route, method, body)).status, 404, `${method} ${route}`);
   }
@@ -281,7 +281,7 @@ test('overdue status and arrears stay isolated per RT', async () => {
   const billRows = z.object({
     ok: z.literal(true),
     data: z.array(z.object({
-      id: z.string(), rtId: z.string(), billTypeId: z.string(), paymentStat: z.string(),
+      id: z.string(), rtId: z.string(), billTypeId: z.string(), paymentStat: z.string(), totalAmount: z.string(),
     })),
   });
   const kpiSchema = z.object({
@@ -308,7 +308,7 @@ test('overdue status and arrears stay isolated per RT', async () => {
 
   const rt1Flat = rt1Records.data.find((row) => row.billTypeId === 'overdue-flat-1')!;
   const rt2Flat = rt2Records.data.find((row) => row.billTypeId === 'overdue-flat-2')!;
-  assert.equal((await asOverdue1(`/billing/pay/${rt1Flat.id}`, 'PUT')).status, 200);
+  assert.equal((await asOverdue1(`/billing/pay/${rt1Flat.id}`, 'PUT', { expectedAmount: String(rt1Flat.totalAmount) })).status, 200);
   const rt1After = await json(await asOverdue1('/dashboard?period=2020-01'), kpiSchema);
   const rt2After = await json(await asOverdue2('/dashboard?period=2020-01'), kpiSchema);
   assert.equal(rt1After.data.totalArrears, 0);

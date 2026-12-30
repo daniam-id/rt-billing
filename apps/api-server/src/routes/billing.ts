@@ -70,9 +70,10 @@ router.put(
 router.put(
   '/pay/:id',
   validate(idParam, 'params'),
+  validate(service.payBillSchema, 'body'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const data = await service.markPaid(req.user!.rtId, req.params.id, req.user!);
+      const data = await service.markPaid(req.user!.rtId, req.params.id, req.user!, req.body);
       res.json(ok(data));
     } catch (err) {
       next(err);

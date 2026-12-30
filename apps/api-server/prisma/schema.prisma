@@ -124,7 +124,7 @@ model BillRecord {
 
 // Append-only: triggers in the migration reject UPDATE and DELETE.
 model PaymentEvent {
-  id           String   @id @default(cuid())
+  id           String    @id @default(cuid())
   rtId         String
   billRecordId String
   type         String // "Paid" | "Voided"
@@ -135,12 +135,17 @@ model PaymentEvent {
   reason       String?
   actorId      String
   actorName    String
-  createdAt    DateTime @default(now())
+  // Copies, so later edits to the household or bill type never rewrite history.
+  periodMonth  String
+  houseNumber  String
+  headOfFamily String
+  billTypeName String
+  createdAt    DateTime  @default(now())
 
   rt         Rt         @relation(fields: [rtId], references: [id], onDelete: Restrict)
   billRecord BillRecord @relation(fields: [billRecordId, rtId], references: [id, rtId], onDelete: Restrict)
   actor      User       @relation(fields: [actorId], references: [id], onDelete: Restrict)
 
-  @@index([rtId, createdAt])
+  @@index([rtId, periodMonth, createdAt])
   @@index([billRecordId])
 }

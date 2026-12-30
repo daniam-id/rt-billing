@@ -11,6 +11,10 @@ CREATE TABLE "PaymentEvent" (
     "reason" TEXT,
     "actorId" TEXT NOT NULL,
     "actorName" TEXT NOT NULL,
+    "periodMonth" TEXT NOT NULL,
+    "houseNumber" TEXT NOT NULL,
+    "headOfFamily" TEXT NOT NULL,
+    "billTypeName" TEXT NOT NULL,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "PaymentEvent_type_check" CHECK ("type" IN ('Paid', 'Voided')),
     CONSTRAINT "PaymentEvent_reason_check" CHECK ("type" <> 'Voided' OR length(trim(coalesce("reason", ''))) > 0),
@@ -20,7 +24,7 @@ CREATE TABLE "PaymentEvent" (
 );
 
 -- CreateIndex
-CREATE INDEX "PaymentEvent_rtId_createdAt_idx" ON "PaymentEvent"("rtId", "createdAt");
+CREATE INDEX "PaymentEvent_rtId_periodMonth_createdAt_idx" ON "PaymentEvent"("rtId", "periodMonth", "createdAt");
 
 -- CreateIndex
 CREATE INDEX "PaymentEvent_billRecordId_idx" ON "PaymentEvent"("billRecordId");
@@ -28,7 +32,14 @@ CREATE INDEX "PaymentEvent_billRecordId_idx" ON "PaymentEvent"("billRecordId");
 -- CreateIndex
 CREATE UNIQUE INDEX "BillRecord_id_rtId_key" ON "BillRecord"("id", "rtId");
 
--- Payment history is append-only, whatever code or tool writes to the database.
+-- Payment history is append-only for every ordinary write. Only someone who can change the schema can lift this.
+-- The insert guard stops INSERT OR REPLACE, which skips delete triggers.
+CREATE TRIGGER "PaymentEvent_no_replace" BEFORE INSERT ON "PaymentEvent"
+WHEN EXISTS (SELECT 1 FROM "PaymentEvent" WHERE "id" = NEW."id")
+BEGIN
+    SELECT RAISE(ABORT, 'PaymentEvent is append-only');
+END;
+
 CREATE TRIGGER "PaymentEvent_no_update" BEFORE UPDATE ON "PaymentEvent"
 BEGIN
     SELECT RAISE(ABORT, 'PaymentEvent is append-only');

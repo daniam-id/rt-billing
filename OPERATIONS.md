@@ -191,7 +191,7 @@ To reuse verified artifacts, set `ACCEPTANCE_API_IMAGE` and `ACCEPTANCE_WEB_IMAG
 
 ## Migrasi riwayat pembayaran `20261230180000_payment_events`
 
-Migrasi ini menambah tabel `PaymentEvent`, satu indeks unik pada `BillRecord`, dan dua trigger yang menolak ubah dan hapus riwayat. Tidak ada baris lama yang diubah. Pembayaran sebelum migrasi tidak diberi riwayat buatan; saat dibatalkan, `paidAt` aslinya ikut disimpan.
+Migrasi ini menambah tabel `PaymentEvent`, satu indeks unik pada `BillRecord`, dan tiga trigger yang menolak ubah, hapus, dan ganti riwayat. Tidak ada baris lama yang diubah. Pembayaran sebelum migrasi tidak diberi riwayat buatan; saat dibatalkan, `paidAt` aslinya ikut disimpan.
 
 **Perhatian:** container API menjalankan `migrate deploy` setiap kali start. Men-deploy image ini ke produksi berarti menjalankan migrasi. Jangan deploy sebelum ada persetujuan tertulis dari penanggung jawab.
 
@@ -204,7 +204,7 @@ Sebelum migrasi:
 
 Pemulihan:
 
-- **Kode bermasalah, data sehat:** jalankan kembali image sebelumnya pada database yang sama. Kode lama mengabaikan tabel baru. Jangan hapus tabelnya. Pembayaran yang dicatat kode lama tidak memiliki baris riwayat `Paid`.
+- **Kode bermasalah, data sehat:** jalankan kembali image sebelumnya pada database yang sama. Kode lama mengabaikan tabel baru. Jangan hapus tabelnya. Web dan API harus dikembalikan bersama, karena web baru mengirim nominal yang dilihat petugas dan API baru mewajibkannya. Pembayaran yang dicatat kode lama tidak memiliki baris riwayat `Paid`.
 - **Data bermasalah:** pulihkan cadangan ke volume baru sesuai prosedur di bawah. Penulisan setelah cadangan harus dicatat ulang.
 
 Periode yang pernah punya pembayaran tidak dapat diatur ulang, supaya riwayatnya tidak hilang.

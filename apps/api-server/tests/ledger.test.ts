@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import { testDatabase } from './database';
+import { actor, officer } from './officer';
 import { race } from './workers';
 
 const dispose = testDatabase();
@@ -9,7 +10,6 @@ let billing: typeof import('../src/services/billing.service');
 let dashboard: typeof import('../src/services/dashboard.service');
 let overdue: typeof import('../src/lib/overdue');
 
-const actor = { userId: 'test-actor', username: 'bendahara@contoh.id', role: 'admin' };
 before(async () => {
   ({ prisma } = await import('../src/lib/prisma'));
   billing = await import('../src/services/billing.service');
@@ -45,10 +45,10 @@ async function record(type = 'water', period = '2026-12') {
 
 test('unmetered variable bills cannot be paid; zero consumption can', async () => {
   const row = await record();
-  await assert.rejects(billing.markPaid('rt-test', row.id, actor), { status: 400 });
+  await assert.rejects(officer(prisma, billing).pay(row.id), { status: 400 });
   assert.deepEqual(await prisma.billRecord.findUnique({ where: { id: row.id } }), row);
   await billing.updateMeter('rt-test', row.id, { initialMeter: 0, finalMeter: 0 });
-  const paid = await billing.markPaid('rt-test', row.id, actor);
+  const paid = await officer(prisma, billing).pay(row.id);
   assert.equal(paid.paymentStat, 'Paid');
   assert.equal(paid.totalAmount.toString(), '0');
 });
@@ -56,10 +56,10 @@ test('unmetered variable bills cannot be paid; zero consumption can', async () =
 test('Paid locks meters, notes, amount and payment timestamp', async () => {
   const row = await record();
   await billing.updateMeter('rt-test', row.id, { initialMeter: 10, finalMeter: 13 });
-  const paid = await billing.markPaid('rt-test', row.id, actor);
+  const paid = await officer(prisma, billing).pay(row.id);
   await assert.rejects(billing.updateMeter('rt-test', row.id, { initialMeter: 10, finalMeter: 20, notes: 'changed' }), { status: 409 });
-  assert.deepEqual(await billing.markPaid('rt-test', row.id, actor), paid);
-  assert.deepEqual(await prisma.billRecord.findUnique({ where: { id: row.id } }), paid);
+  assert.deepEqual(await officer(prisma, billing).pay(row.id), { ...paid, alreadyPaid: true });
+  assert.deepEqual({ ...await prisma.billRecord.findUnique({ where: { id: row.id } }), alreadyPaid: false }, paid);
 });
 
 test('a record keeps its initialization tariff even before payment', async () => {
@@ -88,7 +88,7 @@ test('meter validation rejects fractions, negative, inverted, missing and overfl
   ]) {
     await prisma.billRecord.update({ where: { id: row.id }, data: meters });
     const prior = await prisma.billRecord.findUnique({ where: { id: row.id } });
-    await assert.rejects(billing.markPaid('rt-test', row.id, actor), { status: 400 });
+    await assert.rejects(officer(prisma, billing).pay(row.id), { status: 400 });
     assert.deepEqual(await prisma.billRecord.findUnique({ where: { id: row.id } }), prior);
   }
 });
@@ -163,7 +163,7 @@ test('Paid bills stay Paid after the due date and are excluded from arrears', as
   const paidRow = await prisma.billRecord.findFirstOrThrow({
     where: { householdId: 'active-a', billTypeId: 'flat', periodMonth: '2026-06' },
   });
-  const paid = await billing.markPaid('rt-test', paidRow.id, actor);
+  const paid = await officer(prisma, billing).pay(paidRow.id);
   const after = new Date('2026-07-11T00:00:00.000+07:00');
   const rows = await billing.listRecords('rt-test', '2026-06', after);
   assert.equal(rows.find((row) => row.id === paidRow.id)?.paymentStat, 'Paid');
@@ -212,7 +212,7 @@ test('past-due variable bills report Overdue until paid', async () => {
   const updated = await billing.updateMeter('rt-test', row.id, { initialMeter: 1, finalMeter: 3 }, now);
   assert.equal(updated.paymentStat, 'Overdue');
   assert.equal(updated.totalAmount.toString(), '0.2');
-  const paid = await billing.markPaid('rt-test', row.id, actor);
+  const paid = await officer(prisma, billing).pay(row.id);
   assert.equal(paid.paymentStat, 'Paid');
   const listed = await billing.listRecords('rt-test', '2020-01', now);
   assert.equal(listed.find((r) => r.id === row.id)?.paymentStat, 'Paid');
@@ -231,12 +231,12 @@ test('numeric KPI responses reject a large legacy total that would lose cents in
 
 test('pay before reset rejects the entire reset; reset before pay returns 404', async () => {
   const row = await record('flat');
-  await billing.markPaid('rt-test', row.id, actor);
+  await officer(prisma, billing).pay(row.id);
   await assert.rejects(billing.resetPeriod('rt-test', '2026-12'), { status: 400 });
   assert.equal(await prisma.billRecord.count(), 4);
   const second = await record('flat', '2027-01');
   assert.equal((await billing.resetPeriod('rt-test', '2027-01')).deleted, 4);
-  await assert.rejects(billing.markPaid('rt-test', second.id, actor), { status: 404 });
+  await assert.rejects(officer(prisma, billing).pay(second.id), { status: 404 });
 });
 
 test('live database enforces composite uniqueness and both Restrict relations', async () => {
@@ -276,8 +276,10 @@ test('concurrent meter/pay and pay replay preserve the winning financial state',
     const row = await record('water', `2028-0${attempt}`);
     const [meter, pay] = await race([{ operation: 'meter', target: row.id }, { operation: 'pay', target: row.id }]);
     assert.equal(meter.status, 200, JSON.stringify({ meter, pay }));
-    assert.ok([200, 400].includes(pay.status), JSON.stringify({ meter, pay }));
-    const paid = await billing.markPaid('rt-test', row.id, actor);
+    // 409: the reading arrived after the officer looked at the bill, so nothing may be recorded.
+    assert.ok([200, 400, 409].includes(pay.status), JSON.stringify({ meter, pay }));
+    await officer(prisma, billing).pay(row.id);
+    const paid = await prisma.billRecord.findUniqueOrThrow({ where: { id: row.id } });
     assert.equal(paid.totalAmount.toString(), '0.3');
     const results = await race([{ operation: 'pay', target: row.id }, { operation: 'meter', target: row.id }]);
     assert.deepEqual(results.map((r) => r.status), [200, 409], JSON.stringify(results));
@@ -296,7 +298,7 @@ test('bounded Decimal calculations survive SQLite rereads at monetary and intege
   assert.equal(flat.totalAmount.toString(), '999999999.99');
   await billing.updateMeter('rt-test', row.id, { initialMeter: 0, finalMeter: 2147483647 });
   assert.equal((await prisma.billRecord.findUniqueOrThrow({ where: { id: row.id } })).totalAmount.toString(), '21474836.47');
-  await billing.markPaid('rt-test', row.id, actor);
+  await officer(prisma, billing).pay(row.id);
   await prisma.billType.update({ where: { id: 'water' }, data: { ratePerUnit: '999999999.99' } });
   const overflow = await record('water', '2027-01');
   await assert.rejects(billing.updateMeter('rt-test', overflow.id, { initialMeter: 0, finalMeter: 2 }), { status: 400 });
@@ -313,7 +315,7 @@ test('payment rejects inconsistent legacy meter amounts without rewriting them',
   const row = await record();
   await prisma.billRecord.update({ where: { id: row.id }, data: { initialMeter: 1, finalMeter: 4, totalAmount: '100' } });
   const prior = await prisma.billRecord.findUnique({ where: { id: row.id } });
-  await assert.rejects(billing.markPaid('rt-test', row.id, actor), { status: 400 });
+  await assert.rejects(officer(prisma, billing).pay(row.id), { status: 400 });
   assert.deepEqual(await prisma.billRecord.findUnique({ where: { id: row.id } }), prior);
 });
 
@@ -321,7 +323,7 @@ test('payment rejects fractional meter values in a legacy SQLite row', async () 
   const row = await record();
   await prisma.$executeRaw`UPDATE "BillRecord" SET "initialMeter" = 0.5, "finalMeter" = 1.5, "totalAmount" = 0.1 WHERE "id" = ${row.id}`;
   const prior = await prisma.$queryRaw`SELECT * FROM "BillRecord" WHERE "id" = ${row.id}`;
-  await assert.rejects(billing.markPaid('rt-test', row.id, actor), { status: 400 });
+  await assert.rejects(officer(prisma, billing).pay(row.id), { status: 400 });
   assert.deepEqual(await prisma.$queryRaw`SELECT * FROM "BillRecord" WHERE "id" = ${row.id}`, prior);
 });
 
@@ -340,10 +342,13 @@ test('racing a revised meter against payment never changes the successful paymen
     const row = await record('water', `2029-0${attempt}`);
     await billing.updateMeter('rt-test', row.id, { initialMeter: 1, finalMeter: 3, notes: 'Original' });
     const [meter, pay] = await race([{ operation: 'meter', target: row.id }, { operation: 'pay', target: row.id }]);
-    assert.equal(pay.status, 200, JSON.stringify({ meter, pay }));
     assert.ok([200, 409].includes(meter.status), JSON.stringify({ meter, pay }));
     const stored = await prisma.billRecord.findUniqueOrThrow({ where: { id: row.id } });
     assert.equal(stored.totalAmount.toString(), meter.status === 200 ? '0.3' : '0.2');
-    assert.deepEqual(JSON.parse(JSON.stringify(stored)), pay.data);
+    if (pay.status === 200) assert.deepEqual({ ...JSON.parse(JSON.stringify(stored)), alreadyPaid: false }, pay.data);
+    else {
+      // The amount changed after the officer looked, so the payment is refused, not recorded at the new amount.
+      assert.deepEqual([pay.status, meter.status, stored.paymentStat], [409, 200, 'Pending'], JSON.stringify({ meter, pay }));
+    }
   }
 });

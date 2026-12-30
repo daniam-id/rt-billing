@@ -162,7 +162,7 @@ test('payment history migration leaves existing ledger rows untouched and invent
     assert.equal(await db.paymentEvent.count(), 0);
     assert.deepEqual(await db.$queryRaw`PRAGMA foreign_key_check`, []);
     const triggers = await db.$queryRaw<{ name: string }[]>`SELECT "name" FROM "sqlite_master" WHERE "type" = 'trigger' ORDER BY "name"`;
-    assert.deepEqual(triggers.map((t) => t.name), ['PaymentEvent_no_delete', 'PaymentEvent_no_update']);
+    assert.deepEqual(triggers.map((t) => t.name), ['PaymentEvent_no_delete', 'PaymentEvent_no_replace', 'PaymentEvent_no_update']);
   } finally {
     await db.$disconnect();
     rmSync(directory, { recursive: true, force: true });

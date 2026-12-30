@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import jwt from 'jsonwebtoken';
 import { testDatabase } from './database';
 import { race } from './workers';
+import { actor, officer } from './officer';
 
 const dispose = testDatabase();
 let prisma: typeof import('../src/lib/prisma').prisma;
@@ -13,7 +14,6 @@ let dashboard: typeof import('../src/services/dashboard.service');
 let households: typeof import('../src/services/household.service');
 let server: Server;
 let base: string;
-const actor = { userId: 'test-actor', username: 'bendahara@contoh.id', role: 'admin' };
 const rt = 'rt-test';
 
 before(async () => {
@@ -59,16 +59,16 @@ test('voiding keeps the original payment in history and every total consistent',
   const water = await bill(period, 'A-3', 'water');
   await billing.updateMeter(rt, water.id, { initialMeter: 10, finalMeter: 13 });
   const before = await dashboard.getDashboard(rt, period);
-  const paid = await billing.markPaid(rt, water.id, actor);
-  await billing.markPaid(rt, water.id, actor);
+  const paid = await officer(prisma, billing).pay(water.id);
+  await officer(prisma, billing).pay(water.id);
 
-  const response = await request(`/billing/void/${water.id}`, 'POST', { reason: '  Salah pilih rumah  ' });
+  const response = await request(`/billing/void/${water.id}`, 'POST', { reason: '  Salah pilih rumah  ', ...(await officer(prisma, billing).look(water.id)) });
   assert.equal(response.status, 200);
   const after = await bill(period, 'A-3', 'water');
   assert.deepEqual([after.paymentStat, after.paidAt, after.totalAmount.toString(), after.initialMeter, after.finalMeter], ['Pending', null, '10501.5', 10, 13]);
   assert.deepEqual(await dashboard.getDashboard(rt, period), before);
 
-  const second = await billing.markPaid(rt, water.id, actor);
+  const second = await officer(prisma, billing).pay(water.id);
   const events = await prisma.paymentEvent.findMany({ where: { billRecordId: water.id }, orderBy: { createdAt: 'asc' } });
   assert.deepEqual(events.map((e) => [e.type, e.statusBefore, e.statusAfter, e.amount.toString(), e.reason, e.actorId, e.actorName]), [
     ['Paid', 'Pending', 'Paid', '10501.5', null, actor.userId, actor.username],
@@ -88,8 +88,8 @@ test('voiding keeps the original payment in history and every total consistent',
 test('an overdue bill returns to overdue after its payment is voided', async () => {
   await billing.initializePeriod(rt, '2020-01');
   const flat = await bill('2020-01', 'A-3', 'flat');
-  await billing.markPaid(rt, flat.id, actor);
-  assert.equal((await billing.voidPayment(rt, flat.id, actor, { reason: 'Uang belum diterima' })).paymentStat, 'Overdue');
+  await officer(prisma, billing).pay(flat.id);
+  assert.equal((await officer(prisma, billing).void(flat.id, 'Uang belum diterima')).paymentStat, 'Overdue');
   assert.equal((await dashboard.getDashboard(rt, '2020-01')).totalArrears, 150000);
   await assert.rejects(billing.resetPeriod(rt, '2020-01'), { status: 409 });
   assert.equal(await prisma.billRecord.count({ where: { periodMonth: '2020-01' } }), 6);
@@ -97,26 +97,27 @@ test('an overdue bill returns to overdue after its payment is voided', async () 
 
 test('the server requires a reason, a paid bill and an authorised officer', async () => {
   const flat = await bill('2099-01', 'A-12', 'flat');
-  const unpaid = await request(`/billing/void/${flat.id}`, 'POST', { reason: 'Belum lunas' });
+  const unpaid = await request(`/billing/void/${flat.id}`, 'POST', { reason: 'Belum lunas', expectedAmount: '50000', expectedPaidAt: null });
   assert.equal(unpaid.status, 409);
-  await billing.markPaid(rt, flat.id, actor);
-  for (const body of [undefined, {}, { reason: '' }, { reason: '    ' }, { reason: 'abcd' }, { reason: 'x'.repeat(501) }, { reason: 'Alasan sah', actorId: 'viewer' }]) {
+  await officer(prisma, billing).pay(flat.id);
+  const seen = await officer(prisma, billing).look(flat.id);
+  for (const body of [undefined, {}, { reason: 'Alasan sah' }, ...['', '    ', 'abcd', 'x'.repeat(501)].map((reason) => ({ ...seen, reason })), { ...seen, reason: 'Alasan sah', actorId: 'viewer' }]) {
     assert.equal((await request(`/billing/void/${flat.id}`, 'POST', body)).status, 400, JSON.stringify(body));
   }
-  assert.equal((await request(`/billing/void/${flat.id}`, 'POST', { reason: 'Tanpa masuk' }, null)).status, 401);
+  assert.equal((await request(`/billing/void/${flat.id}`, 'POST', { ...seen, reason: 'Tanpa masuk' }, null)).status, 401);
   // The token claims admin; the role stored in the database decides.
-  assert.equal((await request(`/billing/void/${flat.id}`, 'POST', { reason: 'Bukan pengurus' }, 'viewer')).status, 403);
-  assert.equal((await request(`/billing/pay/${(await bill('2099-01', 'A-27', 'flat')).id}`, 'PUT', undefined, 'viewer')).status, 403);
-  assert.equal((await request('/billing/void/none', 'POST', { reason: 'Tidak ada' })).status, 404);
+  assert.equal((await request(`/billing/void/${flat.id}`, 'POST', { ...seen, reason: 'Bukan pengurus' }, 'viewer')).status, 403);
+  assert.equal((await request(`/billing/pay/${(await bill('2099-01', 'A-27', 'flat')).id}`, 'PUT', { expectedAmount: '50000' }, 'viewer')).status, 403);
+  assert.equal((await request('/billing/void/none', 'POST', { ...seen, reason: 'Tidak ada' })).status, 404);
   assert.equal((await bill('2099-01', 'A-12', 'flat')).paymentStat, 'Paid');
 });
 
 test('payment and history are written together or not at all', async () => {
   const flat = await bill('2099-01', 'A-12', 'flat');
-  await assert.rejects(billing.voidPayment(rt, flat.id, { ...actor, userId: 'missing-user' }, { reason: 'Gagal mencatat' }));
+  await assert.rejects(billing.voidPayment(rt, flat.id, { ...actor, userId: 'missing-user' }, { reason: 'Gagal mencatat', ...(await officer(prisma, billing).look(flat.id)) }));
   assert.equal((await bill('2099-01', 'A-12', 'flat')).paymentStat, 'Paid');
   const pending = await bill('2099-01', 'A-27', 'flat');
-  await assert.rejects(billing.markPaid(rt, pending.id, { ...actor, userId: 'missing-user' }));
+  await assert.rejects(billing.markPaid(rt, pending.id, { ...actor, userId: 'missing-user' }, await officer(prisma, billing).look(pending.id).then(({ expectedAmount }) => ({ expectedAmount }))));
   assert.equal((await bill('2099-01', 'A-27', 'flat')).paymentStat, 'Pending');
 });
 
@@ -127,6 +128,13 @@ test('history rejects edits, deletion and a void without a reason inside the dat
   await assert.rejects(prisma.$executeRaw`DELETE FROM "PaymentEvent"`);
   const { id, ...copy } = event;
   await assert.rejects(prisma.paymentEvent.create({ data: { ...copy, id: `${id}-2`, reason: ' ' } }));
+  await assert.rejects(prisma.$executeRaw`INSERT OR REPLACE INTO "PaymentEvent" SELECT "id", "rtId", "billRecordId", "type", "amount", "statusBefore", "statusAfter", "paidAt", 'Diganti', "actorId", "actorName", "periodMonth", "houseNumber", "headOfFamily", "billTypeName", "createdAt" FROM "PaymentEvent" WHERE "id" = ${id}`);
+  // Renaming the household must not rewrite what the history says.
+  const { householdId } = await prisma.billRecord.findUniqueOrThrow({ where: { id: event.billRecordId } });
+  const { headOfFamily } = await prisma.household.findUniqueOrThrow({ where: { id: householdId } });
+  await prisma.household.update({ where: { id: householdId }, data: { headOfFamily: 'Nama baru' } });
+  assert.ok((await billing.listPaymentEvents(rt, event.periodMonth)).every((e) => e.headOfFamily !== 'Nama baru'));
+  await prisma.household.update({ where: { id: householdId }, data: { headOfFamily } });
   assert.deepEqual(await prisma.paymentEvent.findUnique({ where: { id: event.id } }), event);
 });
 
@@ -143,7 +151,7 @@ test('opening meters come from the latest earlier period and late households joi
   assert.deepEqual([water.initialMeter, water.finalMeter, water.totalAmount.toString()], [13, null, '0']);
   assert.equal((await bill('2099-03', 'A-12', 'water')).initialMeter, null);
   assert.equal((await bill('2099-03', 'A-3', 'flat')).initialMeter, null);
-  const paid = await billing.markPaid(rt, (await bill('2099-03', 'A-3', 'flat')).id, actor);
+  const paid = await officer(prisma, billing).pay((await bill('2099-03', 'A-3', 'flat')).id);
 
   await prisma.billType.update({ where: { id: 'flat' }, data: { ratePerUnit: '99000' } });
   await prisma.billType.create({ data: { id: 'new', rtId: rt, name: 'Kas', chargeType: 'Flat', ratePerUnit: '10000' } });
@@ -155,7 +163,7 @@ test('opening meters come from the latest earlier period and late households joi
   assert.deepEqual([first.status, first.body.data], [200, { periodMonth: '2099-03', created: 2, households: 1 }]);
   assert.equal((await bill('2099-03', 'late', 'flat')).totalAmount.toString(), '50000');
   assert.equal(await prisma.billRecord.count({ where: { periodMonth: '2099-03', billTypeId: 'new' } }), 0);
-  assert.deepEqual(await prisma.billRecord.findUnique({ where: { id: paid.id } }), paid);
+  assert.deepEqual({ ...await prisma.billRecord.findUnique({ where: { id: paid.id } }), alreadyPaid: false }, paid);
   assert.equal((await billing.completePeriod(rt, '2099-03')).created, 0);
   await assert.rejects(billing.completePeriod(rt, '2099-09'), { status: 409 });
 });
@@ -165,4 +173,55 @@ test('houses are listed in walking order', async () => {
   assert.deepEqual((await households.listHouseholds(rt)).map((h) => h.houseNumber), expected);
   const rows = await billing.listRecords(rt, '2099-03');
   assert.deepEqual([...new Set(rows.map((r) => r.household.houseNumber))], expected.slice(0, 4));
+});
+
+test('a stale screen can never record or void an amount the officer did not see', async () => {
+  const period = '2098-01';
+  await billing.initializePeriod(rt, period);
+  const water = await bill(period, 'A-12', 'water');
+  await billing.updateMeter(rt, water.id, { initialMeter: 0, finalMeter: 10 });
+  const tabB = await officer(prisma, billing).look(water.id);
+  await billing.updateMeter(rt, water.id, { initialMeter: 0, finalMeter: 100, seen: { initialMeter: 0, finalMeter: 10 } });
+
+  const stalePay = await request(`/billing/pay/${water.id}`, 'PUT', { expectedAmount: tabB.expectedAmount });
+  assert.equal(stalePay.status, 409);
+  assert.match(stalePay.body.error, /sudah berubah/);
+  assert.equal((await bill(period, 'A-12', 'water')).paymentStat, 'Pending');
+  for (const body of [undefined, {}, { expectedAmount: 'x' }]) assert.equal((await request(`/billing/pay/${water.id}`, 'PUT', body)).status, 400);
+
+  await assert.rejects(billing.updateMeter(rt, water.id, { initialMeter: 0, finalMeter: 11, seen: { initialMeter: 0, finalMeter: 10 } }), { status: 409 });
+  assert.equal((await bill(period, 'A-12', 'water')).finalMeter, 100);
+
+  const first = await officer(prisma, billing).pay(water.id);
+  assert.equal(first.alreadyPaid, false);
+  assert.equal((await officer(prisma, billing).pay(water.id)).alreadyPaid, true);
+  const old = await officer(prisma, billing).look(water.id);
+  await officer(prisma, billing).void(water.id, 'Dicatat ulang');
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await officer(prisma, billing).pay(water.id);
+  await assert.rejects(billing.voidPayment(rt, water.id, actor, { reason: 'Dari layar lama', ...old }), { status: 409 });
+  assert.equal((await bill(period, 'A-12', 'water')).paymentStat, 'Paid');
+});
+
+test('usage is never billed twice when a month is read late or corrected', async () => {
+  for (const period of ['2097-01', '2097-02', '2097-03']) await billing.initializePeriod(rt, period);
+  const [jan, feb, mar] = await Promise.all(['2097-01', '2097-02', '2097-03'].map((p) => bill(p, 'A-27', 'water')));
+  await billing.updateMeter(rt, jan.id, { initialMeter: 100, finalMeter: 203 });
+  assert.equal((await bill('2097-02', 'A-27', 'water')).initialMeter, 203);
+  assert.equal((await bill('2097-03', 'A-27', 'water')).initialMeter, null, 'an unread month is not skipped');
+
+  const saved = await billing.updateMeter(rt, feb.id, { initialMeter: 203, finalMeter: 233 });
+  assert.equal(saved.nextPeriodToCheck, null);
+  assert.equal((await bill('2097-03', 'A-27', 'water')).initialMeter, 233);
+  await billing.updateMeter(rt, mar.id, { initialMeter: 233, finalMeter: 253 });
+
+  const corrected = await billing.updateMeter(rt, feb.id, { initialMeter: 203, finalMeter: 240 });
+  assert.equal(corrected.nextPeriodToCheck, '2097-03');
+  const march = (await billing.listRecords(rt, '2097-03')).find((r) => r.id === mar.id)!;
+  assert.deepEqual([march.initialMeter, march.totalAmount.toString(), march.previousReading], [233, '70010', { periodMonth: '2097-02', initialMeter: 203, finalMeter: 240 }]);
+
+  await billing.initializePeriod(rt, '2097-05');
+  await billing.initializePeriod(rt, '2097-06');
+  assert.equal((await bill('2097-05', 'A-27', 'water')).initialMeter, 253);
+  assert.equal((await bill('2097-06', 'A-27', 'water')).initialMeter, null);
 });
