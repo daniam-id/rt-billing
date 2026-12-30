@@ -414,3 +414,14 @@ After `npm install` and `docker compose up --build`, run:
 - `tests/public.spec.ts`: added tests for the pending (held request), closed, failure/retry, and no-JS states; updated the mobile bill expectations; added 320/390/768 arrow-spacing tests; expanded the width check to 320/390/768/1024/1440.
 - Verification: `npm test` passed (admin-web 96 unit + 2 e2e onboarding, API 85, backup 2, python 2); `npm run typecheck`, `npm run lint`, and `npm run build` with `NEXT_PUBLIC_API_URL=https://api.example.org` / `NEXT_PUBLIC_SITE_URL=https://example.org` passed (15 static pages). Screenshots at 1440/390 and the 320/390/768 story steps are under `~/.capy/artifacts/captain-rt-billing/renders/RTBI-38/`. Keyboard checks passed with JS on/off, including the FAQ details and the mobile bill disclosure; the six offline focus targets show a visible outline. `npm run test:acceptance` remains unverified because Podman is absent.
 - Owner information still needed before public promotion: manager identity, support contact, privacy policy, terms of service, and free-trial terms. The footer keeps its honest placeholder.
+
+## 2026-12-30: P0 audit UI
+
+- Audit awal dijalankan pada `main` lokal yang tertinggal 14 commit. Diulang pada `origin/main` (`4d97ca0`): klaim landing, menu aktif, reduced motion, dan kontras sudah beres di sana.
+- API: semua pesan yang sampai ke pengurus kini berbahasa Indonesia, termasuk pesan bawaan Zod (`middleware/validate.ts`). Pesan konfigurasi server (`config/env.ts`) tetap Inggris karena untuk operator.
+- Web: `getErrorMessage` menutup pesan dengan titik, karena pemanggil menambahkan langkah berikutnya.
+- `TransactionTable`: di bawah `xl`, tagihan dikelompokkan menjadi satu kartu per rumah. Desktop tetap satu tabel datar.
+- Dialog konfirmasi pembayaran memuat nama kepala keluarga.
+- `HouseholdTable`: tombol Ubah dan Hapus ditumpuk di bawah 360px, sehingga Hapus tidak terpotong di 320px.
+- Tes baru: pesan API berbahasa Indonesia, kartu per rumah di 320px, aksi warga di 320px, garis antarrumah di desktop.
+- Diketahui, sudah ada sebelumnya: `motion-lenis.spec.ts:218` tidak stabil; gagal 4 dari 6 juga pada `4d97ca0` tanpa perubahan.

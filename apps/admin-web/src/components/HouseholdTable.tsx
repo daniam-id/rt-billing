@@ -381,7 +381,7 @@ export function HouseholdTable({ households, stale }: Props) {
                     )}
                   </Td>
                   <Td className="text-right">
-                    <div className="inline-flex items-center justify-end gap-1 sm:gap-1.5">
+                    <div className="inline-flex items-center justify-end gap-1 max-[359px]:flex-col sm:gap-1.5">
                       <Button
                         variant="secondary"
                         onClick={() => {

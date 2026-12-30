@@ -93,6 +93,7 @@ function PaymentControl({ record, disabled }: { record: BillRecord; disabled: bo
           description={
             <div className="space-y-2 break-words text-left">
               <p>Rumah {record.household.houseNumber} · {record.periodMonth}</p>
+              <p>{record.household.headOfFamily}</p>
               <p>{record.billType.name}</p>
               <p className="text-xl font-semibold tabular-nums text-text-primary">{formatIDR(record.totalAmount)}</p>
               <p>Pastikan uang sudah diterima. Pembayaran yang tercatat tidak dapat dibatalkan di sini.</p>
@@ -140,12 +141,12 @@ function TransactionRow({ record: r, readOnly, stale }: { record: BillRecord; re
   const ready = r.billType.chargeType === 'Flat' || metersReady(r);
   return (
     <tr data-row className="transition-colors duration-100 hover:bg-surface/70 max-xl:grid max-xl:grid-cols-[minmax(0,1fr)_auto] max-xl:items-center max-xl:gap-2 max-xl:border-b max-xl:p-4 max-xl:last:border-0 max-xl:[&>td]:border-0 max-xl:[&>td]:p-0">
-      {readOnly && <Td className="whitespace-nowrap font-mono text-xs text-text-secondary max-xl:col-span-2 max-xl:order-1">{r.periodMonth}</Td>}
-      <Td className="font-mono text-xs font-medium sm:text-sm max-xl:break-words max-xl:text-base max-xl:font-semibold"><span className="xl:hidden">Rumah </span>{r.household.houseNumber}</Td>
-      <Td className="xl:min-w-[120px] max-w-xs break-words max-xl:col-span-2 max-xl:text-text-secondary">{r.household.headOfFamily}</Td>
+      {readOnly && <Td className="whitespace-nowrap font-mono text-xs text-text-secondary max-xl:hidden">{r.periodMonth}</Td>}
+      <Td className="font-mono text-xs font-medium sm:text-sm max-xl:hidden">{r.household.houseNumber}</Td>
+      <Td className="xl:min-w-[120px] max-w-xs break-words max-xl:hidden">{r.household.headOfFamily}</Td>
       <Td className="xl:max-w-[180px] break-words max-xl:font-medium">{r.billType.name}</Td>
       {!readOnly && (
-        <Td className={r.billType.chargeType === 'Flat' ? 'max-xl:hidden' : 'max-xl:order-1 max-xl:col-span-2'}>
+        <Td className={r.billType.chargeType === 'Flat' ? 'max-xl:hidden' : 'max-xl:col-span-2'}>
           <MeterEditor
             key={`${r.id}-${r.initialMeter}-${r.finalMeter}-${r.paymentStat}`}
             record={r}
@@ -154,16 +155,16 @@ function TransactionRow({ record: r, readOnly, stale }: { record: BillRecord; re
           />
         </Td>
       )}
-      <Td className="whitespace-nowrap text-right font-mono tabular-nums max-xl:font-semibold max-xl:max-w-[48vw] max-xl:whitespace-normal max-xl:break-words">{formatIDR(r.totalAmount)}</Td>
+      <Td className="whitespace-nowrap text-right font-mono tabular-nums max-xl:text-left max-xl:text-base max-xl:font-semibold max-xl:whitespace-normal max-xl:break-words">{formatIDR(r.totalAmount)}</Td>
       <Td className="max-xl:col-start-2 max-xl:row-start-1 max-xl:text-right">
         <StatusBadge stat={r.paymentStat} />
       </Td>
       {readOnly ? (
-        <Td className="max-xl:col-span-2 whitespace-nowrap text-right text-xs text-text-secondary">
+        <Td className="whitespace-nowrap text-right text-xs text-text-secondary">
           {r.paidAt ? formatDateTime(r.paidAt) : 'Belum dibayar'}
         </Td>
       ) : (
-        <Td className="text-right max-xl:order-2 max-xl:col-span-2 max-xl:mt-1">
+        <Td className="text-right max-xl:col-span-2">
           {/* Invalidate an open review if the bill or its eligibility changes. */}
           <PaymentControl
             key={JSON.stringify([
@@ -207,6 +208,10 @@ export function TransactionTable({
       (statusFilter === 'all' || r.paymentStat === statusFilter) &&
       (typeFilter === 'all' || r.billType.id === typeFilter) &&
       `${r.household.houseNumber} ${r.household.headOfFamily}`.toLowerCase().includes(search.trim().toLowerCase())
+  );
+  // Below xl, each house is one card; on desktop the same groups read as one flat table.
+  const houses = Array.from(
+    filtered.reduce((map, r) => map.set(r.household.houseNumber, [...(map.get(r.household.houseNumber) ?? []), r]), new Map<string, BillRecord[]>())
   );
   const filterKey = `${statusFilter}|${typeFilter}`;
   const hasRows = filtered.length > 0;
@@ -326,11 +331,19 @@ export function TransactionTable({
                 <Th className="text-right">{readOnly ? 'Waktu bayar' : 'Aksi'}</Th>
               </tr>
             </thead>
-            <tbody className="relative max-xl:block">
-              {filtered.map((r) => (
-                <TransactionRow key={r.id} record={r} readOnly={readOnly} stale={stale} />
-              ))}
-            </tbody>
+            {houses.map(([houseNumber, bills]) => (
+              <tbody key={houseNumber} className="relative max-xl:block max-xl:border-b-8 max-xl:border-surface max-xl:last:border-b-0">
+                <tr className="border-b border-border bg-surface xl:hidden max-xl:block">
+                  <th scope="rowgroup" colSpan={7} className="block px-4 py-3 text-left">
+                    <span className="block break-words font-mono text-base font-semibold text-text-primary">Rumah {houseNumber}</span>
+                    <span className="block break-words text-sm font-normal text-text-secondary">{bills[0].household.headOfFamily}</span>
+                  </th>
+                </tr>
+                {bills.map((r) => (
+                  <TransactionRow key={r.id} record={r} readOnly={readOnly} stale={stale} />
+                ))}
+              </tbody>
+            ))}
           </table>
         </div>
       )}
