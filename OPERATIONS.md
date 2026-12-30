@@ -201,6 +201,17 @@ Before a change, record the application Git SHA, immutable API/web image IDs or 
 
 Synthetic acceptance measures elapsed recovery and deliberately omits one household written after backup; it proves zero ledger-row loss for that fixture. These measurements are not business RTO/RPO targets and do not establish production recovery readiness. Baseline `main` predates snapshot enforcement; rolling the new database back to that code is not validated or recommended. Use a tested immutable compatible release or restore a separately verified pre-change backup and reconcile later writes under explicit authorization.
 
+## Audit tarif setelah bug pemisah ribuan (2026-12-30)
+
+Sejak 2026-12-11 sampai perbaikan 2026-12-30, formulir ubah tarif membaca `55.000` sebagai 55. Formulir tambah iuran tidak terkena untuk bentuk itu. Hanya tarif di atas 0 dan di bawah 1.000 yang mungkin terdampak.
+
+1. Buat cadangan dengan `python3 scripts/sqlite-backup.py SOURCE_DB NEW_BACKUP_DB`.
+2. Audit cadangan itu dengan `python3 scripts/audit-rates.py NEW_BACKUP_DB`. Skrip membuka database hanya-baca.
+3. `KUAT` berarti iuran yang sama pernah bertarif sekitar 1.000 kali lebih besar. `PERIKSA` berarti nilainya kecil dan bisa saja memang benar.
+4. Cocokkan tiap baris dengan keputusan tarif RT dan uang yang benar-benar diterima.
+
+Kode keluar: 0 tidak ada temuan, 1 ada yang perlu ditinjau, 2 gagal dijalankan. Skrip tidak mengoreksi data. Tagihan lunas adalah catatan pembayaran; koreksinya perlu keputusan bendahara, bukan pembaruan massal.
+
 ## Public web release checklist
 
 The static export reads configuration during the build. Rebuild for every origin or mode change. The local development server can use localhost. The production build rejects a missing API origin, credentials, paths, query strings, fragments and trailing slashes. Use lower-case HTTPS origins without a default port. No client variable may contain a secret.
