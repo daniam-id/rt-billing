@@ -119,6 +119,7 @@ test('RT 1 cannot read, change or delete RT 2 by id', async () => {
     ['DELETE', `/households/${b.emptyHouse}`],
     ['PUT', `/bill-types/${b.flat}`, { ratePerUnit: '1' }],
     ['PUT', `/billing/meter/${b.waterBill}`, { initialMeter: 1, finalMeter: 2 }],
+    ['POST', `/billing/void/${b.waterBill}`, { reason: 'Bukan milik RT ini' }],
     ['PUT', `/billing/pay/${b.flatBill}`],
   ] as const) {
     assert.equal((await as1(route, method, body)).status, 404, `${method} ${route}`);

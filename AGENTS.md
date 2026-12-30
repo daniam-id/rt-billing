@@ -153,6 +153,9 @@ Frontend unit tests use Playwright fixtures on port 3411. The e2e suite starts a
 | DELETE | `/api/v1/billing/reset/:period` | ✅ | Delete unpaid period |
 | PUT | `/api/v1/billing/meter/:id` | ✅ | Update PDAM meters |
 | PUT | `/api/v1/billing/pay/:id` | ✅ | Mark as paid |
+| POST | `/api/v1/billing/void/:id` | ✅ | Void a payment (reason required, role `admin`) |
+| GET | `/api/v1/billing/events?period=YYYY-MM` | ✅ | Payment history |
+| POST | `/api/v1/billing/complete` | ✅ | Bill households added after the period was created |
 | GET | `/api/v1/billing/records?period=YYYY-MM` | ✅ | List period records |
 | GET | `/api/v1/dashboard?period=YYYY-MM` | ✅ | KPI aggregation |
 | GET | `/api/v1/dashboard/periods` | ✅ | List periods with records |

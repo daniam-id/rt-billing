@@ -27,6 +27,19 @@ router.post(
   }
 );
 
+router.post(
+  '/complete',
+  validate(periodSchema, 'body'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const data = await service.completePeriod(req.user!.rtId, req.body.period);
+      res.json(ok(data));
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 router.delete(
   '/reset/:period',
   validate(periodSchema.pick({ period: true }), 'params'),
@@ -59,7 +72,34 @@ router.put(
   validate(idParam, 'params'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const data = await service.markPaid(req.user!.rtId, req.params.id);
+      const data = await service.markPaid(req.user!.rtId, req.params.id, req.user!);
+      res.json(ok(data));
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.post(
+  '/void/:id',
+  validate(idParam, 'params'),
+  validate(service.voidPaymentSchema, 'body'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const data = await service.voidPayment(req.user!.rtId, req.params.id, req.user!, req.body);
+      res.json(ok(data));
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.get(
+  '/events',
+  validate(periodSchema, 'query'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const data = await service.listPaymentEvents(req.user!.rtId, String(req.query.period));
       res.json(ok(data));
     } catch (err) {
       next(err);

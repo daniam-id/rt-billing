@@ -189,6 +189,26 @@ For actual container/browser/SQLite acceptance, install the Python `playwright==
 
 To reuse verified artifacts, set `ACCEPTANCE_API_IMAGE` and `ACCEPTANCE_WEB_IMAGE` to immutable image IDs and `ACCEPTANCE_API_PORT` to the free loopback port embedded in the web build. Set `ACCEPTANCE_ROLLBACK_API_IMAGE` to a separately recorded compatible API image for a version-switch exercise. When omitted, the report explicitly records `distinctArtifacts: false`: restarting the same image proves recovery, not a version switch. The API image includes its TypeScript configuration for the explicit non-production `npm run prisma:seed` command. Restore uses root only inside the disposable rootless container to read the private backup and sets the restored file owner to `node`; normal API execution stays unprivileged.
 
+## Migrasi riwayat pembayaran `20261230180000_payment_events`
+
+Migrasi ini menambah tabel `PaymentEvent`, satu indeks unik pada `BillRecord`, dan dua trigger yang menolak ubah dan hapus riwayat. Tidak ada baris lama yang diubah. Pembayaran sebelum migrasi tidak diberi riwayat buatan; saat dibatalkan, `paidAt` aslinya ikut disimpan.
+
+**Perhatian:** container API menjalankan `migrate deploy` setiap kali start. Men-deploy image ini ke produksi berarti menjalankan migrasi. Jangan deploy sebelum ada persetujuan tertulis dari penanggung jawab.
+
+Sebelum migrasi:
+
+1. Hentikan API agar tidak ada penulisan.
+2. Buat cadangan: `python3 scripts/sqlite-backup.py SOURCE_DB NEW_BACKUP_DB`. Catat checksum dan digest image yang sedang berjalan.
+3. Uji dulu pada salinan cadangan: `DATABASE_URL=file:/path/salinan.db npx prisma migrate deploy`, lalu `PRAGMA integrity_check` dan `PRAGMA foreign_key_check`.
+4. Bandingkan jumlah baris dan total `BillRecord` per periode dan status sebelum dan sesudah.
+
+Pemulihan:
+
+- **Kode bermasalah, data sehat:** jalankan kembali image sebelumnya pada database yang sama. Kode lama mengabaikan tabel baru. Jangan hapus tabelnya. Pembayaran yang dicatat kode lama tidak memiliki baris riwayat `Paid`.
+- **Data bermasalah:** pulihkan cadangan ke volume baru sesuai prosedur di bawah. Penulisan setelah cadangan harus dicatat ulang.
+
+Periode yang pernah punya pembayaran tidak dapat diatur ulang, supaya riwayatnya tidak hilang.
+
 ## Consistent backup, fresh restore and artifact rollback
 
 Before a change, record the application Git SHA, immutable API/web image IDs or digests, migration status (`prisma migrate status`), DB backup time and checksum. Keep image artifacts accessible; a tag alone is mutable. Establish schema compatibility before rollback. The snapshot migration copies the current tariff to legacy rows while preserving ledger values; it cannot reconstruct past tariff provenance.

@@ -134,3 +134,37 @@ test('multi-RT migration leaves an empty database without an RT', async () => {
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('payment history migration leaves existing ledger rows untouched and invents no history', async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'rt-billing-migration-'));
+  const databaseUrl = `file:${path.join(directory, 'legacy.db')}`;
+  const original = path.resolve(__dirname, '../prisma');
+  const baseline = path.join(directory, 'prisma');
+  mkdirSync(path.join(baseline, 'migrations'), { recursive: true });
+  for (const name of ['schema.prisma', 'migrations/migration_lock.toml']) copyFileSync(path.join(original, name), path.join(baseline, name));
+  for (const name of ['20260614062328_init', '20261211024000_ledger_tariff_snapshot', '20261225120000_multi_rt']) {
+    mkdirSync(path.join(baseline, 'migrations', name));
+    copyFileSync(path.join(original, 'migrations', name, 'migration.sql'), path.join(baseline, 'migrations', name, 'migration.sql'));
+  }
+  deploy(path.join(baseline, 'schema.prisma'), databaseUrl);
+  const db = new PrismaClient({ datasources: { db: { url: databaseUrl } }, log: [] });
+  try {
+    await db.rt.create({ data: { id: 'rt', name: 'RT' } });
+    await db.household.create({ data: { id: 'house', rtId: 'rt', houseNumber: 'A-1', headOfFamily: 'Synthetic' } });
+    await db.billType.create({ data: { id: 'type', rtId: 'rt', name: 'Kas', chargeType: 'Flat', ratePerUnit: '14.75' } });
+    for (const [id, periodMonth, paymentStat, paidAt] of [['paid', '2026-10', 'Paid', new Date()], ['undated', '2026-11', 'Paid', null], ['open', '2026-12', 'Pending', null]] as const) {
+      await db.billRecord.create({ data: { id, rtId: 'rt', householdId: 'house', billTypeId: 'type', periodMonth, paymentStat, paidAt, totalAmount: '14.75', ratePerUnitSnapshot: '14.75', chargeTypeSnapshot: 'Flat' } });
+    }
+    const before = await db.$queryRaw`SELECT * FROM "BillRecord" ORDER BY "id"`;
+    await db.$disconnect();
+    deploy(path.join(original, 'schema.prisma'), databaseUrl);
+    assert.deepEqual(await db.$queryRaw`SELECT * FROM "BillRecord" ORDER BY "id"`, before);
+    assert.equal(await db.paymentEvent.count(), 0);
+    assert.deepEqual(await db.$queryRaw`PRAGMA foreign_key_check`, []);
+    const triggers = await db.$queryRaw<{ name: string }[]>`SELECT "name" FROM "sqlite_master" WHERE "type" = 'trigger' ORDER BY "name"`;
+    assert.deepEqual(triggers.map((t) => t.name), ['PaymentEvent_no_delete', 'PaymentEvent_no_update']);
+  } finally {
+    await db.$disconnect();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

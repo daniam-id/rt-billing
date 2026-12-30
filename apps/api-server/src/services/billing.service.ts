@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { HttpError } from '../types';
 import { z } from 'zod';
@@ -14,6 +15,38 @@ export const meterSchema = z.object({
 }).strict().refine((input) => input.finalMeter >= input.initialMeter, {
   message: 'Meter akhir tidak boleh kurang dari meter awal', path: ['finalMeter'],
 });
+
+export const voidPaymentSchema = z.object({
+  reason: z.string().trim().min(5, 'Tulis alasan pembatalan, minimal 5 huruf').max(500, 'Alasan maksimal 500 huruf'),
+}).strict();
+
+export interface Actor {
+  userId: string;
+  username: string;
+  role: string;
+}
+
+const PAYMENT_ROLES = ['admin'];
+
+function assertCanManagePayments(actor: Actor): void {
+  if (!PAYMENT_ROLES.includes(actor.role)) throw new HttpError(403, 'Anda tidak berwenang mengubah pembayaran');
+}
+
+const byHouseNumber = new Intl.Collator('id', { numeric: true, sensitivity: 'base' });
+
+export function compareHouseNumbers(a: string, b: string): number {
+  return byHouseNumber.compare(a, b);
+}
+
+// Last month's closing reading is this month's opening reading.
+async function previousFinalMeters(tx: Prisma.TransactionClient, rtId: string, periodMonth: string) {
+  const rows = await tx.billRecord.findMany({
+    where: { rtId, periodMonth: { lt: periodMonth }, chargeTypeSnapshot: 'Variable', finalMeter: { not: null } },
+    select: { householdId: true, billTypeId: true, finalMeter: true },
+    orderBy: { periodMonth: 'asc' },
+  });
+  return new Map(rows.map((row) => [`${row.householdId}:${row.billTypeId}`, row.finalMeter]));
+}
 
 export function assertPeriod(period: unknown): asserts period is string {
   if (!periodSchema.safeParse(period).success) {
@@ -54,6 +87,7 @@ export async function initializePeriod(rtId: string, periodMonth: string): Promi
         throw new HttpError(400, 'Jenis perhitungan iuran tidak didukung');
       }
     }
+    const meters = await previousFinalMeters(tx, rtId, periodMonth);
     const records = households.flatMap((h) =>
       billTypes.map((bt) => ({
         rtId,
@@ -63,6 +97,7 @@ export async function initializePeriod(rtId: string, periodMonth: string): Promi
         ratePerUnitSnapshot: bt.ratePerUnit,
         chargeTypeSnapshot: bt.chargeType,
         totalAmount: bt.chargeType === 'Flat' ? bt.ratePerUnit : 0,
+        initialMeter: bt.chargeType === 'Variable' ? meters.get(`${h.id}:${bt.id}`) ?? null : null,
         paymentStat: 'Pending',
       }))
     );
@@ -74,6 +109,36 @@ export async function initializePeriod(rtId: string, periodMonth: string): Promi
       created: result.count,
       skipped: 0,
     };
+  });
+}
+
+// Bills households added after the period was created, at the rates their neighbours were charged.
+export async function completePeriod(rtId: string, periodMonth: string): Promise<{ periodMonth: string; created: number; households: number }> {
+  assertPeriod(periodMonth);
+
+  return ledgerTransaction(async (tx) => {
+    const types = await tx.billRecord.findMany({
+      where: { rtId, periodMonth },
+      distinct: ['billTypeId'],
+      select: { billTypeId: true, ratePerUnitSnapshot: true, chargeTypeSnapshot: true },
+    });
+    if (types.length === 0) throw new HttpError(409, `Tagihan periode ${periodMonth} belum dibuat`);
+    const households = await tx.household.findMany({
+      where: { rtId, status: 'Active', billRecords: { none: { periodMonth } } },
+      select: { id: true },
+    });
+    const meters = await previousFinalMeters(tx, rtId, periodMonth);
+    const result = await tx.billRecord.createMany({
+      data: households.flatMap((h) => types.map((type) => ({
+        rtId,
+        householdId: h.id,
+        periodMonth,
+        ...type,
+        totalAmount: type.chargeTypeSnapshot === 'Flat' ? type.ratePerUnitSnapshot : 0,
+        initialMeter: type.chargeTypeSnapshot === 'Variable' ? meters.get(`${h.id}:${type.billTypeId}`) ?? null : null,
+      }))),
+    });
+    return { periodMonth, created: result.count, households: households.length };
   });
 }
 
@@ -94,6 +159,10 @@ export async function resetPeriod(rtId: string, periodMonth: string): Promise<Re
         400,
         `Periode ${periodMonth} tidak dapat diatur ulang karena sudah memiliki ${paidCount} tagihan lunas`
       );
+    }
+
+    if (await tx.paymentEvent.count({ where: { rtId, billRecord: { periodMonth } } })) {
+      throw new HttpError(409, `Periode ${periodMonth} tidak dapat diatur ulang karena memiliki riwayat pembayaran`);
     }
 
     const result = await tx.billRecord.deleteMany({ where: { rtId, periodMonth } });
@@ -136,7 +205,8 @@ export async function updateMeter(rtId: string, id: string, input: MeterUpdateIn
   });
 }
 
-export async function markPaid(rtId: string, id: string) {
+export async function markPaid(rtId: string, id: string, actor: Actor) {
+  assertCanManagePayments(actor);
   return ledgerTransaction(async (tx) => {
     const record = await tx.billRecord.findUnique({ where: { id, rtId } });
     if (!record) throw new HttpError(404, 'Tagihan tidak ditemukan. Muat ulang halaman');
@@ -156,10 +226,54 @@ export async function markPaid(rtId: string, id: string) {
       throw new HttpError(400, 'Jenis perhitungan iuran tidak didukung');
     }
 
+    const paidAt = new Date();
+    await tx.paymentEvent.create({
+      data: {
+        rtId, billRecordId: id, type: 'Paid', amount: record.totalAmount, paidAt,
+        statusBefore: effectivePaymentStat(record.paymentStat, record.periodMonth, paidAt), statusAfter: 'Paid',
+        actorId: actor.userId, actorName: actor.username,
+      },
+    });
     return tx.billRecord.update({
       where: { id, rtId },
-      data: { paymentStat: 'Paid', paidAt: new Date() },
+      data: { paymentStat: 'Paid', paidAt },
     });
+  });
+}
+
+export async function voidPayment(rtId: string, id: string, actor: Actor, input: { reason: string }, now: Date = new Date()) {
+  assertCanManagePayments(actor);
+  const { reason } = voidPaymentSchema.parse(input);
+  return ledgerTransaction(async (tx) => {
+    const record = await tx.billRecord.findUnique({ where: { id, rtId } });
+    if (!record) throw new HttpError(404, 'Tagihan tidak ditemukan. Muat ulang halaman');
+    if (record.paymentStat !== 'Paid') throw new HttpError(409, 'Tagihan ini belum lunas, jadi tidak ada pembayaran untuk dibatalkan');
+
+    const statusAfter = effectivePaymentStat('Pending', record.periodMonth, now);
+    await tx.paymentEvent.create({
+      data: {
+        rtId, billRecordId: id, type: 'Voided', amount: record.totalAmount, paidAt: record.paidAt,
+        statusBefore: 'Paid', statusAfter, reason, actorId: actor.userId, actorName: actor.username,
+      },
+    });
+    const updated = await tx.billRecord.update({
+      where: { id, rtId },
+      data: { paymentStat: 'Pending', paidAt: null },
+    });
+    return { ...updated, paymentStat: statusAfter };
+  });
+}
+
+export async function listPaymentEvents(rtId: string, periodMonth: string) {
+  assertPeriod(periodMonth);
+  return prisma.paymentEvent.findMany({
+    where: { rtId, billRecord: { periodMonth } },
+    select: {
+      id: true, billRecordId: true, type: true, amount: true, statusBefore: true, statusAfter: true,
+      paidAt: true, reason: true, actorName: true, createdAt: true,
+      billRecord: { select: { household: { select: { houseNumber: true, headOfFamily: true } }, billType: { select: { name: true } } } },
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   });
 }
 
@@ -168,8 +282,9 @@ export async function listRecords(rtId: string, periodMonth?: string, now: Date 
   const records = await prisma.billRecord.findMany({
     where: { rtId, ...(periodMonth ? { periodMonth } : {}) },
     include: { household: true, billType: true },
-    orderBy: [{ periodMonth: 'desc' }, { household: { houseNumber: 'asc' } }],
+    orderBy: [{ periodMonth: 'desc' }, { billType: { name: 'asc' } }],
   });
+  records.sort((a, b) => b.periodMonth.localeCompare(a.periodMonth) || compareHouseNumbers(a.household.houseNumber, b.household.houseNumber));
   return records.map((record) => ({
     ...record,
     paymentStat: effectivePaymentStat(record.paymentStat, record.periodMonth, now),
