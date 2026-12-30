@@ -207,7 +207,7 @@ export async function updateMeter(rtId: string, id: string, input: MeterUpdateIn
     }
 
     if (parsed.seen && (parsed.seen.initialMeter !== record.initialMeter || parsed.seen.finalMeter !== record.finalMeter)) {
-      throw new HttpError(409, `Meter ini sudah diubah pengguna lain menjadi ${record.initialMeter ?? '-'} → ${record.finalMeter ?? '-'}. Periksa angka terbaru sebelum menyimpan`);
+      throw new HttpError(409, `Meter ini sudah berubah menjadi ${record.initialMeter ?? '-'} → ${record.finalMeter ?? '-'}. Periksa angka terbaru sebelum menyimpan`);
     }
 
     const totalAmount = meterAmount(record.ratePerUnitSnapshot, parsed.initialMeter, parsed.finalMeter);
