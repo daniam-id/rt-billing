@@ -261,7 +261,7 @@ export const demoDb = {
   },
   initializePeriod(period: string): { created: number; period: string } {
     if (db().records.some((r) => r.periodMonth === period)) {
-      throw new Error(`Period ${period} already initialized`);
+      throw new Error(`Tagihan periode ${period} sudah dibuat`);
     }
     const active = db().households.filter((h) => h.status === 'Active');
     const t = now();
@@ -293,7 +293,7 @@ export const demoDb = {
   resetPeriod(period: string): { deleted: number; period: string } {
     const paid = db().records.filter((r) => r.periodMonth === period && r.paymentStat === 'Paid');
     if (paid.length > 0) {
-      throw new Error(`Cannot reset: ${paid.length} paid record(s) exist`);
+      throw new Error(`Periode ${period} tidak dapat diatur ulang karena sudah memiliki ${paid.length} tagihan lunas`);
     }
     const before = db().records.length;
     db().records = db().records.filter((r) => r.periodMonth !== period);
