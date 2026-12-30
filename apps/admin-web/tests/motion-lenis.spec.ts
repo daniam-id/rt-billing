@@ -122,6 +122,13 @@ async function openLanding(browser: Browser, contextOptions: Parameters<Browser[
   await registration(page);
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // The heading is static HTML. Wait for hydration, or input lands before smooth scrolling has started.
+  await page.waitForFunction(() => {
+    const heading = document.querySelector('h1')!;
+    const hydrated = Object.keys(heading).some((key) => key.startsWith('__react'));
+    const smooth = matchMedia('(min-width: 1024px) and (pointer: fine) and (hover: hover) and (prefers-reduced-motion: no-preference)').matches;
+    return hydrated && (!smooth || '__rtbSmoothScroll' in window);
+  });
   return { context, page };
 }
 
