@@ -1,13 +1,8 @@
 import type { Metadata } from 'next';
-import { HeroSection, SiteHeader } from '@/components/landing/HeroSection';
-import { PreviewSection } from '@/components/landing/PreviewSection';
-import { DashboardPreviewSection } from '@/components/landing/DashboardPreviewSection';
-import { DataRulesSection } from '@/components/landing/DataRulesSection';
-import { FaqSection } from '@/components/landing/FaqSection';
-import { ClosingSection } from '@/components/landing/ClosingSection';
+import { PreviewEntry } from '@/components/preview/PreviewEntry';
 
-const title = 'RT-Billing | Buku iuran dan pembayaran warga';
-const description = 'Kelola iuran bulanan RT, hitung pemakaian air dari angka meter, dan periksa pembayaran setiap rumah.';
+const title = 'RT Billing: iuran warga, jelas sampai ke tiap rumah';
+const description = 'RT Billing membantu bendahara RT menghitung tagihan, mencatat cicilan, dan menerbitkan kuitansi bernomor. Coba demonya dengan data rekaan.';
 const site = process.env.NEXT_PUBLIC_SITE_URL;
 const images = site ? [`${site}/buku-iuran.png`] : [];
 
@@ -22,17 +17,5 @@ export const metadata: Metadata = {
 };
 
 export default function LandingPage() {
-  return (
-    <>
-      <SiteHeader />
-      <main>
-        <HeroSection />
-        <PreviewSection />
-        <DashboardPreviewSection />
-        <DataRulesSection />
-        <FaqSection />
-      </main>
-      <ClosingSection />
-    </>
-  );
+  return <PreviewEntry view="landing" />;
 }

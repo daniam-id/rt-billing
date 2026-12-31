@@ -14,6 +14,8 @@
 | `src/hooks/` | Custom React Query hooks (`useDashboard`, `useBilling`, `useHouseholds`, `useBillTypes`, `useAccount`, `useRt`) encapsulating API calls + cache invalidation |
 | `src/styles/globals.css` | Tailwind directives + Clean SaaS design tokens |
 
+**Frontend preview handover:** `src/components/preview/PreviewEntry.tsx` loads the landing and demo dashboard from the React client module `src/lib/preview/PreviewRuntime.jsx`; Next.js pre-renders its markup into the static export and hydrates the interactions in the browser. Its visual rules stay scoped under `.rt-preview` in `src/styles/preview.css`. `src/lib/preview/ledger.js` is the single demo ledger used by both the preview and `src/lib/demoAdapter.ts`. Demo mutations persist only to browser `localStorage` under `rtb1:<mode>` keys; they never call the actual API or write to SQLite. `NEXT_PUBLIC_DEMO_MODE=true` exposes the preview dashboard at `/dashboard/` and routes demo CTAs there. With `false`, `/dashboard/` keeps the authenticated API-backed dashboard and public CTAs lead to `/login/`. The public landing's sample widgets remain browser-only demonstrations in either build. The app keeps `output: 'export'` and trailing-slash routes; local dashboard images and Geist font files are stored under `public/preview/` and `src/app/preview-fonts/`, with the font's SIL OFL 1.1 notice alongside it.
+
 **Design pattern:** Feature-based colocation. Each page imports domain-specific hooks and components. State split: Zustand (client auth) vs TanStack Query (server cache).
 
 ### 1.2 Backend REST API (`apps/api-server`)
