@@ -58,12 +58,10 @@ for (const width of [390, 1440]) {
     await openDemo(page, '/');
     await page.waitForTimeout(400);
     expect(await runAxe(page)).toEqual([]);
-    if (width === 1440) {
-      const handle = await page.locator('iframe[title="Dashboard interaktif RT Billing"]').elementHandle();
-      const frame = await handle!.contentFrame();
-      await frame!.locator('#judul').waitFor();
-      expect(await runAxe(frame!)).toEqual([]);
-    }
+    const handle = await page.locator('iframe[title="Dashboard interaktif RT Billing"]').elementHandle();
+    const frame = await handle!.contentFrame();
+    await frame!.locator('#judul').waitFor();
+    expect(await runAxe(frame!), `iframe at ${width}px`).toEqual([]);
     expect(errors).toEqual([]);
   });
 
@@ -100,6 +98,95 @@ for (const view of [{ name: 'landing', path: '/', ready: 'h1' }, ...DEMO_VIEWS])
     expect(errors).toEqual([]);
   });
 }
+
+test('embedded dashboard never steals focus from the landing page', async ({ page }) => {
+  const errors = track(page);
+  for (const path of ['/', '/benchmark/']) {
+    await page.goto(path);
+    await expect(page.locator('.rt-preview h1')).toBeVisible();
+    await page.locator('.rt-preview .lompat').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#isi')).toBeFocused();
+    const frame = page.frameLocator('iframe[title="Dashboard interaktif RT Billing"]');
+    await frame.locator('#judul').waitFor();
+    await page.waitForTimeout(300);
+    await expect(page.locator('#isi')).toBeFocused();
+  }
+
+  await page.route(/\/dashboard\/$/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    await route.continue();
+  });
+  await page.goto('/');
+  const input = page.locator('#coba input#uang');
+  await expect(input).toBeVisible();
+  await input.focus();
+  const frame = page.frameLocator('iframe[title="Dashboard interaktif RT Billing"]');
+  await frame.locator('#judul').waitFor();
+  await page.waitForTimeout(300);
+  await expect(input).toBeFocused();
+  await input.fill('90.000');
+  await expect(page.locator('#coba')).toContainText('Rp6.000');
+  expect(errors).toEqual([]);
+});
+
+test('demo view switcher keeps focus on the landing controls', async ({ page }) => {
+  const errors = track(page);
+  await openDemo(page, '/');
+  const frame = page.frameLocator('iframe[title="Dashboard interaktif RT Billing"]');
+  await frame.locator('#judul').waitFor();
+  const switcher = page.locator('.switcher');
+  const tagihan = switcher.getByRole('button', { name: 'Tagihan' });
+  await tagihan.click();
+  await frame.locator('#judul', { hasText: 'Tagihan' }).waitFor();
+  await expect(tagihan).toBeFocused();
+
+  const ringkasan = switcher.getByRole('button', { name: 'Ringkasan' });
+  await ringkasan.focus();
+  await page.keyboard.press('Enter');
+  await frame.locator('#judul', { hasText: 'Ringkasan' }).waitFor();
+  await expect(ringkasan).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(switcher.getByRole('button', { name: 'Tagihan' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(switcher.getByRole('button', { name: 'Kuitansi' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.demo-bar').getByRole('link', { name: /Buka demo/ })).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('Escape closes only the topmost receipt dialog and keeps the sheet open', async ({ page }) => {
+  const errors = track(page);
+  await openDemo(page, '/dashboard/#/kuitansi', '#judul');
+  const firstRow = page.locator('.tabel-wrap tbody tr').first();
+  await expect(firstRow).toBeVisible();
+  await firstRow.click();
+  const sheet = page.locator('dialog[open]');
+  await expect(sheet.locator('article.paper')).toBeVisible();
+  const receiptUrl = page.url();
+
+  await sheet.getByRole('button', { name: 'Ubah tanggal' }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(2);
+  const dateDialog = page.locator('dialog[open]').last();
+  await expect(dateDialog.getByRole('heading', { name: 'Ubah tanggal terima' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[open]')).toHaveCount(1);
+  await expect(sheet.locator('article.paper')).toBeVisible();
+  await expect(page).toHaveURL(receiptUrl);
+  await expect(sheet.getByRole('button', { name: 'Ubah tanggal' })).toBeFocused();
+
+  await page.waitForTimeout(400);
+  await sheet.getByRole('button', { name: 'Batalkan kuitansi' }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(2);
+  const voidDialog = page.locator('dialog[open]').last();
+  await expect(voidDialog.getByRole('heading', { name: /Batalkan kuitansi/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[open]')).toHaveCount(1);
+  await expect(sheet.locator('article.paper')).toBeVisible();
+  await expect(page).toHaveURL(receiptUrl);
+  await expect(sheet.getByRole('button', { name: 'Batalkan kuitansi' })).toBeFocused();
+  expect(errors).toEqual([]);
+});
 
 test('command palette opens with Ctrl+K, navigates with keyboard, and restores focus on Escape', async ({ page }) => {
   const errors = track(page);

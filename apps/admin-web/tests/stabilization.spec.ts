@@ -43,20 +43,28 @@ const records = [
 
 interface FixtureState {
   calls: string[];
+  bodies: { method: string; path: string; body: unknown }[];
+}
+
+function recordRequest(state: FixtureState, route: Route) {
+  const method = route.request().method();
+  const path = new URL(route.request().url()).pathname;
+  state.calls.push(`${method} ${path}`);
+  if (method === 'POST') state.bodies.push({ method, path, body: route.request().postDataJSON() });
 }
 
 async function publicFixture(page: Page): Promise<FixtureState> {
-  const state: FixtureState = { calls: [] };
+  const state: FixtureState = { calls: [], bodies: [] };
   await page.route('**/api/v1/**', async (route: Route) => {
     const path = new URL(route.request().url()).pathname;
-    state.calls.push(`${route.request().method()} ${path}`);
+    recordRequest(state, route);
     if (path.endsWith('/auth/registration')) return route.fulfill({ json: { ok: true, data: { open: true } } });
     return route.fulfill({ status: 404, json: { ok: false, error: 'Fixture 404' } });
   });
   return state;
 }
 
-async function appFixture(page: Page, state: FixtureState = { calls: [] }): Promise<FixtureState> {
+async function appFixture(page: Page, state: FixtureState = { calls: [], bodies: [] }): Promise<FixtureState> {
   await page.addInitScript(({ user }) => {
     localStorage.setItem('rt-billing-auth', JSON.stringify({ token: 'synthetic-token', user }));
   }, { user });
@@ -65,7 +73,7 @@ async function appFixture(page: Page, state: FixtureState = { calls: [] }): Prom
     const url = new URL(route.request().url());
     const path = url.pathname;
     const method = route.request().method();
-    state.calls.push(`${method} ${path}`);
+    recordRequest(state, route);
     if (path.endsWith('/auth/registration')) return fulfill(route, { open: true });
     if (path.endsWith('/rt')) return fulfill(route, { id: 'rt-fixture', name: 'RT 05 / RW 02', username: 'bendahara@contoh.id' });
     if (path.endsWith('/dashboard/periods')) return fulfill(route, ['2026-11', period]);
@@ -122,6 +130,7 @@ async function checkFits(page: Page, path: string, ready: string) {
 
 const PUBLIC_PAGES = [
   { name: 'landing', path: '/', ready: '.rt-preview h1' },
+  { name: 'benchmark', path: '/benchmark/', ready: '.rt-preview h1' },
   { name: 'login', path: '/login/', ready: 'h1' },
   { name: 'daftar', path: '/daftar/', ready: 'h1' },
   { name: 'lupa-password', path: '/lupa-password/', ready: 'h1' },
@@ -252,4 +261,39 @@ test('email change form validates before requesting a verification link', async 
   await form.getByRole('button', { name: 'Kirim link verifikasi' }).click();
   await expect(form.getByText('Format email tidak valid')).toBeVisible();
   expect(state.calls.filter((call) => call.includes('/account/email'))).toEqual([]);
+});
+
+test('email change form trims the new email before sending', async ({ page }) => {
+  const state = await appFixture(page);
+  await page.goto('/pengaturan/');
+  const form = page.getByRole('form', { name: 'Ganti email' });
+  await expect(form).toBeVisible();
+  await form.getByLabel('Email baru').fill('  baru@contoh.id  ');
+  await form.getByLabel('Password sekarang').fill('password-benar-123');
+  await form.getByRole('button', { name: 'Kirim link verifikasi' }).click();
+  await expect(form.getByText('Jika email baru dapat digunakan, kami telah mengirim link verifikasi ke email tersebut.')).toBeVisible();
+  const sent = state.bodies.find((entry) => entry.path.endsWith('/account/email'));
+  expect(sent?.body).toEqual({ newEmail: 'baru@contoh.id', password: 'password-benar-123' });
+});
+
+test('public auth forms trim identifiers before sending them to the API', async ({ page }) => {
+  const state = await publicFixture(page);
+
+  await page.goto('/daftar/');
+  await page.getByLabel('Nama pengurus').fill('Budi Santoso');
+  await page.getByLabel('Nama RT').fill('RT 04 RW 09');
+  await page.getByLabel('Email').fill('  budi@contoh.id  ');
+  await page.getByRole('button', { name: 'Daftar', exact: true }).click();
+  await expect.poll(() => (state.bodies.find((entry) => entry.path.endsWith('/auth/register'))?.body as { email?: string } | undefined)?.email).toBe('budi@contoh.id');
+
+  await page.goto('/lupa-password/');
+  await page.getByLabel('Email').fill('  budi@contoh.id  ');
+  await page.getByRole('button', { name: 'Kirim link', exact: true }).click();
+  await expect.poll(() => (state.bodies.find((entry) => entry.path.endsWith('/auth/forgot-password'))?.body as { email?: string } | undefined)?.email).toBe('budi@contoh.id');
+
+  await page.goto('/login/');
+  await page.getByLabel('Email atau nama pengguna').fill('  bendahara  ');
+  await page.getByLabel('Password', { exact: true }).fill('rahasia-123');
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+  await expect.poll(() => (state.bodies.find((entry) => entry.path.endsWith('/auth/login'))?.body as { username?: string } | undefined)?.username).toBe('bendahara');
 });

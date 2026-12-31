@@ -298,8 +298,8 @@ function App() {
     addEventListener('hashchange', move); addEventListener('keydown', keys); return () => { removeEventListener('hashchange', move); removeEventListener('keydown', keys); };
   }, []);
   const { page, arg } = at, here = NAV.find((n) => n[0] === page) || NAV[0];
-  // Ganti halaman: judul, posisi gulir, dan fokus ikut pindah. Membuka lembar samping tidak menggulir.
-  useIsoLayoutEffect(() => { document.title = `${here[1]} · RT-Billing`; scrollTo(0, 0); if (!document.querySelector('dialog[open]')) document.getElementById('judul')?.focus({ preventScroll: true }); }, [here, page]);
+  // Ganti halaman: judul dan posisi gulir ikut pindah. Fokus judul hanya di halaman mandiri agar iframe tidak merebut fokus halaman induk.
+  useIsoLayoutEffect(() => { document.title = `${here[1]} · RT-Billing`; scrollTo(0, 0); if (window.parent === window && !document.querySelector('dialog[open]')) document.getElementById('judul')?.focus({ preventScroll: true }); }, [here, page]);
   const Page = { '': Ringkasan, tagihan: Tagihan, warga: Warga, meter: Meter, kuitansi: Kuitansi, laporan: Laporan, pengaturan: Pengaturan }[page] || Ringkasan;
   const link = ([k, t, i]) => { const n = badge(k); return html`<a key=${k} href=${`#/${k}`} aria-current=${page === k ? 'page' : null}><${Icon} n=${i}/>${t}${n > 0 && html`<span className="n">${n}<span className="sr"> menunggu</span></span>`}</a>`; };
   const logo = html`<span className="logo" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="7" width="4" height="8" rx="1"/><rect x="6" y="1" width="4" height="14" rx="1"/><rect x="11" y="10" width="4" height="5" rx="1" opacity=".55"/></svg></span>`;
@@ -577,12 +577,12 @@ function DateDialog({ r, onClose }) {
 }
 function ReceiptSheet({ r }) {
   const [dlg, setDlg] = useState(null), h = L.house(r.h), rest = owed(h), stuck = L.isClosed(r.booked) || r.late;
-  return html`<${Modal} kind="sheet" label=${`Kuitansi ${noText(r.no)}`} onClose=${() => go('#/kuitansi')}>${(close) => html`<${React.Fragment}><${Head} title=${`Kuitansi ${noText(r.no)}`} sub=${`${r.name} · rumah ${r.houseNo}`} onClose=${close}><${Pill} kind=${r.void ? 'void' : 'paid'}>${r.void ? 'Dibatalkan' : 'Berlaku'}<//><//>
+  return html`<${React.Fragment}><${Modal} kind="sheet" label=${`Kuitansi ${noText(r.no)}`} onClose=${() => go('#/kuitansi')}>${(close) => html`<${React.Fragment}><${Head} title=${`Kuitansi ${noText(r.no)}`} sub=${`${r.name} · rumah ${r.houseNo}`} onClose=${close}><${Pill} kind=${r.void ? 'void' : 'paid'}>${r.void ? 'Dibatalkan' : 'Berlaku'}<//><//>
     <div className="d-body">
       ${r.void && html`<${Note} kind="warn">${rest.length ? html`Rumah ${r.houseNo} kini terutang: ${brief(rest)}.` : `Rumah ${r.houseNo} tidak punya tagihan terbuka.`} ${rest.length > 0 && html`<a className="link" href=${`#/tagihan/${r.h}`}>Terima pembayaran</a>`}<//>`}
       <div className="sunk"><${Paper} r=${r}/></div><${SlipActions} r=${r}/></div>
-    ${!r.void && html`<div className="d-foot">${stuck && html`<p className="hint">Buku ${periodName(r.booked)} sudah ditutup, jadi tanggalnya terkunci.</p>`}<div className="acts"><${Btn} disabled=${stuck} onClick=${() => setDlg('date')}>Ubah tanggal<//><span className="grow"></span><${Btn} kind="danger" onClick=${() => setDlg('void')}>Batalkan kuitansi<//></div></div>`}
-    ${dlg === 'void' && html`<${VoidDialog} r=${r} onClose=${() => setDlg(null)}/>`}${dlg === 'date' && html`<${DateDialog} r=${r} onClose=${() => setDlg(null)}/>`}<//>`}<//>`;
+    ${!r.void && html`<div className="d-foot">${stuck && html`<p className="hint">Buku ${periodName(r.booked)} sudah ditutup, jadi tanggalnya terkunci.</p>`}<div className="acts"><${Btn} disabled=${stuck} onClick=${() => setDlg('date')}>Ubah tanggal<//><span className="grow"></span><${Btn} kind="danger" onClick=${() => setDlg('void')}>Batalkan kuitansi<//></div></div>`}<//>`}<//>
+    ${dlg === 'void' && html`<${VoidDialog} r=${r} onClose=${() => setDlg(null)}/>`}${dlg === 'date' && html`<${DateDialog} r=${r} onClose=${() => setDlg(null)}/>`}<//>`;
 }
 function Kuitansi({ arg }) {
   const F = [['all', 'Semua', () => true], ['ok', 'Berlaku', (r) => !r.void], ['void', 'Dibatalkan', (r) => !!r.void]];

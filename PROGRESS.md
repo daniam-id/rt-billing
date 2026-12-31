@@ -563,7 +563,7 @@ Audit dan stabilisasi frontend pada branch `feat/frontend-redesign` (PR #26) tan
 - Build produksi dan demo: keduanya mengekspor 16 halaman statis. First Load JS `/` 144 kB (produksi) dan 143 kB (demo); `/dashboard` 264 kB (produksi) dan 260 kB (demo); bersama 87,3 kB.
 - Audit sebelum/sesudah: produksi 0 pelanggaran axe, 0 overflow, 0 reflow; demo turun dari 13 halaman dengan pelanggaran axe, 1 overflow, 4 reflow, dan 56 entri error konsol menjadi 0 semuanya. Audit ekspor statis juga 0 axe, 0 overflow, 0 reflow, dan 0 error konsol (kecuali halaman 404 dan fixture API pada harness).
 - Pemeriksaan browser langsung pada ekspor statis lulus untuk menu, FAQ, anchor dan tombol kembali, pembayaran contoh, meter, denah, dialog, command palette, navigasi seluler, dan reduced motion.
-- Render sebelum/sesudah: 31 dari 46 identik; 13 tampilan dashboard demo hanya berbeda karena indikator error overlay Next dev hilang; satu render landing 320 px menunjukkan tombol dashboard kini muat dalam satu baris; dua render login berbeda 5 dan 11 piksel pada anti-aliasing garis kartu.
+- Render sebelum/sesudah: 31 dari 46 identik; 12 tampilan dashboard demo hanya berbeda karena indikator error overlay Next dev hilang; satu render landing 320 px menunjukkan tombol dashboard kini muat dalam satu baris; dua render login berbeda 5 dan 11 piksel pada anti-aliasing garis kartu.
 
 ### Batasan
 
@@ -571,3 +571,12 @@ Audit dan stabilisasi frontend pada branch `feat/frontend-redesign` (PR #26) tan
 - Pengujian browser hanya Chromium 1260; WebKit tidak tersedia.
 - Backend belum diaudit; belum ada klaim siap produksi. Deploy Vercel tetap membutuhkan `NEXT_PUBLIC_API_URL` HTTPS.
 - Preload ketiga font global dan chunk pratinjau pada dashboard produksi dicatat sebagai peluang optimasi lanjutan, belum diubah agar tidak menimbulkan regresi visual.
+
+### Perbaikan tinjauan RTBI-40
+
+- R-01 (P1): fokus dashboard yang tertanam di iframe tidak lagi merebut fokus halaman induk. `PreviewRuntime` hanya memfokuskan `#judul` saat halaman berdiri sendiri (`window.parent === window`); `Hero` mengingat elemen terakhir yang difokuskan di luar iframe dan mengembalikannya bila iframe mencoba memfokuskan judul, bukan memfokuskan `#atas` lalu blur. Fokus tautan lompat, `#uang`, tombol switcher, dan urutan Tab tetap di landing sampai pengunjung masuk ke iframe.
+- R-02 (P2): `VoidDialog` dan `DateDialog` kini dirender sebagai dialog saudara di luar dialog lembar kuitansi. Escape hanya menutup dialog teratas dan mengembalikan fokus ke tombol pemicu di dalam lembar kuitansi; lembar dan URL kuitansi tetap terbuka.
+- R-05 (P3): email pada daftar dan lupa password, email baru pada pengaturan, serta username login dipangkas sebelum dikirim ke API agar sama dengan nilai yang divalidasi.
+- R-06 (P3): `/benchmark/` ditambahkan ke cakupan axe dan lebar produksi; iframe landing demo dipindai axe pada 390 px dan 1440 px.
+- R-04 (dokumentasi): ringkasan selisih render dikoreksi menjadi 12 dashboard demo, 1 landing 320 px, dan 2 login.
+- Verifikasi ulang: typecheck dan lint lulus; Playwright pratinjau 31 lulus; spesifikasi stabilisasi dan publik produksi 33 lulus; `npm test` lulus (unit 3, Playwright produksi 109, e2e 2, API 86, Python 4); build produksi dan demo masing-masing 16 halaman statis dengan ukuran First Load JS tidak berubah (`/` 144/143 kB, `/dashboard` 264/260 kB, bersama 87,3 kB).

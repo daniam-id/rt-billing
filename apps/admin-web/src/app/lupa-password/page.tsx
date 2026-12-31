@@ -41,7 +41,7 @@ function LupaPasswordForm() {
     }
     submitting.current = true;
     try {
-      const result = await forgot.mutateAsync({ email });
+      const result = await forgot.mutateAsync({ email: email.trim() });
       setSent(result.message || 'Cek email Anda untuk membuat password.');
     } catch (err) {
       setError(getErrorMessage(err));

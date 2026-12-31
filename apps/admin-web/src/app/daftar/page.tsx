@@ -48,7 +48,7 @@ function DaftarForm() {
       const result = await register.mutateAsync({
         name,
         rtName,
-        email,
+        email: email.trim(),
         whatsapp: whatsapp.trim() || undefined,
       });
       setSent(result.message || 'Cek email Anda untuk membuat password.');

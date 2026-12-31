@@ -127,7 +127,7 @@ function EmailChangeForm({ currentEmail }: { currentEmail: string }) {
       return;
     }
     requestChange.mutate(
-      { newEmail, password },
+      { newEmail: newEmail.trim(), password },
       {
         onSuccess: (result) => {
           setMessage(result.message || 'Jika email baru dapat digunakan, kami telah mengirim link verifikasi ke email tersebut.');

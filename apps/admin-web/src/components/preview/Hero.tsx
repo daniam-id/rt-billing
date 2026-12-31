@@ -84,22 +84,39 @@ export function Hero() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const frame = useRef<HTMLIFrameElement>(null);
+  const lastFocus = useRef<HTMLElement | null>(null);
+  const stopGuard = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const remember = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement) || target === frame.current) return;
+      lastFocus.current = target === document.body ? null : target;
+    };
+    document.addEventListener('focusin', remember);
+    return () => {
+      document.removeEventListener('focusin', remember);
+      stopGuard.current?.();
+    };
+  }, []);
   function select(index: number) {
     frame.current?.contentWindow?.location.replace('/dashboard/' + views[index][1]);
   }
   function syncView() {
     const win = frame.current?.contentWindow;
     if (!win) return;
-    // The dashboard focuses its heading on mount. Keep Tab in the landing
-    // sequence until a visitor explicitly enters the embedded application.
-    const restoreStart = () => {
-      if (win.document.activeElement?.id !== 'judul' || document.activeElement !== frame.current) return;
-      const start = document.getElementById('atas');
-      start?.focus({ preventScroll: true });
-      start?.blur();
+    // Keep focus on the landing control the visitor used instead of letting
+    // the embedded dashboard take it when its heading renders.
+    stopGuard.current?.();
+    const guard = () => {
+      const active = win.document.activeElement;
+      if (active?.id !== 'judul') return;
+      const restore = lastFocus.current;
+      if (restore?.isConnected) restore.focus({ preventScroll: true });
+      else (active as HTMLElement | null)?.blur();
     };
-    if (win.document.activeElement?.id === 'judul') restoreStart();
-    else win.document.addEventListener('focusin', restoreStart, { once: true });
+    win.document.addEventListener('focusin', guard);
+    stopGuard.current = () => win.document.removeEventListener('focusin', guard);
+    guard();
     if (win.location.pathname !== '/dashboard/') {
       win.location.replace('/dashboard/');
       window.scrollTo(0, 0);

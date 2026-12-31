@@ -33,7 +33,7 @@ export default function LoginPage() {
       return;
     }
     try {
-      const result = await login.mutateAsync({ username, password });
+      const result = await login.mutateAsync({ username: username.trim(), password });
       queryClient.clear();
       setSession(result.token, result.user);
       router.replace('/dashboard');
