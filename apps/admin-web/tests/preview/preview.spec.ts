@@ -9,7 +9,7 @@ async function ready(page: import('@playwright/test').Page, path = '/') {
 
 test('landing keeps its sections and the embedded payment stays a local demo', async ({ page }) => {
   await ready(page);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Satu petak,\s*satu rumah\./);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Iuran satu RT,\s*jelas per rumah\./);
   await expect(page.locator('#coba input#uang')).toHaveValue('100.000');
   const start = await page.evaluate(() => localStorage.length);
   await page.locator('#coba input#uang').fill('90.000');

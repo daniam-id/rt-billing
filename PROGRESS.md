@@ -521,3 +521,13 @@ After `npm install` and `docker compose up --build`, run:
 - R-29 PASS — warna inti forest/sage/clay memakai netral kertas; biru menjadi aksen aksi, warna status hanya dipakai untuk status.
 - R-30 PASS — komposisi dibuat untuk RT Billing dan tidak menyalin referensi SaaS.
 - R-31 PASS — alasan keputusan utama tercatat pada Purpose gates dan uraian desain di atas.
+
+## Benchmark hero Modern Product-Led SaaS
+
+Pemilik menolak arah editorial pada 0111a4a. Rute demo lokal `/benchmark/` memakai fondasi 1db7dd7, Geist, biru dashboard, ilustrasi SVG petak rumah dan dashboard demo langsung dalam iframe. Kontrol tampilan membuka Ringkasan, Tagihan dan Kuitansi. Data demo berbagi penyimpanan browser dengan dashboard. Landing utama tetap seperti 0111a4a hingga pemilik menyetujui arah hero.
+
+## Modern Product-Led SaaS untuk seluruh landing
+
+Arah hero disetujui. Hasil akhir menunggu tinjauan pemilik. Rute /benchmark/ dan / memakai halaman yang sama. Geist dan biru mengikuti dashboard. SVG rumah menghubungkan status ke dashboard, SVG kuitansi menutup alur pembayaran. Contoh di bawah dashboard menggunakan ledger di memori agar perubahan pada demo tidak menghabiskan contoh meter atau tagihan.
+
+Build produksi aktual dan demo berhasil mengekspor 16 halaman per mode. Pemeriksaan Chrome pada ekspor demo mencakup lebar 320, 390, 768, 1024 dan 1440 px, perpindahan tampilan, menu, FAQ, meter, denah, draf, CTA rumah 5 dan reduced motion. Axe tidak melaporkan pelanggaran pada halaman induk desktop dan mobile dalam pemeriksaan otomatis. Screenshot dashboard sama dengan acuan pada kedua ukuran. Bukti di docs/audit/2026-12-31-frontend-redesign/product-led/.

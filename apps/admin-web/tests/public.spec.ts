@@ -19,15 +19,15 @@ test('production build requires an explicit origin and indexing is opt-in', () =
 test('production landing keeps the preview sections and sends its main CTA to login', async ({ page }) => {
   await page.goto('/');
   const preview = page.locator('.rt-preview');
-  await expect(preview.getByRole('heading', { level: 1 })).toHaveText(/Satu petak,\s*satu rumah\./);
+  await expect(preview.getByRole('heading', { level: 1 })).toHaveText(/Iuran satu RT,\s*jelas per rumah\./);
   await expect(preview.getByRole('navigation', { name: 'Utama' })).toBeVisible();
   await expect(preview.locator('#manfaat')).toBeVisible();
   await expect(preview.locator('#fitur')).toBeVisible();
   await expect(preview.locator('#cara')).toBeVisible();
   await expect(preview.locator('#tanya details')).toHaveCount(6);
   await expect(preview.locator('.product-image img')).toHaveAttribute('src', '/preview/dashboard-desktop.webp');
-  await expect(preview.locator('.hero-actions').getByRole('link', { name: /Coba demo/ })).toHaveAttribute('href', '/login/');
-  await expect(preview.locator('.bilah').getByRole('link', { name: 'Coba demo' })).toHaveAttribute('href', '/login/');
+  await expect(preview.locator('.hero-actions').getByRole('link', { name: /Masuk/ })).toHaveAttribute('href', '/login/');
+  await expect(preview.locator('.bilah').getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/login/');
 });
 
 test('landing sample payment stays in the browser and the actual dashboard stays protected', async ({ page }) => {
