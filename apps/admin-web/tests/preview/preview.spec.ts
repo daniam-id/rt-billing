@@ -9,7 +9,7 @@ async function ready(page: import('@playwright/test').Page, path = '/') {
 
 test('landing keeps its sections and the embedded payment stays a local demo', async ({ page }) => {
   await ready(page);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Iuran satu RT, jelas sampai ke tiap rumah.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Satu petak,\s*satu rumah\./);
   await expect(page.locator('#coba input#uang')).toHaveValue('100.000');
   const start = await page.evaluate(() => localStorage.length);
   await page.locator('#coba input#uang').fill('90.000');
@@ -30,8 +30,46 @@ test('landing menu, section links, FAQ, and CTA remain interactive', async ({ pa
   await expect(page.locator('details[open]')).toHaveCount(1);
   await expect(page.locator('details[open]')).toContainText('Warga cukup menerima');
 
-  await page.getByRole('link', { name: 'Coba demo' }).click();
+  await page.locator('.hero-depan').getByRole('link', { name: 'Coba demo' }).click();
   await expect(page).toHaveURL(/\/dashboard\/$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ringkasan');
+});
+
+test('mobile landing menu opens, closes with Escape, and follows section links', async ({ page }) => {
+  await ready(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const menu = page.locator('#menu-depan');
+  await page.getByRole('button', { name: 'Buka navigasi' }).click();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).not.toBeVisible();
+  await page.getByRole('button', { name: 'Buka navigasi' }).click();
+  await menu.getByRole('link', { name: 'Fitur' }).click();
+  await expect(page).toHaveURL(/#fitur$/);
+  await expect(menu).not.toBeVisible();
+});
+
+test('landing meter example and plot filters work without leaving demo mode', async ({ page }) => {
+  await ready(page);
+  const row = page.locator('#meter form.meter-row').first();
+  const openValue = Number((await row.locator('div:nth-child(2) .num').innerText()).replace(/\./g, ''));
+  await row.locator('[data-meter="close"]').fill(String(openValue - 1));
+  await row.getByRole('button', { name: 'Simpan' }).click();
+  await expect(row).toContainText('kurang dari angka awal');
+  await row.locator('[data-meter="close"]').fill(String(openValue + 10));
+  await row.getByRole('button', { name: 'Simpan' }).click();
+  await expect(page.locator('#meter [role="status"]')).toContainText('10 m³');
+
+  const filters = page.locator('.signature .legend button');
+  await expect(filters).toHaveCount(5);
+  for (const filter of await filters.all()) {
+    await filter.click();
+    await expect(filter).toHaveAttribute('aria-pressed', 'true');
+    await filter.click();
+    await expect(filter).toHaveAttribute('aria-pressed', 'false');
+  }
+  await page.locator('.signature .denah .petak').first().click();
+  await expect(page).toHaveURL(/\/dashboard\/#\/tagihan\//);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ringkasan');
 });
 

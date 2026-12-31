@@ -444,3 +444,80 @@ After `npm install` and `docker compose up --build`, run:
 - Bukti visual sebelum/sesudah ada di `docs/audit/2026-12-31-frontend-redesign/visual-before/` dan `visual-after/` (landing/dashboard, desktop/mobile). Dimensi: dashboard 1440×1061 dan 390×2395 sama; landing desktop 1440×7564 sama; landing mobile 390×9288 sebelum dan 390×9232 sesudah. Dengan ambang beda kanal >16 pada area yang tumpang tindih, piksel berbeda masing-masing 0,05%, 0,07%, 0,01%, dan 0,03%. Perbedaan yang tampak hanya tinggi landing mobile 56 px; bagian bawah screenshot lama memiliki bidang terang setelah footer yang tidak ada di hasil port.
 - Verifikasi akhir: `test:unit` 3/3; Playwright utama 86/86; Playwright preview demo 6/6; typecheck lulus; lint lulus tanpa warning; build mode demo dan aktual lulus sebagai static export, masing-masing menghasilkan 15 rute. Suite mencakup ukuran 320–1440 px, navigasi, keyboard, FAQ, reduced motion, dashboard, pembayaran, meter, dan isolasi API/demo. E2E onboarding API tidak dijalankan karena `globalSetup` menjalankan `prisma migrate deploy`, yang dilarang dalam handover ini.
 - URL dev demo lokal: `http://127.0.0.1:3412/`. Server ini hanya untuk pemeriksaan lokal. Pekerjaan berikutnya setelah persetujuan: penyempurnaan landing ke arah **Premium Editorial Fintech SaaS**; belum dikerjakan dalam porting.
+
+## 2026-12-31 — Landing Page Visual Overhaul
+
+- Dikerjakan lokal di branch `feat/frontend-redesign`. Arah: **Premium Editorial Fintech SaaS** untuk bendahara RT, ENERGY 3 / RHYTHM 4 / MOTION 2. Komposisi sekarang memakai hero editorial berwarna forest, ilustrasi gang perumahan Indonesia, tangkapan dashboard aktual berlapis, denah satu rumah per petak, cerita catatan harian, showcase alur demo, dan CTA penutup. Tidak ada statistik atau testimoni pemasaran.
+- Aset orisinal dibuat dengan image generation setelah izin pemilik; WebP 1440×960 berada di `apps/admin-web/public/preview/lingkungan-rt.webp` (sekitar 458 KB). Tidak ada aset pihak ketiga baru. Logo, dashboard, dan ledger demo yang sudah ada tetap digunakan.
+- Perubahan UI hanya di landing dan fixture/selector tes yang mengikuti copy baru. Dashboard tidak diubah. Semua contoh pembayaran, kuitansi, meter, laporan dan denah tetap demo; build aktual tetap mengarahkan CTA ke `/login/`. Landing tidak membuat request `/api/v1/` atau menulis localStorage saat pemeriksaan pembayaran.
+- Motion dibatasi pada entrance hero, reveal saat scroll, hover produk dan transisi FAQ. Lenis hanya berjalan pada desktop dengan pointer halus dan tanpa reduced-motion; mobile dan reduced-motion tetap memakai scroll native. Static export tetap aktif.
+- Screenshot landing sebelum/sesudah ada di `docs/audit/2026-12-31-frontend-redesign/landing-overhaul/{before,after}/landing-{desktop,mobile}.png` dan `landing-{desktop,mobile}-hero.png`; viewport sempit 320 px ada di `after/landing-narrow*.png`. Pada area screenshot yang tumpang tindih, 59.1% piksel desktop dan 63.7% mobile berubah di atas ambang 16/channel. Dashboard before/after juga dicapture: 1440×1061 dan 390×2395 keduanya identik, pixel difference 0.000%.
+- Verifikasi: typecheck, lint, unit 3/3, preview Playwright 8/8, halaman publik mode aktual 10/10, motion/Lenis 16/16. Production build demo dan aktual masing-masing menghasilkan 15/15 static pages. Responsive 320–1440 px lulus; pengujian tambahan pada root font 200% tidak menemukan overflow. Keyboard, landmark, nama kontrol, FAQ, menu mobile, CTA, demo pembayaran, meter, filter denah, reduced-motion, dan isolasi API/demo diperiksa.
+- Kontras lulus AA setelah koreksi muted dan label clay: paper/forest 11.91:1, clay/forest 6.40:1, tombol putih/biru 6.16:1, caption/paper 4.74:1, label seksi/clay 4.84:1, footer/forest-deep 7.77:1. axe-core menjalankan WCAG 2.0/2.1/2.2 A/AA di desktop dan mobile: 32 checks, 0 violations. Tidak ada perbedaan visual atau fungsi yang diketahui belum selesai.
+- Peringatan build yang tersisa hanya database Browserslist lokal yang berumur enam bulan; build tetap sukses. Pemeriksaan screen reader native belum dijalankan. URL preview lokal: `http://127.0.0.1:3412/`. Tidak ada push, merge, migrasi, perubahan backend atau deployment.
+
+### Antislop Delivery Gate
+
+#### Hard gates
+
+- R-02 PASS — teks landing dan tes hasil scan tanpa em dash.
+- R-03 PASS — lebar 320–1440 px dan root font 200% diuji tanpa overflow.
+- R-17 PASS — angka hanya muncul sebagai contoh demo yang diberi label data rekaan/sintetis.
+- R-18 PASS — tidak ada testimoni pelanggan.
+- R-23 PASS — ilustrasi dibuat setelah pemilik secara eksplisit mengizinkan image generation.
+- R-24 PASS — anchor, CTA, tautan section, dan rute demo diperiksa pada Playwright.
+- R-25 PASS — axe-core WCAG 2.0/2.1/2.2 A/AA memberi 0 violations di desktop/mobile; rasio utama tercatat di atas.
+- R-26 PASS — navigasi, menu, FAQ, pembayaran, meter, filter denah, petak, dan CTA berfungsi dalam tes atau pemeriksaan interaktif.
+- R-27 PASS — landing statis tidak menunggu API; validasi demo dan empty/error state produk tetap tersedia pada adapter/app.
+- R-28 PASS — enam FAQ khusus alur demo, pembayaran, dan pencatatan RT.
+- R-32 PASS — keyboard Tab/Enter/Escape dan indikator fokus terlihat diuji.
+- R-33 PASS — perubahan ditulis langsung di source; tidak ada script patch CSS.
+- R-34 PASS — tidak ada toggle tema yang tidak teruji; tema terang tetap mengikuti bahasa ledger RT Billing.
+- R-35 PASS — build dijalankan dan click-through mencakup menu desktop/mobile, enam FAQ, CTA, pembayaran, meter, semua filter denah, petak demo, dashboard, dan kontrol keyboard; tidak ada page error.
+- R-36 PASS — tidak ada klaim keamanan, kepatuhan, kinerja, atau pelanggan.
+- R-37 PASS — Design Read dan dials diumumkan sebelum implementasi.
+- R-38 PASS — copy menandai alur/angka sebagai contoh demo; tidak ada klaim produk atau tautan hantu.
+- R-39 PASS — axe, landmark, nama kontrol, focus ring, alt gambar, reduced motion, dan reflow 200% diperiksa; pemeriksaan screen reader native belum dijalankan.
+- R-40 PASS — gambar punya dimensi, hero memakai `fetchPriority="high"`, export menyertakan aset, dan tidak ada metrik kinerja yang diklaim.
+
+#### Purpose gates
+
+- R-01 PASS — tidak ada gradient/glow; bidang forest membentuk fokus hero dan CTA.
+- R-04 PASS — ikon inline rumah, alur, dan status punya fungsi langsung; tidak ada paket ikon dekoratif.
+- R-06 PASS — Georgia memberi suara editorial pada judul, Geist menjaga baca UI, dan Geist Mono hanya menandai nomor/ledger.
+- R-07 PASS — motif petak berasal dari denah rumah RT dan mengulang konsep satu petak per rumah.
+- R-08 PASS — panah hanya pada beberapa CTA/tautan untuk menunjukkan perpindahan.
+- R-09 PASS — tidak ada badge kapsul pemasaran; label kecil berfungsi sebagai indeks seksi dan catatan.
+- R-10 PASS — tidak ada glassmorphism.
+- R-12 PASS — tidak ada shadow sesuai aturan proyek; kedalaman dibentuk dengan garis dan bidang.
+- R-13 PASS — tidak ada glow.
+- R-14 PASS — hero, showcase, denah, daftar pertanyaan, dan alur memiliki komposisi yang berbeda sesuai isi.
+- R-19 PASS — entrance, reveal, hover, dan FAQ transition membimbing perhatian serta berhenti untuk reduced motion.
+- R-22 PASS — ilustrasi menampilkan gang dan petak perumahan Indonesia yang berkaitan langsung dengan produk.
+
+#### Liveliness
+
+- Dials PASS — ENERGY 3 / RHYTHM 4 / MOTION 2 dinyatakan sebelum implementasi.
+- Konsistensi PASS — komposisi beralih dari hero dua kolom ke showcase bertumpuk, denah sage, bidang pertanyaan, showcase alur, FAQ, dan CTA.
+- Focal point PASS — judul/ilustrasi memimpin hero; dashboard dan denah menjadi fokus bagian produk.
+- Whitespace PASS — jarak seksi mengikuti pergantian bab dan keterbacaan konten.
+- Accent PASS — biru dibatasi untuk aksi; clay/coral menandai perhatian pada permukaan editorial.
+- Motif PASS — grid denah serta suara Georgia mengulang gagasan satu petak, satu rumah.
+- Design Read PASS — arah premium editorial untuk SaaS bendahara RT ditetapkan sebelum image generation.
+
+#### Craftsmanship and quality locks
+
+- C-1 PASS — warna, komposisi, font, ritme, dan ilustrasi punya alasan yang dicatat di bagian di atas.
+- C-2 PASS — kontrol yang diuji punya aksi atau href nyata.
+- C-3 PASS — tiap seksi menjawab kebutuhan pencatatan dan penelusuran demo RT.
+- C-4 PASS — desktop/mobile, zoom, keyboard, reduced motion, demo/aktual, dan state validasi diuji.
+- C-5 PASS — klaim pemasaran, statistik pengguna, dan testimoni tidak ditambahkan.
+- R-05 PASS — struktur tidak mengikuti grid kartu generik; variasi mengikuti narasi RT.
+- R-11 PASS — radius beragam antara kontrol, frame dashboard, dan bidang editorial.
+- R-15 PASS — CTA spesifik seperti `Coba demo`, `Lihat dashboard`, dan `Buka rumah 5 di demo`.
+- R-16 PASS — copy menjelaskan alur nyata tanpa buzzword pemasaran.
+- R-20 PASS — ikon rumah, denah petak, gang ilustrasi, dan warna ledger membentuk identitas RT Billing.
+- R-21 PASS — tema terang seperti kertas dan buku kas menjaga kesinambungan dengan dashboard dan konteks administrasi.
+- R-29 PASS — warna inti forest/sage/clay memakai netral kertas; biru menjadi aksen aksi, warna status hanya dipakai untuk status.
+- R-30 PASS — komposisi dibuat untuk RT Billing dan tidak menyalin referensi SaaS.
+- R-31 PASS — alasan keputusan utama tercatat pada Purpose gates dan uraian desain di atas.

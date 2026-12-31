@@ -260,8 +260,14 @@ test('anchor links smooth-scroll with hash and history', async ({ browser }) => 
   await expect(page.locator('html')).toHaveClass(/lenis/);
   const targetTop = (id: string) =>
     page.evaluate((id) => Math.round(document.getElementById(id)!.getBoundingClientRect().top + window.scrollY), id);
+  const targetScroll = async (id: string) => page.evaluate((id) => {
+    const target = document.getElementById(id)!;
+    const margin = parseFloat(getComputedStyle(target).scrollMarginBlockStart) || 0;
+    const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBlockStart) || 0;
+    return Math.max(0, Math.round(target.getBoundingClientRect().top + window.scrollY - margin - padding));
+  }, id);
   const cara = await targetTop('cara');
-  const caraScroll = Math.max(0, cara - 64);
+  const caraScroll = await targetScroll('cara');
   await page.getByRole('navigation', { name: 'Utama' }).getByRole('link', { name: 'Cara kerja' }).click();
   await expect(page).toHaveURL(/#cara$/);
   await page.waitForFunction(() => window.scrollY > 0);
@@ -276,10 +282,12 @@ test('anchor links smooth-scroll with hash and history', async ({ browser }) => 
   await expect(page).toHaveURL(/#cara$/);
   await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - caraScroll)).toBeLessThanOrEqual(2);
 
-  const manfaat = await targetTop('manfaat');
   const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
-  const manfaatExpected = Math.min(Math.max(0, manfaat - 64), maxScroll);
-  await page.getByRole('navigation', { name: 'Utama' }).getByRole('link', { name: 'Manfaat' }).click();
+  const manfaatExpected = Math.min(await targetScroll('manfaat'), maxScroll);
+  const dashboardLink = page.getByRole('navigation', { name: 'Utama' }).getByRole('link', { name: 'Dashboard' });
+  const dashboardBox = await dashboardLink.boundingBox();
+  expect(dashboardBox).not.toBeNull();
+  await page.mouse.click(dashboardBox!.x + dashboardBox!.width / 2, dashboardBox!.y + dashboardBox!.height / 2);
   await expect(page).toHaveURL(/#manfaat$/);
   await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - manfaatExpected)).toBeLessThanOrEqual(2);
 
@@ -456,14 +464,14 @@ test('reduced motion uses native scrolling and dynamic preference toggles Lenis'
 
 test('landing reveals sections once while its own Lenis scrolls', async ({ browser }) => {
   const { context, page } = await openLanding(browser, { viewport: { width: 1440, height: 700 } });
-  const denah = page.locator('#denah');
-  await expect(denah).toHaveCSS('opacity', '0');
-  await page.getByRole('navigation', { name: 'Utama' }).getByRole('link', { name: 'Manfaat' }).click();
-  await expect(page).toHaveURL(/#manfaat$/);
-  await expect(denah).toBeInViewport();
-  await expect(denah).toHaveAttribute('data-tampak', '');
-  await expect(denah).toHaveCSS('opacity', '1');
-  await expect(denah).toHaveCSS('translate', 'none');
+  const feature = page.locator('#coba');
+  await expect(feature).toHaveCSS('opacity', '0');
+  await page.getByRole('navigation', { name: 'Utama' }).getByRole('link', { name: 'Fitur' }).click();
+  await expect(page).toHaveURL(/#fitur$/);
+  await expect(feature).toBeInViewport();
+  await expect(feature).toHaveAttribute('data-tampak', '');
+  await expect(feature).toHaveCSS('opacity', '1');
+  await expect(feature).toHaveCSS('translate', 'none');
   await context.close();
 });
 
@@ -564,10 +572,10 @@ test('landing entrance, section navigation, and FAQ transitions respect motion p
   const { context, page } = await openLanding(browser);
   await page.waitForTimeout(900);
   const hero = await page.evaluate(() =>
-    [...document.querySelectorAll('.hero-depan > *')].map((el) => ({ opacity: getComputedStyle(el).opacity, translate: getComputedStyle(el).translate, animation: getComputedStyle(el).animationName }))
+    [...document.querySelectorAll('.hero-copy, .hero-scene, .hero-colophon')].map((el) => ({ opacity: getComputedStyle(el).opacity, translate: getComputedStyle(el).translate, animation: getComputedStyle(el).animationName }))
   );
   expect(hero).toHaveLength(3);
-  expect(hero.every((item) => item.opacity === '1' && ['none', '0px', '0px 0px'].includes(item.translate) && item.animation === 'naik')).toBe(true);
+  expect(hero.every((item) => item.opacity === '1' && ['none', '0px', '0px 0px'].includes(item.translate) && item.animation === 'hero-enter')).toBe(true);
   const link = page.getByRole('navigation', { name: 'Utama' }).getByRole('link', { name: 'Fitur' });
   const before = await link.evaluate((el) => getComputedStyle(el).color);
   await link.hover();
@@ -580,7 +588,7 @@ test('landing entrance, section navigation, and FAQ transitions respect motion p
   const reduced = await openLanding(browser, { reducedMotion: 'reduce' });
   await expect(reduced.page.locator('.rt-preview')).not.toHaveClass(/gerak/);
   const reducedHero = await reduced.page.evaluate(() =>
-    [...document.querySelectorAll('.hero-depan > *')].map((el) => ({ opacity: getComputedStyle(el).opacity, translate: getComputedStyle(el).translate, style: el.getAttribute('style') }))
+    [...document.querySelectorAll('.hero-copy, .hero-scene, .hero-colophon')].map((el) => ({ opacity: getComputedStyle(el).opacity, translate: getComputedStyle(el).translate, style: el.getAttribute('style') }))
   );
   expect(reducedHero.every((item) => item.opacity === '1' && item.translate === 'none' && item.style === null)).toBe(true);
   await reduced.page.emulateMedia({ reducedMotion: 'no-preference' });
