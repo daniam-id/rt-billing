@@ -430,3 +430,40 @@ After `npm install` and `docker compose up --build`, run:
 - Halaman 404 berbahasa Indonesia; nginx kini menyajikan `404.html`.
 - Tes `motion-lenis.spec.ts:218` dan `:468` stabil. Penyebabnya helper `openLanding`: `h1` adalah HTML statis, jadi tes menggulir sebelum hidrasi. Helper kini menunggu hidrasi; asersi dan kode produk tidak berubah.
 - `scripts/audit-rates.py` mendaftar tarif dan tagihan yang mungkin terdampak bug `55.000`, hanya-baca. Prosedur ada di `OPERATIONS.md`. Belum dijalankan pada data produksi.
+
+## Handover backend dan freeze frontend · 2026-12-31
+
+Catatan ini menjadi titik masuk sesi berikutnya. Sesi handover ini hanya menyinkronkan branch dan dokumentasi; tidak mengubah kode backend, menjalankan migrasi, atau melakukan deployment.
+
+### Status repository
+
+- Provider aktif tetap SQLite melalui Prisma 5. PostgreSQL/Coolify masih arah masa depan, bukan konfigurasi aktif.
+- `origin/main` berada di `53a5528` (PR #24). Branch `main` lokal tertinggal dan memiliki perubahan frontend lokal; jangan menyamakan atau menimpa worktree itu tanpa audit terpisah.
+- Visual frontend dibekukan pada `feat/frontend-redesign` commit `cb9f8c6`, draft PR #26. Jangan mengubah desain atau dashboard selama sesi backend.
+- `feat/p0-ui-indonesia` berada di `e4f896a` dan sudah tersedia di GitHub. Perubahan P0 menjadi bagian dari jalur kerja PR #23.
+- `feat/p1-officer-workflow` berada di `997ca4c`; PR #23 masih terbuka sebagai draft. Tidak ada merge atau rilis.
+- `docs/payment-rules` berada di `a55038b`; PR #25 masih terbuka sebagai draft dan hanya berisi rancangan aturan.
+- `docs/receipts-design` (`1f3d723`) sudah digabung melalui PR #24.
+
+### Pekerjaan dan verifikasi backend
+
+- PR #23 menggabungkan alur kerja pengurus P1, pembatalan pembayaran yang tercatat, pemeriksaan perubahan dari layar basi, serta perbaikan alur meter dan daftar tagihan. Rincian implementasi ada di PR; ringkasan ini tidak menggantikan review kode.
+- Deskripsi PR #23 mencatat `npm test`, typecheck, dan lint lulus. Acceptance Podman tercatat lulus pada `d893b3e`; perubahan kecil setelah revisi itu belum diuji ulang dengan acceptance penuh.
+- PR #23 belum siap rilis. Deskripsi PR mencatat pengujian perangkat fisik, Safari, Firefox, dan pembaca layar belum dilakukan.
+- Tidak ada migrasi atau deployment yang dijalankan dalam sesi ini. PR #23 tetap draft dan tidak boleh dirilis sebelum persetujuan migrasi serta pemeriksaan tarif historis selesai.
+
+### Aturan bisnis yang tercatat
+
+- PR #23 mempertahankan catatan pembayaran dan mengharuskan tindakan pembayaran menggunakan nominal yang masih dilihat pengurus.
+- PR #25 mengusulkan koreksi untuk periode yang sudah ditutup dicatat pada periode berjalan, memisahkan tanggal diterima dari waktu pencatatan, serta mendukung cicilan per tagihan dengan syarat konsistensi dan pemulihan yang jelas.
+- Saldo kas dan pengeluaran adalah visi jangka panjang, di luar P2/P3.
+- Dua pertanyaan PR #25 masih terbuka: definisi kapan periode ditutup dan perlakuan tagihan Rp0. Jangan menetapkan aturan baru sebelum pemilik produk memutuskan.
+
+### Penghalang rilis dan prioritas berikutnya
+
+1. Minta keputusan pemilik sebelum migrasi PR #23; deployment API menjalankan migrasi saat start.
+2. Selesaikan pemeriksaan tarif historis dengan prosedur baca-saja yang sudah didokumentasikan. Pemeriksaan itu belum dijalankan pada data produksi.
+3. Tutup keputusan bisnis yang masih terbuka di PR #25.
+4. Jalankan ulang acceptance pada head PR final dan lengkapi pemeriksaan perangkat/browser serta aksesibilitas sebelum keputusan rilis.
+
+Laporan audit keamanan dan integritas finansial tetap lokal di `/home/dnm/programme/rt-billing-design/audit-backend/` (`laporan.md`, `LAPORAN-AKHIR.md`, beserta log dan bahan verifikasi). Jangan menyalin isi atau rincian temuan ke repository publik; lokasi ini dicantumkan agar sesi lokal berikutnya dapat melanjutkan audit.
