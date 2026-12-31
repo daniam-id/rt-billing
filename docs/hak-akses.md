@@ -124,4 +124,5 @@ Tabel `RtMembership` yang diusulkan bisa menampung keduanya, jadi pilihan pertam
 
 - `requireAuth` membaca pengguna, `role`, dan `rtId` dari database pada setiap permintaan. Pencabutan akses karena itu bisa berlaku pada permintaan berikutnya tanpa mekanisme baru.
 - `User` hanya punya satu `role` dan satu `rtId`. Beberapa peran per pengguna memerlukan perubahan skema.
+- Di #23, peran baru diperiksa pada pembayaran dan pembatalan (`billing.service.ts`). Endpoint warga, tarif, meter, dan pembuatan tagihan hanya memeriksa login dan RT. **Akibatnya, akun Ketua RT tidak boleh dibuat sebelum semua endpoint memeriksa peran**, karena akun itu akan bisa mengubah data.
 - Membatasi peran di layar saja bukan pengaman. Tiap endpoint finansial tetap harus memeriksa peran.
