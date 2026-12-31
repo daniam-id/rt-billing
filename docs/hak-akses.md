@@ -57,6 +57,71 @@ Usulan bentuk data, belum final:
 
 ## Pertanyaan terbuka
 
-1. Apakah Tutup Buku perlu persetujuan kedua dari Ketua RT? Dokumen ini belum menambahkannya, sesuai keputusan yang disampaikan. Keputusan ini tetap milik pengurus RT.
-2. Siapa yang boleh memberi dan mencabut peran? Usulan: hanya Admin.
-3. Apakah admin yang juga bendahara boleh membatalkan pembayaran yang ia catat sendiri? Usulan: boleh, dengan alasan wajib dan jejak audit.
+Prinsip tiga peran sudah disetujui. Delapan hal berikut belum. Rekomendasi adalah usulan perancang; keputusan tetap pada pemilik dan pengurus RT.
+
+### 1. Apakah Tutup Buku perlu persetujuan kedua dari Ketua RT?
+
+| Pilihan | Konsekuensi |
+|---|---|
+| **Tidak (rekomendasi)** | Satu orang bisa menutup buku. Kesalahan tidak bisa dibuka lagi, hanya dikoreksi di bulan berjalan. Pengaman: ringkasan sebelum menutup, pelaku dan waktu tercatat, Ketua RT bisa membaca hasilnya. |
+| Ya | Ada pemeriksa kedua. Buku tertahan bila Ketua RT tidak aktif, dan Ketua RT menjadi punya hak tulis, bertentangan dengan peran baca saja. Perlu status "menunggu persetujuan". |
+
+Alasan: peran Ketua RT yang disetujui adalah baca saja.
+
+### 2. Siapa yang boleh memberi dan mencabut peran?
+
+| Pilihan | Konsekuensi |
+|---|---|
+| **Hanya Admin (rekomendasi)** | Satu pintu, mudah diaudit. Bila satu-satunya Admin pergi, perlu pemulihan oleh pengelola aplikasi. |
+| Admin dan Ketua RT | Tidak bergantung pada satu orang. Ketua RT bisa memberi dirinya hak tulis, jadi batas baca saja tidak berarti. |
+
+### 3. Bolehkah pencatat membatalkan pembayarannya sendiri?
+
+| Pilihan | Konsekuensi |
+|---|---|
+| **Boleh, dengan alasan wajib (rekomendasi)** | Salah catat cepat dibetulkan. Risiko: uang diterima lalu dibatalkan diam-diam. Pengaman: pembatalan tidak menghapus riwayat, nomor tidak dipakai ulang, dan Ketua RT melihatnya di jejak audit. |
+| Harus orang lain | Pemisahan tugas lebih kuat. RT dengan satu bendahara tidak bisa membetulkan apa pun tanpa Admin. |
+
+### 4. Bolehkah satu pengguna mengelola lebih dari satu RT?
+
+| Pilihan | Konsekuensi |
+|---|---|
+| **Belum, satu pengguna satu RT (rekomendasi untuk tahap pertama)** | Sesuai skema sekarang: `User.rtId` tunggal. Risiko salah RT paling kecil. Pengurus dua RT memakai dua akun. |
+| Ya | Perlu pemilih RT di setiap layar, tabel keanggotaan, dan uji isolasi untuk tiap endpoint. Risiko mencatat uang di RT yang salah. |
+
+Tabel `RtMembership` yang diusulkan bisa menampung keduanya, jadi pilihan pertama tidak menutup jalan ke yang kedua.
+
+### 5. Data warga apa yang terlihat oleh Ketua RT?
+
+| Pilihan | Konsekuensi |
+|---|---|
+| **Nama, nomor rumah, status, dan nominal; tanpa telepon (rekomendasi)** | Cukup untuk membaca laporan dan tunggakan. Balasan API harus dibedakan per peran, bukan hanya disembunyikan di layar. |
+| Hanya angka ringkasan | Paling terlindung. Ketua RT tidak bisa menindaklanjuti tunggakan. |
+| Semua data | Paling sederhana dibuat. Data pribadi terbuka melebihi kebutuhan peran. |
+
+### 6. Siapa yang boleh mengubah tarif iuran?
+
+| Pilihan | Konsekuensi |
+|---|---|
+| **Admin dan Bendahara, dengan tarif lama dan baru tercatat (rekomendasi)** | Sesuai matriks "tagihan". Tarif baru hanya berlaku untuk tagihan yang dibuat sesudahnya. |
+| Hanya Admin | Risiko salah tarif lebih kecil. Bendahara tertahan saat tarif disepakati di rapat. |
+
+### 7. Apa yang terjadi bila Admin terakhir mencabut perannya sendiri?
+
+| Pilihan | Konsekuensi |
+|---|---|
+| **Ditolak oleh backend (rekomendasi)** | Setiap RT selalu punya minimal satu Admin. Perlu pemeriksaan di dalam transaksi supaya dua pencabutan bersamaan tidak lolos. |
+| Diizinkan | RT bisa terkunci dari pengelolaan akun dan perlu perbaikan langsung di database. |
+
+### 8. Pengguna lama dipetakan ke peran apa?
+
+| Pilihan | Konsekuensi |
+|---|---|
+| **Semua `admin` lama tetap Admin (rekomendasi)** | Tidak ada yang kehilangan akses saat migrasi. Hak sebagian pengguna lebih besar dari kebutuhan sampai Admin menyesuaikannya. |
+| Dipetakan satu per satu sebelum migrasi | Hak minimum sejak hari pertama. Perlu daftar pengguna dan peran dari tiap RT lebih dahulu. |
+
+## Yang sudah ada di kode
+
+- `requireAuth` membaca pengguna, `role`, dan `rtId` dari database pada setiap permintaan. Pencabutan akses karena itu bisa berlaku pada permintaan berikutnya tanpa mekanisme baru.
+- `User` hanya punya satu `role` dan satu `rtId`. Beberapa peran per pengguna memerlukan perubahan skema.
+- Membatasi peran di layar saja bukan pengaman. Tiap endpoint finansial tetap harus memeriksa peran.
