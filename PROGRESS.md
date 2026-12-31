@@ -18,7 +18,47 @@
 | 2026-12-12 | DAN-52 Render preparation | Added a frontend-only Render Static Site Blueprint using the root npm lockfile, Node 20, browser demo mode and deployments after passing CI. Documented setup, localStorage-only synthetic data and the separately authorized future API path. Exact Render install/build command passed locally on Node 24.15.0; strict workspace types and all 63 regressions passed. Chromium verified demo login/logout, five route deep links/reloads, JS/CSS and 141 same-origin requests without API calls or browser errors; unknown page/asset return 404. Node 20 CI, Render authentication and public URL acceptance remain separate gates; no backend or database deployment is included. |
 | 2026-12-12 | DAN-52 review correction | Corrected demo isolation guidance: localStorage belongs to the browser profile and origin, survives logout and is visible to subsequent users of that profile. A fresh profile or cleared site storage is required for isolation. No application behavior changed. |
 | 2026-12-12 | DAN-52 Cloudflare preparation | Operator cancelled Render in favor of Pages Direct Upload. Documented the build/upload, credential stop and local/public acceptance procedure; retained render.yaml as historical configuration. Clean demo install passed in 11.06s and production export in 23.74s on Node 24.15.0: 51 files, largest 172830 bytes, generated 404.html present without a custom page. Static login/dashboard/households/JS returned 200 and an unknown path 404; Chromium demo login/reloads passed with 93 same-origin requests and no API calls or page errors. Wrangler 4.173.1 whoami failed: expired session, no API-token/key environment variables. Upload stopped before project creation/deploy; no public URL or deployment ID exists. |
+| 2026-12-31 | Pre-stabilization archive | Froze all pre-frontend-stabilization work to remote branches without touching the PR #26 visual baseline. Frontend viewport-audit fixes -> `archive/frontend-viewport-audit`; workflow doc, gallery script and backend audit (laporan.md, LAPORAN-AKHIR.md, evidence, regression test) -> `docs/handover-2026-12-31`. No backend fix, no merge, no deploy. |
 | 2026-12-13 | DAN-52 Pages routing review | Operator authenticated Wrangler; runner confirmed OAuth with pages write access. Reproduced the obsolete catch-all rewrite in the exported artifact: Pages ignored it as an infinite loop while returning 404 for unknown paths. Removed the invalid rule and aligned the frontend Cloudflare README with Direct Upload. Rebuilt demo export in 12.89s: 50 files, largest 172830 bytes, generated 404.html and no stale redirects. Pages emulator returned 200 for login/dashboard/households/JS and 404 for an unknown path; Chromium login, direct navigation, reload and logout passed with 136 same-origin requests, no API calls or browser failures. Public deployment acceptance is recorded on DAN-52. |
+
+---
+
+## Handover 2026-12-31 — pre-frontend-stabilization archive
+
+Work recovered to GitHub so the next frontend and backend sessions can resume without this workspace or VM.
+
+### Branches and commits
+
+| Ref | Content | Base |
+|-----|---------|------|
+| `archive/frontend-viewport-audit` — `63cedb4` | 320-1280px viewport fixes: landing, dashboard, households, ledger, `.scroll-hint` fade, `tests/viewport-overflow.spec.ts`, `tests/browser.ts` helper, viewport section here | `dfa9622` (local main) |
+| `docs/handover-2026-12-31` | `docs/github-workflow.md`, `scripts/polish-gallery.mjs`, `docs/audit-backend/` evidence, this section | `dfa9622` |
+
+Not archived, deliberately: `apps/admin-web/tsconfig.tsbuildinfo` (build artifact), `.opencode/goals/**` (agent session state), `.tmpchk/*.png` (scratch screenshots), `docs/audit-backend` raw `*.log` runs (regenerable, repo ignores `*.log`).
+
+### Open pull requests
+
+- #26 `feat/frontend-redesign` — approved frontend visual baseline. **Frozen; do not rebase or restyle.**
+- #27 `docs/backend-handoff` — backend status and release gates.
+- #23 `feat/p1-officer-workflow` — audited payment reversal and monthly billing.
+- #25 `docs/payment-rules` — instalment, received date, period closing rules.
+- #2 `ci/verify-main-gate` — old test PR, unrelated.
+
+Local `main` is 16 commits behind `origin/main` (`53a5528`); the archive branches were cut from the older local HEAD on purpose, so their content is preserved but not rebased onto current `main`.
+
+### Backend audit carried over
+
+`docs/audit-backend/laporan.md` and `LAPORAN-AKHIR.md` hold the concurrency and authorization audit of `rt-billing-p1` @ `997ca4c`: T1 concurrent writes stall and 503, T2 ten endpoints miss role checks, T3 stale pay retry after cancel marks paid again, T4 accounts cannot be safely deactivated, T5-T7 lower severity. Test harness and the proposed regression test live beside them. No backend fix applied.
+
+### Dependencies
+
+No new dependencies added. Both archive branches use the existing npm workspaces lockfile; Node 24 and a local Playwright Chromium were used for the audit and viewport checks.
+
+### Still open
+
+- Frontend stabilization not started; `archive/frontend-viewport-audit` has not been compared against the redesigned baseline in PR #26.
+- Backend findings T1-T7 untouched; the audit `patch` in `docs/audit-backend/uji-kelayakan-T1-T2-T3.patch` is unapplied.
+- Local `main` still needs a fast-forward to `origin/main` in a separate, approved step.
 
 ---
 

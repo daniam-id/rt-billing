@@ -1,0 +1,87 @@
+--- a/apps/api-server/src/lib/prisma.ts
++++ b/apps/api-server/src/lib/prisma.ts
+@@ -1,5 +1,8 @@
+ import { PrismaClient } from '@prisma/client';
+ 
++// SQLite: satu koneksi. Transaksi yang menunggu kunci tidak lagi memacetkan engine.
++const url = process.env.DATABASE_URL;
+ export const prisma = new PrismaClient({
+   log: [],
++  ...(url?.startsWith('file:') && !url.includes('connection_limit') ? { datasources: { db: { url: `${url}?connection_limit=1` } } } : {}),
+ });
+--- a/apps/api-server/src/app.ts
++++ b/apps/api-server/src/app.ts
+@@ -44,6 +44,11 @@
+   app.use('/api/v1/auth', createAuthRouter(limiters));
+ 
+   app.use('/api/v1', requireAuth);
++  // Tolak secara bawaan: selain membaca dan mengurus akun sendiri, hanya admin.
++  app.use('/api/v1', (req: Request, _res: Response, next: NextFunction) => {
++    if (req.method === 'GET' || req.path.startsWith('/account/') || req.user!.role === 'admin') return next();
++    next(new HttpError(403, 'Anda tidak berwenang mengubah data'));
++  });
+ 
+   app.use('/api/v1/households', householdRoutes);
+   app.use('/api/v1/billing', billingRoutes);
+--- a/apps/api-server/src/services/billing.service.ts
++++ b/apps/api-server/src/services/billing.service.ts
+@@ -21,7 +21,8 @@
+ // What the officer agreed to on screen. The server refuses to record anything else.
+ const seenAmount = z.string().regex(/^\d+(\.\d+)?$/, 'Nominal yang dilihat tidak valid. Muat ulang halaman');
+ 
+-export const payBillSchema = z.object({ expectedAmount: seenAmount }).strict();
++// expectedEvents: berapa kali tagihan ini dibayar atau dibatalkan saat petugas melihatnya.
++export const payBillSchema = z.object({ expectedAmount: seenAmount, expectedEvents: z.number().int().min(0) }).strict();
+ 
+ export const voidPaymentSchema = z.object({
+   expectedAmount: seenAmount,
+@@ -249,9 +250,9 @@
+   if (!actual.eq(expected)) throw new HttpError(409, 'Nominal tagihan sudah berubah sejak halaman ini dimuat. Periksa nominal terbaru sebelum melanjutkan');
+ }
+ 
+-export async function markPaid(rtId: string, id: string, actor: Actor, input: { expectedAmount: string }) {
++export async function markPaid(rtId: string, id: string, actor: Actor, input: { expectedAmount: string; expectedEvents: number }) {
+   assertCanManagePayments(actor);
+-  const { expectedAmount } = payBillSchema.parse(input);
++  const { expectedAmount, expectedEvents } = payBillSchema.parse(input);
+   return ledgerTransaction(async (tx) => {
+     const record = await tx.billRecord.findUnique({ where: { id, rtId } });
+     if (!record) throw new HttpError(404, 'Tagihan tidak ditemukan. Muat ulang halaman');
+@@ -259,6 +260,9 @@
+     if (record.paymentStat === 'Paid') {
+       return { ...record, alreadyPaid: true }; // idempotent
+     }
++    if ((await tx.paymentEvent.count({ where: { rtId, billRecordId: id } })) !== expectedEvents) {
++      throw new HttpError(409, 'Tagihan ini sudah dibayar atau dibatalkan sejak halaman dimuat. Periksa lagi sebelum mencatat');
++    }
+     money(record.totalAmount);
+     if (record.chargeTypeSnapshot === 'Variable') {
+       // Prisma Int reads truncate legacy SQLite REAL values; validate their original storage values.
+@@ -327,13 +331,14 @@
+   if (periodMonth !== undefined) assertPeriod(periodMonth);
+   const records = await prisma.billRecord.findMany({
+     where: { rtId, ...(periodMonth ? { periodMonth } : {}) },
+-    include: { household: true, billType: true },
++    include: { household: true, billType: true, _count: { select: { events: true } } },
+     orderBy: [{ periodMonth: 'desc' }, { billType: { name: 'asc' } }],
+   });
+   records.sort((a, b) => b.periodMonth.localeCompare(a.periodMonth) || compareHouseNumbers(a.household.houseNumber, b.household.houseNumber));
+   const previous = periodMonth ? await previousReadings(prisma, rtId, periodMonth) : null;
+-  return records.map((record) => ({
++  return records.map(({ _count, ...record }) => ({
+     ...record,
++    paymentEventCount: _count.events,
+     previousReading: previous?.get(`${record.householdId}:${record.billTypeId}`) ?? null,
+     paymentStat: effectivePaymentStat(record.paymentStat, record.periodMonth, now),
+   }));
+--- a/apps/api-server/tests/officer.ts
++++ b/apps/api-server/tests/officer.ts
+@@ -11,7 +11,7 @@
+   };
+   return {
+     look,
+-    pay: async (id: string) => billing.markPaid(rtId, id, actor, { expectedAmount: (await look(id)).expectedAmount }),
++    pay: async (id: string) => billing.markPaid(rtId, id, actor, { expectedAmount: (await look(id)).expectedAmount, expectedEvents: await prisma.paymentEvent.count({ where: { billRecordId: id } }) }),
+     void: async (id: string, reason: string) => billing.voidPayment(rtId, id, actor, { reason, ...(await look(id)) }),
+   };
+ }
