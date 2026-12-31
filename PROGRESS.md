@@ -531,3 +531,11 @@ Pemilik menolak arah editorial pada 0111a4a. Rute demo lokal `/benchmark/` memak
 Arah hero disetujui. Hasil akhir menunggu tinjauan pemilik. Rute /benchmark/ dan / memakai halaman yang sama. Geist dan biru mengikuti dashboard. SVG rumah menghubungkan status ke dashboard, SVG kuitansi menutup alur pembayaran. Contoh di bawah dashboard menggunakan ledger di memori agar perubahan pada demo tidak menghabiskan contoh meter atau tagihan.
 
 Build produksi aktual dan demo berhasil mengekspor 16 halaman per mode. Pemeriksaan Chrome pada ekspor demo mencakup lebar 320, 390, 768, 1024 dan 1440 px, perpindahan tampilan, menu, FAQ, meter, denah, draf, CTA rumah 5 dan reduced motion. Axe tidak melaporkan pelanggaran pada halaman induk desktop dan mobile dalam pemeriksaan otomatis. Screenshot dashboard sama dengan acuan pada kedua ukuran. Bukti di docs/audit/2026-12-31-frontend-redesign/product-led/.
+
+## Polesan landing setelah 9b07a00
+
+Bingkai demo menampilkan tautan ke tampilan aktif di desktop. Tab pertama menuju Lompat ke isi, dan Lewati dashboard interaktif menuju denah. Panel meter dan laporan sejajar, langkah kerja memakai ikon produk dan susunan vertikal pada ponsel, footer memisahkan tautan halaman dan demo.
+
+Build produksi mode demo lulus (16 halaman statis). Chrome pada /benchmark/ mencakup navigasi, menu sentuh, perpindahan tampilan, draf, meter, filter denah, FAQ, keyboard, Lenis, reduced motion dan CTA. Lebar 320–1440 px tidak meluber. Screenshot di docs/audit/2026-12-31-frontend-redesign/product-led/ dan subfolder polish/. Dashboard desktop dan mobile identik dengan acuan.
+
+Temuan terpisah pada dashboard demo saat membuka /dashboard/#/tagihan/h5 langsung. React melaporkan ketidakcocokan hidrasi karena rute hash berbeda dari HTML ringkasan statis, kemudian dialog rumah 5 terbuka. Kode dashboard tidak diubah.

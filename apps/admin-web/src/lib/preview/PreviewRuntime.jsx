@@ -757,6 +757,7 @@ function ContohLaporan() {
 
 
 export function PreviewLanding() {
+  const [gerak, setGerak] = useState(false);
   const [, redraw] = useState(0);
   useEffect(() => {
     // Landing exercises stay independent of edits in the embedded demo.
@@ -767,7 +768,7 @@ export function PreviewLanding() {
     redraw((value) => value + 1);
 
     const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
-    const syncMotion = () => document.querySelector('.rt-preview')?.classList.toggle('gerak', motion.matches);
+    const syncMotion = () => setGerak(motion.matches);
     motion.addEventListener('change', syncMotion);
     syncMotion();
     const bilah = document.querySelector('.rt-preview .bilah');
@@ -818,8 +819,7 @@ export function PreviewLanding() {
       lenis?.destroy();
     };
   }, []);
-  const gerak = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
-  return html`<div className=${cx('rt-preview', gerak && 'gerak')}><div className="depan" id="atas">
+  return html`<div className=${cx('rt-preview', gerak && 'gerak')}><div className="depan" id="atas" tabIndex="-1">
 <a className="lompat" href="#isi">Lompat ke isi</a>
 
 <header className="bilah">
@@ -840,11 +840,11 @@ export function PreviewLanding() {
       <div className="signature-copy">
         <p className="section-label">Denah tagihan</p>
         <h2 id="h-denah-story">Satu petak, satu rumah.</h2>
-        <p>Setiap petak mewakili satu rumah. Sorot status atau pilih petaknya untuk membuka tagihan di demo.</p>
+        <p>Pilih status untuk menyorot rumah yang perlu ditindaklanjuti. Ketuk petak untuk melihat rincian tagihannya.</p>
         <a className="signature-link" href=${`${DEMO}#/warga`}>Lihat daftar warga <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-        <p className="signature-foot">Peta ini memakai data rekaan dan hanya dapat diubah di demo.</p>
+        <p className="signature-foot">Denah ini menggunakan data rekaan.</p>
       </div>
-      <div id="denah" className="denah-showcase" data-masuk><${Denah}/></div>
+      <div id="denah" tabIndex="-1" className="denah-showcase" data-masuk><${Denah}/></div>
     </div>
   </section>
 
@@ -853,7 +853,7 @@ export function PreviewLanding() {
       <div className="feature-heading"><p className="section-label">Coba langsung</p><h2 id="h-fitur">Dari pembayaran ke kuitansi.</h2><p>Ubah nominal pembayaran untuk melihat pembagian iuran. Draf ini tidak disimpan.</p></div>
 
       <article className="belah feature-row" aria-labelledby="h-bayar">
-        <div className="kata"><p className="feature-index">Pembayaran</p><h3 id="h-bayar">Satu pembayaran untuk beberapa iuran.</h3><p>Di demo, pembayaran dapat dicatat penuh atau bertahap. Tinjau draf kuitansi sebelum menyimpan.</p><p className="coba-kata">Rumah 33 menitip Rp100.000 untuk dua tagihan. Ubah jumlahnya untuk melihat draf lain.</p></div>
+        <div className="kata"><p className="feature-index">Pembayaran</p><h3 id="h-bayar">Satu pembayaran untuk beberapa iuran.</h3><p>Di demo, pembayaran dapat dicatat penuh atau bertahap. Tinjau draf kuitansi sebelum menyimpan.</p><p className="coba-kata">Coba masukkan Rp90.000 untuk rumah 33. Berapa sisa tagihannya?</p></div>
         <div id="coba" className="hidup coba" data-masuk><${Coba}/></div>
       </article>
 
@@ -871,12 +871,12 @@ export function PreviewLanding() {
 
   <section className="cara" id="cara" aria-labelledby="h-cara">
     <div className="lebar">
-      <div className="section-heading"><p className="section-label">Cara kerja</p><h2 id="h-cara">Satu alur, dari awal bulan sampai tutup buku.</h2></div>
+      <div className="section-heading"><p className="section-label">Cara kerja</p><h2 id="h-cara">Dari awal bulan sampai tutup buku.</h2></div>
       <ol>
-        <li data-masuk><span className="step-index">01</span><h3>Daftarkan rumah dan iuran</h3><p>Tentukan iuran tetap dan yang dihitung dari meter.</p><a className="lanjut" href=${`${DEMO}#/warga`}>Buka Warga</a></li>
-        <li data-masuk><span className="step-index">02</span><h3>Buat tagihan bulan ini</h3><p>Tinjau tagihan rumah aktif dengan tarif yang berlaku.</p><a className="lanjut" href=${`${DEMO}#/tagihan`}>Buka Tagihan</a></li>
-        <li data-masuk><span className="step-index">03</span><h3>Isi meter dan terima pembayaran</h3><p>Catat angka meter atau uang yang diterima.</p><a className="lanjut" href=${`${DEMO}#/meter`}>Buka Meter air</a></li>
-        <li data-masuk><span className="step-index">04</span><h3>Cocokkan, lalu tutup buku</h3><p>Periksa laporan sebelum menutup bulan.</p><a className="lanjut" href=${`${DEMO}#/laporan`}>Buka Laporan</a></li>
+        <li data-masuk><span className="step-index"><${Icon} n="home" s=${19}/>01</span><h3>Daftarkan rumah dan iuran</h3><p>Tentukan iuran tetap dan yang dihitung dari meter.</p><a className="lanjut" href=${`${DEMO}#/warga`}>Buka daftar warga</a></li>
+        <li data-masuk><span className="step-index"><${Icon} n="bill" s=${19}/>02</span><h3>Buat tagihan bulan ini</h3><p>Tinjau tagihan rumah aktif dengan tarif yang berlaku.</p><a className="lanjut" href=${`${DEMO}#/tagihan`}>Buka tagihan</a></li>
+        <li data-masuk><span className="step-index"><${Icon} n="drop" s=${19}/>03</span><h3>Catat meter dan pembayaran</h3><p>Catat angka meter atau uang yang diterima.</p><a className="lanjut" href=${`${DEMO}#/meter`}>Buka meter air</a></li>
+        <li data-masuk><span className="step-index"><${Icon} n="chart" s=${19}/>04</span><h3>Cocokkan, lalu tutup buku</h3><p>Periksa laporan sebelum menutup bulan.</p><a className="lanjut" href=${`${DEMO}#/laporan`}>Buka laporan</a></li>
       </ol>
     </div>
   </section>
@@ -896,14 +896,14 @@ export function PreviewLanding() {
 
 <div className="penutup">
   <section className="lebar akhir" aria-labelledby="h-akhir">
-    <div className="final-copy"><p className="section-label">Demo interaktif</p><h2 id="h-akhir">Mulai dari satu pembayaran.</h2><p>Buka tagihan rumah 5, masukkan uang yang diterima, lalu periksa draf kuitansinya.</p><a className="btn lg terang" href=${`${DEMO}#/tagihan/h5`}>${DEMO === '/dashboard/' ? 'Buka rumah 5 di demo' : 'Masuk'} <svg className="panah" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+    <div className="final-copy"><p className="section-label">Demo interaktif</p><h2 id="h-akhir">Mulai dari satu pembayaran.</h2><p>Buka tagihan rumah 5, masukkan uang yang diterima, lalu periksa draf kuitansinya.</p><a className="btn lg primary" href=${`${DEMO}#/tagihan/h5`}>${DEMO === '/dashboard/' ? 'Buka rumah 5 di demo' : 'Masuk'} <svg className="panah" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
     <div className="final-signature"><${ReceiptFlow}/></div>
   </section>
   <footer className="lebar">
     <a className="merek" href="#atas"><span className="logo" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect y="7" width="4" height="8" rx="1"/><rect x="6" y="1" width="4" height="14" rx="1"/><rect x="12" y="10" width="4" height="5" rx="1" opacity=".55"/></svg></span>RT Billing</a>
-    <nav aria-label="Halaman"><a href="#manfaat">Dashboard</a><a href="#fitur">Fitur demo</a><a href="#cara">Cara kerja</a><a href="#tanya">Tanya jawab</a></nav>
-    <nav aria-label="Demo"><a href=${DEMO}>Buka dashboard</a><a href=${`${DEMO}#/tagihan`}>Tagihan</a><a href=${`${DEMO}#/kuitansi`}>Kuitansi</a><a href=${`${DEMO}#/laporan`}>Laporan</a></nav>
-    <p className="kecil-depan">Versi demo. Semua nama, rumah, dan angka di halaman ini rekaan.</p>
+    <nav aria-label="Halaman"><strong>Halaman</strong><a href="#manfaat">Dashboard</a><a href="#fitur">Fitur demo</a><a href="#cara">Cara kerja</a><a href="#tanya">Tanya jawab</a></nav>
+    <nav aria-label="Demo"><strong>Demo</strong><a href=${DEMO}>Buka dashboard</a><a href=${`${DEMO}#/tagihan`}>Tagihan</a><a href=${`${DEMO}#/kuitansi`}>Kuitansi</a><a href=${`${DEMO}#/laporan`}>Laporan</a></nav>
+    <p className="kecil-depan">Semua nama, rumah, dan nominal dalam demo adalah rekaan.</p>
   </footer>
 </div>
 </div></div>`;

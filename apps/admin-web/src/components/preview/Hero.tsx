@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 
 const views = [
@@ -81,6 +81,8 @@ export function ReceiptFlow() {
 export function Hero() {
   const demo = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
   const [view, setView] = useState(0);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const frame = useRef<HTMLIFrameElement>(null);
   function select(index: number) {
     frame.current?.contentWindow?.location.replace('/dashboard/' + views[index][1]);
@@ -88,6 +90,16 @@ export function Hero() {
   function syncView() {
     const win = frame.current?.contentWindow;
     if (!win) return;
+    // The dashboard focuses its heading on mount. Keep Tab in the landing
+    // sequence until a visitor explicitly enters the embedded application.
+    const restoreStart = () => {
+      if (win.document.activeElement?.id !== 'judul' || document.activeElement !== frame.current) return;
+      const start = document.getElementById('atas');
+      start?.focus({ preventScroll: true });
+      start?.blur();
+    };
+    if (win.document.activeElement?.id === 'judul') restoreStart();
+    else win.document.addEventListener('focusin', restoreStart, { once: true });
     if (win.location.pathname !== '/dashboard/') {
       win.location.replace('/dashboard/');
       window.scrollTo(0, 0);
@@ -116,10 +128,19 @@ export function Hero() {
       <div id="manfaat" className="hero-colophon">
         <div className="device">
           {demo ? <>
-            <div role="group" aria-label="Tampilan demo" className="switcher">
-              {views.map(([label], i) => <button type="button" key={label} aria-pressed={i===view} onClick={() => select(i)}>{label}</button>)}
+            <div className="demo-bar">
+              <span className="demo-title">RT Billing <span>/ Demo</span></span>
+              <div role="group" aria-label="Tampilan demo" className="switcher">
+                {views.map(([label], i) => <button type="button" key={label} aria-pressed={i===view} onClick={() => select(i)}>{label}</button>)}
+              </div>
+              <a className="open-demo" href={'/dashboard/' + (views[view]?.[1] ?? '')}>Buka demo
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
+              </a>
             </div>
-            <iframe ref={frame} onLoad={syncView} title="Dashboard interaktif RT Billing" src="/dashboard/" />
+            <a className="skip-demo" href="#denah">Lewati dashboard interaktif</a>
+            <div className="demo-window">
+              {mounted && <iframe ref={frame} onLoad={syncView} title="Dashboard interaktif RT Billing" src="/dashboard/" />}
+            </div>
           </> : <a className="product-image" href="/login/">
             <picture><source media="(max-width: 767px)" srcSet="/preview/dashboard-mobile.webp" width="780" height="1240"/>
               <Image src="/preview/dashboard-desktop.webp" alt="Ringkasan demo dengan data rekaan. Masuk ke RT Billing" width={2560} height={1520} priority/>
