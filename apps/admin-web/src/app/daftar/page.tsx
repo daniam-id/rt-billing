@@ -6,6 +6,7 @@ import { DemoNotice, PublicCard } from '@/components/PublicCard';
 import { Alert, Button, Input, Spinner } from '@/components/ui';
 import { useRegister, useRegistration } from '@/hooks/useAccount';
 import { getErrorMessage, isDemo } from '@/lib/axios';
+import { isValidEmail } from '@/lib/validation';
 
 export default function DaftarPage() {
   return isDemo ? <DemoDaftar /> : <DaftarForm />;
@@ -36,6 +37,10 @@ function DaftarForm() {
     setError(null);
     if (!name.trim() || !rtName.trim() || !email.trim()) {
       setError('Nama pengurus, nama RT, dan email wajib diisi');
+      return;
+    }
+    if (!isValidEmail(email)) {
+      setError('Format email tidak valid');
       return;
     }
     submitting.current = true;

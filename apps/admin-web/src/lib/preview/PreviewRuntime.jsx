@@ -62,7 +62,7 @@ function PilihTanggal({ on, awal = awalBuku(), akhir = TODAY, kunci, onUbah, cls
   const mau = useRef(d); // tanggal yang dipilih orangnya, supaya 31 tidak hilang setelah lewat bulan pendek
   const bulan = (yy) => [yy === ay ? am : 1, yy === zy ? zm : 12], hari = (yy, mm) => (yy === zy && mm === zm ? zd : new Date(Date.UTC(yy, mm, 0)).getUTCDate());
   const set = (yy, mm, dd) => { const [lo, hi] = bulan(yy), x = Math.min(hi, Math.max(lo, mm)); onUbah(`${yy}-${pad(x)}-${pad(Math.min(dd, hari(yy, x)))}`); };
-  const pilih = (k, nama, now, l, f) => html`<label><span className="sr">${nama}</span><select className=${cls} id=${`${id}-${k}`} disabled=${kunci} onChange=${(e) => f(+e.target.value)}>${l.map((v) => html`<option key=${v} value=${v} selected=${v === now}>${k === 'bulan' ? MONTHS[v - 1] : v}</option>`)}</select></label>`;
+  const pilih = (k, nama, now, l, f) => html`<label><span className="sr">${nama}</span><select className=${cls} id=${`${id}-${k}`} disabled=${kunci} value=${now} onChange=${(e) => f(+e.target.value)}>${l.map((v) => html`<option key=${v} value=${v}>${k === 'bulan' ? MONTHS[v - 1] : v}</option>`)}</select></label>`;
   return html`<fieldset className="pilih-tanggal"><legend className="sr">Tanggal uang diterima</legend>${pilih('hari', 'Tanggal', d, urut(1, hari(y, m)), (v) => { mau.current = v; set(y, m, v); })}${pilih('bulan', 'Bulan', m, urut(...bulan(y)), (v) => set(y, v, mau.current))}${pilih('tahun', 'Tahun', y, urut(ay, zy), (v) => set(v, m, mau.current))}</fieldset>`;
 }
 
@@ -208,8 +208,8 @@ function Menu({ trigger, items, label, kind, size, end }) {
   };
   useEffect(() => { const m = box.current; m.addEventListener('toggle', place); return () => m.removeEventListener('toggle', place); });
   const arrows = (e) => { if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return; e.preventDefault(); const l = [...box.current.querySelectorAll('button:not(:disabled)')], i = l.indexOf(document.activeElement); l[(i + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length].focus(); };
-  return html`<button type="button" ref=${btn} className=${cx('btn', kind, size, !trigger && 'icon')} popovertarget=${id} aria-haspopup="menu" aria-label=${label}>${trigger || html`<${Icon} n="more"/>`}</button>
-    <div className="menu" id=${id} ref=${box} popover="auto" role="menu" onKeyDown=${arrows}>${items.map((x, i) => (x ? html`<button type="button" role="menuitem" key=${i} disabled=${x.disabled} onClick=${() => { box.current.hidePopover(); x.run(); }}>${x.icon && html`<${Icon} n=${x.icon}/>`}<span>${x.label}</span>${x.tail && html`<span className="tail">${x.tail}</span>`}</button>` : html`<hr key=${i}/>`))}</div>`;
+  return html`<${React.Fragment}><button type="button" ref=${btn} className=${cx('btn', kind, size, !trigger && 'icon')} popovertarget=${id} aria-haspopup="menu" aria-label=${label}>${trigger || html`<${Icon} n="more"/>`}</button>
+    <div className="menu" id=${id} ref=${box} popover="auto" role="menu" onKeyDown=${arrows}>${items.map((x, i) => (x ? html`<button type="button" role="menuitem" key=${i} disabled=${x.disabled} onClick=${() => { box.current.hidePopover(); x.run(); }}>${x.icon && html`<${Icon} n=${x.icon}/>`}<span>${x.label}</span>${x.tail && html`<span className="tail">${x.tail}</span>`}</button>` : html`<hr key=${i}/>`))}</div><//>`;
 }
 
 // Dialog bawaan: fokus terkurung, Escape menutup. Menutup diberi animasi singkat.
@@ -220,7 +220,7 @@ function Modal({ kind = 'modal', onClose, label, children, locked }) {
     setTimeout(() => { shut = Date.now(); d.current?.close(); (after || onClose)(); }, 170);
   };
   useIsoLayoutEffect(() => {
-    const el = d.current, restoreTo = opener.current; el.showModal(); (el.querySelector('[autoFocus]') || el).focus({ preventScroll: true });
+    const el = d.current, restoreTo = opener.current; el.showModal(); const target = el.querySelector('[data-autofocus], [autofocus], input, select, textarea') || el.querySelector('button'); (target || el).focus({ preventScroll: true });
     return () => { el.close(); if (restoreTo?.isConnected) restoreTo.focus({ preventScroll: true }); };
   }, []);
   return html`<dialog className=${kind} ref=${d} tabIndex="-1" aria-label=${label} onCancel=${(e) => { e.preventDefault(); if (!locked) close(); }} onPointerDown=${(e) => { if (e.target === d.current && !locked) close(); }}>${typeof children === 'function' ? children(close) : children}</dialog>`;
@@ -269,8 +269,8 @@ const route = () => { const [, page = '', ...rest] = (typeof window === 'undefin
 function Pending() {
   const w = L.wait, r = mem.done && L.receipt(mem.done);
   const check = () => { const { h } = w; settle(); go(`#/tagihan/${h}`); bump(); };
-  return html`${w && html`<${Note} kind="bad" action=${html`<${Btn} size="sm" onClick=${check}>Periksa sekarang<//>`}><b>Rumah ${L.house(w.h).no}, ${rp(w.total)}: belum pasti tercatat.</b> Jangan terima uang lagi sebelum diperiksa.<//>`}
-    ${r && html`<${Note} kind="ok" action=${html`<${Btn} size="sm" kind="ghost" onClick=${() => { mem.done = null; bump(); }}>Tutup<//>`}><b>Rumah ${r.houseNo}: ${rp(r.total)} tercatat</b> pada <a className="link" href=${`#/kuitansi/${r.no}`}>kuitansi ${noText(r.no)}</a>.<//>`}`;
+  return html`<${React.Fragment}>${w && html`<${Note} kind="bad" action=${html`<${Btn} size="sm" onClick=${check}>Periksa sekarang<//>`}><b>Rumah ${L.house(w.h).no}, ${rp(w.total)}: belum pasti tercatat.</b> Jangan terima uang lagi sebelum diperiksa.<//>`}
+    ${r && html`<${Note} kind="ok" action=${html`<${Btn} size="sm" kind="ghost" onClick=${() => { mem.done = null; bump(); }}>Tutup<//>`}><b>Rumah ${r.houseNo}: ${rp(r.total)} tercatat</b> pada <a className="link" href=${`#/kuitansi/${r.no}`}>kuitansi ${noText(r.no)}</a>.<//>`}<//>`;
 }
 
 function Command({ onClose }) {
@@ -279,17 +279,18 @@ function Command({ onClose }) {
   const houses = t ? L.houses.filter((h) => hit(h, t)).sort((a, b) => (sameKey(b.no) === sameKey(t)) - (sameKey(a.no) === sameKey(t))).slice(0, 6).map((h) => ({ g: 'Rumah', icon: 'wallet', t: `${h.no} · ${h.name}`, s: L.state(h).due ? `Sisa ${rp(L.state(h).due)}` : houseStatus(h).text, to: `#/tagihan/${h.id}` })) : [];
   const slips = t ? [...L.receipts].reverse().filter((r) => hitSlip(r, t)).slice(0, 4).map((r) => ({ g: 'Kuitansi', icon: 'receipt', t: `${noText(r.no)} · ${r.name}`, s: rp(r.total), to: `#/kuitansi/${r.no}` })) : [];
   const list = [...houses, ...slips, ...pages.filter((p) => !t || match(p.t, t))], i = Math.min(at, list.length - 1);
-  useEffect(() => document.getElementById(`opt${i}`)?.scrollIntoView({ block: 'nearest' }), [i]);
+  useEffect(() => { document.getElementById(`opt${i}`)?.scrollIntoView({ block: 'nearest' }); }, [i]);
   return html`<${Modal} kind="modal cmd" label="Cari dan lompat" onClose=${onClose}>${(close) => {
     const pick = (x) => close(() => { onClose(); go(x.to); });
     const keys = (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setAt((i + 1) % (list.length || 1)); } else if (e.key === 'ArrowUp') { e.preventDefault(); setAt((i - 1 + list.length) % (list.length || 1)); } else if (e.key === 'Enter' && list[i] && !e.repeat) { e.preventDefault(); pick(list[i]); } };
-    return html`<div className="d-head"><${Icon} n="search"/><input className="grow" autoFocus aria-label="Cari rumah, nama, kuitansi, atau halaman" placeholder="Cari rumah, nama, kuitansi, atau halaman" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-activedescendant=${list[i] ? `opt${i}` : ''} value=${q} onInput=${(e) => { setQ(e.target.value); setAt(0); }} onKeyDown=${keys}/><kbd>Esc</kbd></div>
-      <div className="d-body" id="cmd-list" role="listbox" aria-label="Hasil">${list.length ? list.map((x, n) => html`${list[n - 1]?.g !== x.g && html`<h3 role="presentation">${x.g}</h3>`}<button type="button" className="opt" id=${`opt${n}`} role="option" tabIndex="-1" aria-selected=${n === i} onPointerMove=${() => setAt(n)} onClick=${() => pick(x)}><${Icon} n=${x.icon}/><span className="grow">${x.t}</span>${x.s && html`<small>${x.s}</small>`}</button>`) : html`<${Empty} title="Tidak ada yang cocok">Coba nomor rumah, nama kepala keluarga, atau nomor kuitansi.<//>`}</div>`;
+    return html`<${React.Fragment}><div className="d-head"><${Icon} n="search"/><input className="grow" autoFocus aria-label="Cari rumah, nama, kuitansi, atau halaman" placeholder="Cari rumah, nama, kuitansi, atau halaman" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-activedescendant=${list[i] ? `opt${i}` : ''} value=${q} onInput=${(e) => { setQ(e.target.value); setAt(0); }} onKeyDown=${keys}/><kbd>Esc</kbd></div>
+      <div className="d-body" id="cmd-list" role="listbox" aria-label="Hasil">${list.length ? list.map((x, n) => html`<${React.Fragment} key=${n}>${list[n - 1]?.g !== x.g && html`<h3 role="presentation">${x.g}</h3>`}<button type="button" className="opt" id=${`opt${n}`} role="option" tabIndex="-1" aria-selected=${n === i} onPointerMove=${() => setAt(n)} onClick=${() => pick(x)}><${Icon} n=${x.icon}/><span className="grow">${x.t}</span>${x.s && html`<small>${x.s}</small>`}</button><//>`) : html`<${Empty} title="Tidak ada yang cocok">Coba nomor rumah, nama kepala keluarga, atau nomor kuitansi.<//>`}</div><//>`;
   }}<//>`;
 }
 
 function App() {
-  const [, set] = useState(0), [at, setAt] = useState(route), [cmd, setCmd] = useState(false), [more, setMore] = useState(false);
+  const [, set] = useState(0), [at, setAt] = useState({ page: '', arg: null }), [cmd, setCmd] = useState(false), [more, setMore] = useState(false);
+  useIsoLayoutEffect(() => { setAt(route()); }, []);
   root = () => { save(); set((n) => n + 1); };
   useEffect(() => {
     const move = () => { setAt(route()); setMore(false); };
@@ -302,21 +303,21 @@ function App() {
   const Page = { '': Ringkasan, tagihan: Tagihan, warga: Warga, meter: Meter, kuitansi: Kuitansi, laporan: Laporan, pengaturan: Pengaturan }[page] || Ringkasan;
   const link = ([k, t, i]) => { const n = badge(k); return html`<a key=${k} href=${`#/${k}`} aria-current=${page === k ? 'page' : null}><${Icon} n=${i}/>${t}${n > 0 && html`<span className="n">${n}<span className="sr"> menunggu</span></span>`}</a>`; };
   const logo = html`<span className="logo" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="7" width="4" height="8" rx="1"/><rect x="6" y="1" width="4" height="14" rx="1"/><rect x="11" y="10" width="4" height="5" rx="1" opacity=".55"/></svg></span>`;
-  return html`<a className="lompat" href="#isi" onClick=${(e) => { e.preventDefault(); document.getElementById('isi').focus(); }}>Lompat ke isi</a>
+  return html`<${React.Fragment}><a className="lompat" href="#isi" onClick=${(e) => { e.preventDefault(); document.getElementById('isi').focus(); }}>Lompat ke isi</a>
     <div className="app">
       <aside className="side"><div className="org">${logo}<div className="grow"><b>${L.rt.name}</b><span>${L.rt.place}</span></div></div>
         <button type="button" className="cari" onClick=${() => setCmd(true)}><${Icon} n="search"/><span>Cari…</span><kbd>Ctrl K</kbd></button>
         <nav className="nav" aria-label="Utama">${NAV.map(link)}</nav>
         <div className="sisa"><p className="demo">Data rekaan, tersimpan di browser ini. <a className="link" href="/">Halaman depan</a></p><div className="me"><span className="avatar" aria-hidden="true">${L.rt.officer.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span><div className="grow"><b>${L.rt.officer}</b><div className="muted">Bendahara</div></div></div></div></aside>
       <div className="kolom">
-        <div className="top">${logo}<b>${L.rt.name}</b><${Btn} kind="ghost" icon="search" label="Cari" onClick=${() => setCmd(true)}/></div>
+        <header className="top">${logo}<b>${L.rt.name}</b><${Btn} kind="ghost" icon="search" label="Cari" onClick=${() => setCmd(true)}/></header>
         <main id="isi" tabIndex="-1"><div className="halaman" key=${page}><${Pending}/><${Page} arg=${arg}/></div></main>
       </div>
       <nav className="tabbar" aria-label="Utama (ponsel)">${[NAV[0], NAV[1], NAV[3], NAV[4]].map(([k, t, i]) => html`<a key=${k} href=${`#/${k}`} aria-current=${page === k ? 'page' : null}><${Icon} n=${i} s=${20}/>${t}</a>`)}<button type="button" aria-current=${['warga', 'laporan', 'pengaturan'].includes(page) ? 'page' : null} onClick=${() => setMore(true)}><${Icon} n="more" s=${20}/>Lainnya</button></nav>
     </div>
-    ${more && html`<${Modal} label="Menu lainnya" onClose=${() => setMore(false)}>${(close) => html`<${Head} title="Lainnya" sub=${`${L.rt.name} · ${L.rt.officer}`} onClose=${close}/><div className="d-body"><nav className="nav" aria-label="Lainnya">${[NAV[2], NAV[5], NAV[6]].map(link)}<a href="/"><${Icon} n="left"/>Halaman depan</a></nav></div>`}<//>`}
+    ${more && html`<${Modal} label="Menu lainnya" onClose=${() => setMore(false)}>${(close) => html`<${React.Fragment}><${Head} title="Lainnya" sub=${`${L.rt.name} · ${L.rt.officer}`} onClose=${close}/><div className="d-body"><nav className="nav" aria-label="Lainnya">${[NAV[2], NAV[5], NAV[6]].map(link)}<a href="/"><${Icon} n="left"/>Halaman depan</a></nav></div><//>`}<//>`}
     ${cmd && html`<${Command} onClose=${() => setCmd(false)}/>`}
-    <${Toasts}/>`;
+    <${Toasts}/><//>`;
 }
 
 // Ringkasan, Tagihan, dan Warga.
@@ -345,7 +346,7 @@ const EmptyStart = () => html`<section className="card"><${Empty} icon="users" t
 
 function Ringkasan() {
   const p = L.period;
-  if (!p) return html`<div className="kepala"><div><h1 id="judul" tabIndex="-1">Ringkasan</h1></div></div><${EmptyStart}/>`;
+  if (!p) return html`<${React.Fragment}><div className="kepala"><div><h1 id="judul" tabIndex="-1">Ringkasan</h1></div></div><${EmptyStart}/><//>`;
   const t = L.totals(p), arr = L.arrears(), old = arr.reduce((s, x) => s + x.s.lateDue, 0), month = monthOf(TODAY), bln = MONTHS[+p.slice(5) - 1];
   const unread = L.unread().length, can = L.houses.filter((h) => L.state(h).can.length).length, closable = L.closable, pct = t.billed ? Math.round((t.got / t.billed) * 100) : 0;
   const todo = [
@@ -356,7 +357,7 @@ function Ringkasan() {
   ].filter(Boolean);
   const months = [...new Set(L.periods.filter((m) => m <= month).concat(month))].slice(-6).map((m) => ({ k: m, t: MONTHS[+m.slice(5) - 1].slice(0, 3), full: periodName(m), v: L.cash(m).total }));
   const last = L.receipts.slice(-5).reverse();
-  return html`<div className="kepala"><div><h1 id="judul" tabIndex="-1">Ringkasan</h1><p>Tagihan ${periodName(p)} · hari ini ${dateText(TODAY)}</p></div>
+  return html`<${React.Fragment}><div className="kepala"><div><h1 id="judul" tabIndex="-1">Ringkasan</h1><p>Tagihan ${periodName(p)} · hari ini ${dateText(TODAY)}</p></div>
       <div className="row"><${Btn} icon="drop" href="#/meter">Isi meter<//><${Btn} kind="primary" icon="plus" onClick=${() => { mem.f = 'todo'; mem.q = ''; go('#/tagihan'); }}>Terima pembayaran<//></div></div>
     <section className="card hero" aria-label=${`Penagihan ${periodName(p)}`}>
       <div><p className="muted">Terkumpul untuk ${bln}</p><p className="big">${rp(t.got)}</p><p className="muted">dari <b className="num">${rp(t.billed)}</b> yang ditagih</p>
@@ -366,44 +367,44 @@ function Ringkasan() {
     <div className="cols"><div className="stack"><${Denah}/>
         <section className="card" aria-labelledby="h-in"><header><div><h2 id="h-in">Uang masuk per bulan</h2><p>Menurut bulan pembukuan. ${periodName(month)}: <b className="num">${rp(L.cash(month).total)}</b></p></div><${Btn} size="sm" href="#/laporan">Buka laporan<//></header><div className="isi"><${BarChart} data=${months} label="Uang masuk enam bulan terakhir" onPick=${(m) => { mem.lm = m; go('#/laporan'); }}/></div></section></div>
       <div className="stack"><section className="card" aria-labelledby="h-todo"><header><h2 id="h-todo">Perlu tindakan</h2></header>${todo.length ? html`<ul className="list">${todo.map(([i, a, b, run]) => html`<li key=${a}><button type="button" className="baris-link" onClick=${run}><${Icon} n=${i}/><span className="t"><span>${a}</span><small>${b}</small></span><${Icon} n="right"/></button></li>`)}</ul>` : html`<${Empty} icon="check" title="Semua beres">Tidak ada yang menunggu Anda.<//>`}</section>
-        <section className="card" aria-labelledby="h-last"><header><h2 id="h-last">Pembayaran terakhir</h2><a className="link" href="#/kuitansi">Semua</a></header><ul className="list">${last.map((r) => html`<li key=${r.no}><a className="baris-link" href=${`#/kuitansi/${r.no}`}><${Plate} no=${r.houseNo}/><span className="t"><span>${r.name}</span><small>${dateShort(r.on)} · ${noText(r.no)}${r.void ? ' · dibatalkan' : ''}</small></span>${r.void ? html`<s className="muted num">${rp(r.total)}</s>` : html`<b>${rp(r.total)}</b>`}</a></li>`)}</ul></section></div></div>`;
+        <section className="card" aria-labelledby="h-last"><header><h2 id="h-last">Pembayaran terakhir</h2><a className="link" href="#/kuitansi">Semua</a></header><ul className="list">${last.map((r) => html`<li key=${r.no}><a className="baris-link" href=${`#/kuitansi/${r.no}`}><${Plate} no=${r.houseNo}/><span className="t"><span>${r.name}</span><small>${dateShort(r.on)} · ${noText(r.no)}${r.void ? ' · dibatalkan' : ''}</small></span>${r.void ? html`<s className="muted num">${rp(r.total)}</s>` : html`<b>${rp(r.total)}</b>`}</a></li>`)}</ul></section></div></div><//>`;
 }
 
 /* ── Tagihan ── */
-const cell = (b) => { if (!b) return html`<span className="muted">–</span>`; const k = L.status(b); return k === 'meter' ? html`<span className="muted">menunggu meter</span>` : k === 'zero' ? html`<span className="muted">tidak ada</span>` : k === 'paid' ? html`<span className="muted" title="Lunas">${num(b.amount)} <span style=${{ color: "var(--ok)" }}>✓</span><span className="sr"> lunas</span></span>` : k === 'part' ? html`${num(L.left(b))}<span className="kecil">sisa dari ${num(b.amount)}</span>` : num(b.amount); };
+const cell = (b) => { if (!b) return html`<span className="muted">–</span>`; const k = L.status(b); return k === 'meter' ? html`<span className="muted">menunggu meter</span>` : k === 'zero' ? html`<span className="muted">tidak ada</span>` : k === 'paid' ? html`<span className="muted" title="Lunas">${num(b.amount)} <span style=${{ color: "var(--ok)" }}>✓</span><span className="sr"> lunas</span></span>` : k === 'part' ? html`<${React.Fragment}>${num(L.left(b))}<span className="kecil">sisa dari ${num(b.amount)}</span><//>` : num(b.amount); };
 
 function CreatePeriod({ p, onClose }) {
   const [err, setErr] = useState(''), houses = L.houses.filter((h) => h.active).length, dues = L.dues.filter((d) => d.active && d.rate > 0);
-  return html`<${Modal} label=${`Buat tagihan ${periodName(p)}`} onClose=${onClose}>${(close) => html`<${Head} title=${`Buat tagihan ${periodName(p)}`} onClose=${close}/><div className="d-body"><p>${houses} rumah aktif akan ditagih:</p><ul className="list card">${dues.map((d) => html`<li className="baris-link" key=${d.id}><span className="t">${d.name}</span><b>${d.unit ? `${rp(d.rate)} per ${d.unit}` : rp(d.rate)}</b></li>`)}</ul><p className="muted">Tagihan air dihitung setelah meter diisi. Selama belum ada meter atau pembayaran, bulan ini masih bisa diurungkan.</p>${err && html`<${Note} kind="bad">${err}<//>`}</div>
-    <div className="d-foot"><div className="acts"><${Btn} onClick=${() => close()}>Batal<//><${Btn} kind="primary" onClick=${() => { try { const n = L.createPeriod(p); bump(); close(); toast(`${num(n)} tagihan ${periodName(p)} dibuat.`); } catch (e) { setErr(e.message); } }}>Buat tagihan<//></div></div>`}<//>`;
+  return html`<${Modal} label=${`Buat tagihan ${periodName(p)}`} onClose=${onClose}>${(close) => html`<${React.Fragment}><${Head} title=${`Buat tagihan ${periodName(p)}`} onClose=${close}/><div className="d-body"><p>${houses} rumah aktif akan ditagih:</p><ul className="list card">${dues.map((d) => html`<li className="baris-link" key=${d.id}><span className="t">${d.name}</span><b>${d.unit ? `${rp(d.rate)} per ${d.unit}` : rp(d.rate)}</b></li>`)}</ul><p className="muted">Tagihan air dihitung setelah meter diisi. Selama belum ada meter atau pembayaran, bulan ini masih bisa diurungkan.</p>${err && html`<${Note} kind="bad">${err}<//>`}</div>
+    <div className="d-foot"><div className="acts"><${Btn} onClick=${() => close()}>Batal<//><${Btn} kind="primary" onClick=${() => { try { const n = L.createPeriod(p); bump(); close(); toast(`${num(n)} tagihan ${periodName(p)} dibuat.`); } catch (e) { setErr(e.message); } }}>Buat tagihan<//></div></div><//>`}<//>`;
 }
 
 function Tagihan({ arg }) {
   const [make, setMake] = useState(false), per = mem.p && L.periods.includes(mem.p) ? mem.p : L.period, house = arg && L.house(arg);
-  if (!per) return html`<div className="kepala"><div><h1 id="judul" tabIndex="-1">Tagihan</h1></div></div><${EmptyStart}/>`;
+  if (!per) return html`<${React.Fragment}><div className="kepala"><div><h1 id="judul" tabIndex="-1">Tagihan</h1></div></div><${EmptyStart}/><//>`;
   const l = queue(), t = L.totals(per), dues = L.dues.filter((d) => t.dues.some((x) => x.id === d.id)), wide = dues.length <= 4, q = mem.q.trim(), next = nextPeriod(L.newest), unbilled = L.unbilled().length;
   const states = L.houses.map((h) => L.state(h));
   const undo = () => { const p = L.newest; try { L.undoPeriod(p); mem.p = null; bump(); toast(`Tagihan ${periodName(p)} diurungkan.`); } catch (e) { toast(e.message); } };
-  return html`<div className="kepala"><div><h1 id="judul" tabIndex="-1">Tagihan</h1><p>${periodName(per)} · ${t.houses} rumah</p></div>
-      <div className="row"><${Menu} label="Pilih bulan tagihan" trigger=${html`<${Icon} n="calendar"/>${periodName(per)}<${Icon} n="down"/>`} items=${[...L.periods].reverse().map((p) => ({ label: periodName(p), tail: L.isClosed(p) ? 'buku ditutup' : p === L.period ? 'berjalan' : '', run: () => { mem.p = p; bump(); } }))}/>
+  return html`<${React.Fragment}><div className="kepala"><div><h1 id="judul" tabIndex="-1">Tagihan</h1><p>${periodName(per)} · ${t.houses} rumah</p></div>
+      <div className="row"><${Menu} label="Pilih bulan tagihan" trigger=${html`<${React.Fragment}><${Icon} n="calendar"/>${periodName(per)}<${Icon} n="down"/><//>`} items=${[...L.periods].reverse().map((p) => ({ label: periodName(p), tail: L.isClosed(p) ? 'buku ditutup' : p === L.period ? 'berjalan' : '', run: () => { mem.p = p; bump(); } }))}/>
         <${Menu} end label="Tindakan lain" items=${[{ icon: 'plus', label: `Buat tagihan ${periodName(next)}`, disabled: next > nextPeriod(monthOf(TODAY)), run: () => setMake(true) }, { icon: 'users', label: 'Tagihkan warga baru', tail: unbilled ? `${unbilled} rumah` : 'tidak ada', disabled: !unbilled, run: () => { const n = L.completePeriod(); bump(); toast(`${n} rumah ditambahkan ke tagihan.`); } }, null, { icon: 'x', label: `Urungkan ${periodName(L.newest)}`, disabled: !L.canUndo(L.newest), run: undo }]}/></div></div>
     <dl className="stats"><${Stat} label="Ditagih" value=${rp(t.billed)}/><${Stat} label="Terkumpul" value=${rp(t.got)}/><${Stat} label="Belum masuk" value=${rp(t.left)}/><${Stat} label="Rumah lunas" value=${`${t.houses - t.openHouses} / ${t.houses}`}/></dl>
     <section className="card" aria-label="Daftar tagihan">
       <div className="tools"><${Seg} label="Saring tagihan" value=${q ? null : mem.f} options=${FILTERS.map(([k, n, f]) => [k, n, states.filter(f).length])} onPick=${(k) => { mem.f = k; mem.q = ''; bump(); }}/>
         <div className="row"><label className="search"><span className="sr">Cari nomor rumah, nama, atau telepon</span><${Icon} n="search"/><input className="input" type="search" autoComplete="off" placeholder="Cari rumah atau nama" value=${mem.q} onInput=${(e) => { mem.q = e.target.value; bump(); }} onKeyDown=${(e) => { if (e.key === 'Enter' && q && l.length && (l.length === 1 || exact(l[0].h))) go(`#/tagihan/${l[0].h.id}`); if (e.key === 'Escape' && mem.q) { e.preventDefault(); mem.q = ''; bump(); } }}/></label>
-          <${Menu} end label="Urutkan" trigger=${html`Urut: ${mem.sort === 'due' ? 'sisa terbesar' : 'nomor rumah'}<${Icon} n="down"/>`} items=${[{ label: 'Nomor rumah', run: () => { mem.sort = 'no'; bump(); } }, { label: 'Sisa terbesar', run: () => { mem.sort = 'due'; bump(); } }]}/></div></div>
-      ${l.length ? html`<table className="tabel"><thead><tr><th scope="col">Rumah</th><th scope="col">Kepala keluarga</th>${wide ? dues.map((d) => html`<th scope="col" className="r" key=${d.id}>${d.name}</th>`) : html`<th scope="col" className="r">Iuran ${periodShort(per)}</th>`}<th scope="col">Status</th><th scope="col" className="r">Sisa semua bulan</th></tr></thead>
+          <${Menu} end label="Urutkan" trigger=${html`<${React.Fragment}>Urut: ${mem.sort === 'due' ? 'sisa terbesar' : 'nomor rumah'}<${Icon} n="down"/><//>`} items=${[{ label: 'Nomor rumah', run: () => { mem.sort = 'no'; bump(); } }, { label: 'Sisa terbesar', run: () => { mem.sort = 'due'; bump(); } }]}/></div></div>
+      ${l.length ? html`<${React.Fragment}><div className="tabel-wrap" role="region" aria-label="Tabel tagihan" tabIndex="0"><table className="tabel"><thead><tr><th scope="col">Rumah</th><th scope="col">Kepala keluarga</th>${wide ? dues.map((d) => html`<th scope="col" className="r" key=${d.id}>${d.name}</th>`) : html`<th scope="col" className="r">Iuran ${periodShort(per)}</th>`}<th scope="col">Status</th><th scope="col" className="r">Sisa semua bulan</th></tr></thead>
         <tbody>${l.map(({ h, s }) => { const bills = L.billsOf(h.id, per), st = houseStatus(h, s); return html`<tr key=${h.id} data-go aria-selected=${arg === h.id} onClick=${(e) => { if (!e.target.closest('a')) go(`#/tagihan/${h.id}`); }}>
           <td className="m-lead"><${Plate} no=${h.no}/></td>
           <td className="m-main"><a className="nama" href=${`#/tagihan/${h.id}`}>${h.name}</a><span className="kecil sm-only">${st.text}</span></td>
           ${wide ? dues.map((d) => html`<td className="r" key=${d.id}>${cell(bills.find((b) => b.d === d.id))}</td>`) : html`<td className="r">${rp(bills.reduce((a, b) => a + (b.amount || 0), 0))}<span className="kecil">${bills.filter((b) => b.amount && !L.left(b)).length} dari ${bills.filter((b) => b.amount).length} lunas</span></td>`}
           <td><${Pill} kind=${st.kind}>${st.text}<//></td>
-          <td className="r m-end">${s.due ? html`<b>${rp(s.due)}</b>` : html`<span className="muted">–</span>`}</td></tr>`; })}</tbody></table>
-        <p className="foot" role="status">${q ? `${plural(l.length, 'rumah')} cocok dari ${L.houses.length}` : COUNT[mem.f](l)}</p>`
+          <td className="r m-end">${s.due ? html`<b>${rp(s.due)}</b>` : html`<span className="muted">–</span>`}</td></tr>`; })}</tbody></table></div>
+        <p className="foot" role="status">${q ? `${plural(l.length, 'rumah')} cocok dari ${L.houses.length}` : COUNT[mem.f](l)}</p><//>`
       : html`<${Empty} title=${q ? `Tidak ada rumah yang cocok dengan “${q}”` : 'Tidak ada rumah di saringan ini'} action=${html`<${Btn} onClick=${() => { mem.q = ''; mem.f = 'all'; bump(); }}>Tampilkan semua rumah<//>`}>Coba nomor rumah, nama, atau empat angka telepon.<//>`}
     </section>
     ${make && html`<${CreatePeriod} p=${next} onClose=${() => setMake(false)}/>`}
-    ${house && html`<${PaySheet} key=${house.id} h=${house}/>`}`;
+    ${house && html`<${PaySheet} key=${house.id} h=${house}/>`}<//>`;
 }
 
 /* ── Warga ── */
@@ -420,7 +421,7 @@ function HouseForm({ h, onClose, onSaved }) {
 
 function HouseSheet({ h }) {
   const [edit, setEdit] = useState(false), s = L.state(h), st = houseStatus(h, s), slips = L.receipts.filter((r) => r.h === h.id).reverse(), open = [...s.open];
-  return html`<${Modal} kind="sheet" label=${`Rumah ${h.no}, ${h.name}`} onClose=${() => go('#/warga')}>${(close) => html`<${Head} lead=${html`<${Plate} no=${h.no} lg/>`} title=${h.name} sub=${h.phone || 'Telepon belum diisi'} onClose=${close}/>
+  return html`<${Modal} kind="sheet" label=${`Rumah ${h.no}, ${h.name}`} onClose=${() => go('#/warga')}>${(close) => html`<${React.Fragment}><${Head} lead=${html`<${Plate} no=${h.no} lg/>`} title=${h.name} sub=${h.phone || 'Telepon belum diisi'} onClose=${close}/>
     <div className="d-body">
       <div className="row"><${Pill} kind=${h.active ? st.kind : 'none'}>${h.active ? st.text : 'Tidak aktif'}<//><span className="grow"></span><${Btn} size="sm" onClick=${() => setEdit(true)}>Ubah data<//></div>
       <dl className="stats"><${Stat} label="Harus dibayar" value=${rp(s.due)}/><${Stat} label="Kuitansi berlaku" value=${slips.filter((r) => !r.void).length}/></dl>
@@ -428,21 +429,21 @@ function HouseSheet({ h }) {
       <section className="card"><header><h2>Riwayat kuitansi</h2></header>${slips.length ? html`<ul className="list">${slips.map((r) => html`<li key=${r.no}><a className="baris-link" href=${`#/kuitansi/${r.no}`}><span className="t"><span className="mono">${noText(r.no)}</span><small>${dateText(r.on)}${r.void ? ' · dibatalkan' : ''}</small></span><b className=${r.void ? 'muted' : ''}>${rp(r.total)}</b><${Icon} n="right"/></a></li>`)}</ul>` : html`<p className="foot">Belum pernah membayar.</p>`}</section>
     </div>
     <div className="d-foot"><div className="acts"><${Btn} kind="primary" size="lg" disabled=${!s.can.length} href=${s.can.length ? `#/tagihan/${h.id}` : undefined}>${s.can.length ? `Terima pembayaran` : 'Tidak ada yang bisa dibayar'}<//></div></div>
-    ${edit && html`<${HouseForm} h=${h} onClose=${() => setEdit(false)} onSaved=${() => toast('Data warga disimpan.')}/>`}`}<//>`;
+    ${edit && html`<${HouseForm} h=${h} onClose=${() => setEdit(false)} onSaved=${() => toast('Data warga disimpan.')}/>`}<//>`}<//>`;
 }
 
 function Warga({ arg }) {
   const house = arg && arg !== 'baru' && L.house(arg), q = mem.wq.trim();
   const F = [['active', 'Aktif', (h) => h.active], ['off', 'Tidak aktif', (h) => !h.active], ['all', 'Semua', () => true]];
   const pick = F.find((f) => f[0] === mem.wf) || F[2], l = L.houses.filter((h) => (q ? hit(h, q) : pick[2](h)));
-  return html`<div className="kepala"><div><h1 id="judul" tabIndex="-1">Warga</h1><p>${L.houses.filter((h) => h.active).length} rumah aktif</p></div><${Btn} kind="primary" icon="plus" href="#/warga/baru">Tambah warga<//></div>
+  return html`<${React.Fragment}><div className="kepala"><div><h1 id="judul" tabIndex="-1">Warga</h1><p>${L.houses.filter((h) => h.active).length} rumah aktif</p></div><${Btn} kind="primary" icon="plus" href="#/warga/baru">Tambah warga<//></div>
     <section className="card" aria-label="Daftar warga"><div className="tools"><${Seg} label="Saring warga" value=${q ? null : mem.wf} options=${F.map(([k, n, f]) => [k, n, L.houses.filter(f).length])} onPick=${(k) => { mem.wf = k; mem.wq = ''; bump(); }}/>
       <label className="search"><span className="sr">Cari warga</span><${Icon} n="search"/><input className="input" type="search" autoComplete="off" placeholder="Cari rumah, nama, telepon" value=${mem.wq} onInput=${(e) => { mem.wq = e.target.value; bump(); }}/></label></div>
-      ${l.length ? html`<table className="tabel"><thead><tr><th scope="col">Rumah</th><th scope="col">Kepala keluarga</th><th scope="col">Telepon</th><th scope="col">Status</th><th scope="col" className="r">Harus dibayar</th></tr></thead><tbody>${l.map((h) => { const s = L.state(h), st = houseStatus(h, s); return html`<tr key=${h.id} data-go aria-selected=${arg === h.id} onClick=${(e) => { if (!e.target.closest('a')) go(`#/warga/${h.id}`); }}>
-        <td className="m-lead"><${Plate} no=${h.no}/></td><td className="m-main"><a className="nama" href=${`#/warga/${h.id}`}>${h.name}</a><span className="kecil sm-only">${h.active ? st.text : 'Tidak aktif'}</span></td><td className="mono">${h.phone || '–'}</td><td><${Pill} kind=${h.active ? st.kind : 'none'}>${h.active ? st.text : 'Tidak aktif'}<//></td><td className="r m-end">${s.due ? rp(s.due) : html`<span className="muted">–</span>`}</td></tr>`; })}</tbody></table><p className="foot" role="status">${plural(l.length, 'rumah')}</p>`
+      ${l.length ? html`<${React.Fragment}><div className="tabel-wrap" role="region" aria-label="Tabel warga" tabIndex="0"><table className="tabel"><thead><tr><th scope="col">Rumah</th><th scope="col">Kepala keluarga</th><th scope="col">Telepon</th><th scope="col">Status</th><th scope="col" className="r">Harus dibayar</th></tr></thead><tbody>${l.map((h) => { const s = L.state(h), st = houseStatus(h, s); return html`<tr key=${h.id} data-go aria-selected=${arg === h.id} onClick=${(e) => { if (!e.target.closest('a')) go(`#/warga/${h.id}`); }}>
+        <td className="m-lead"><${Plate} no=${h.no}/></td><td className="m-main"><a className="nama" href=${`#/warga/${h.id}`}>${h.name}</a><span className="kecil sm-only">${h.active ? st.text : 'Tidak aktif'}</span></td><td className="mono">${h.phone || '–'}</td><td><${Pill} kind=${h.active ? st.kind : 'none'}>${h.active ? st.text : 'Tidak aktif'}<//></td><td className="r m-end">${s.due ? rp(s.due) : html`<span className="muted">–</span>`}</td></tr>`; })}</tbody></table></div><p className="foot" role="status">${plural(l.length, 'rumah')}</p><//>`
       : html`<${Empty} icon="users" title=${L.houses.length ? 'Tidak ada warga yang cocok' : 'Belum ada warga'} action=${html`<${Btn} href="#/warga/baru" icon="plus">Tambah warga<//>`}>${L.houses.length ? 'Periksa ejaan nama atau nomor rumah.' : 'Data rumah menjadi dasar setiap tagihan.'}<//>`}</section>
     ${arg === 'baru' && html`<${HouseForm} onClose=${() => go('#/warga')} onSaved=${(id) => { toast('Warga ditambahkan.'); go(`#/warga/${id}`); }}/>`}
-    ${house && html`<${HouseSheet} key=${house.id} h=${house}/>`}`;
+    ${house && html`<${HouseSheet} key=${house.id} h=${house}/>`}<//>`;
 }
 
 // Pembayaran, kuitansi, meter, laporan, pengaturan.
@@ -482,14 +483,14 @@ function PaySheet({ h }) {
   useEffect(() => () => { mem.note = null; mem.was = null; }, []);
   const at = no ? 2 : step === 'periksa' ? 1 : 0;
   const issued = (r) => { mem.fresh = null; setNo(r.no); setStep('isi'); bump(); };
-  return html`<${Modal} kind="sheet" label=${`Pembayaran rumah ${h.no}`} locked=${sending} onClose=${() => go('#/tagihan')}>${(close) => html`
+  return html`<${Modal} kind="sheet" label=${`Pembayaran rumah ${h.no}`} locked=${sending} onClose=${() => go('#/tagihan')}>${(close) => html`<${React.Fragment}>
     <${Head} lead=${html`<${Plate} no=${h.no} lg/>`} title=${h.name} sub=${h.phone} onClose=${close}>
-      ${at === 0 && html`<${Btn} kind="ghost" size="sm" icon="left" label="Rumah sebelumnya di daftar" disabled=${!prev} onClick=${() => go(`#/tagihan/${prev.id}`)}/><${Btn} kind="ghost" size="sm" icon="right" label="Rumah berikutnya di daftar" disabled=${!next} onClick=${() => go(`#/tagihan/${next.id}`)}/>`}<//>
+      ${at === 0 && html`<${React.Fragment}><${Btn} kind="ghost" size="sm" icon="left" label="Rumah sebelumnya di daftar" disabled=${!prev} onClick=${() => go(`#/tagihan/${prev.id}`)}/><${Btn} kind="ghost" size="sm" icon="right" label="Rumah berikutnya di daftar" disabled=${!next} onClick=${() => go(`#/tagihan/${next.id}`)}/><//>`}<//>
     <${Steps} n=${at}/>
     ${no ? html`<${Issued} r=${L.receipt(no)} h=${h} next=${after && after.id !== h.id ? after : null} again=${() => { setNo(null); setStep('isi'); }} close=${close}/>`
     : step === 'periksa' ? html`<${Review} pay=${pay} onBack=${() => setStep('isi')} onDone=${issued}/>`
     : st.kind === 'unsure' ? html`<div className="d-body langkah"><${Note} kind="bad"><b>${rp(L.wait.total)} belum pasti tercatat.</b> Jangan terima uang lagi. Tagihan rumah ini terkunci sampai diperiksa.<//><${Btn} kind="primary" size="lg" onClick=${() => { const r = settle(); if (r) issued(r); }}>Periksa sekarang<//></div>`
-    : html`<${Entry} h=${h} pay=${pay} onNext=${() => setStep('periksa')}/>`}`}<//>`;
+    : html`<${Entry} h=${h} pay=${pay} onNext=${() => setStep('periksa')}/>`}<//>`}<//>`;
 }
 
 function Entry({ h, pay, onNext, autoFocus = true }) {
@@ -533,7 +534,7 @@ function Review({ pay, onBack, onDone }) {
   const [rest] = useState(() => ({ n: pay.rest.reduce((a, r) => a + (r.left || 0), 0), t: restText(pay.rest) }));
   const needReason = late && phase === 'ready' && err;
   useEffect(() => { if (needReason) document.getElementById('telat')?.focus(); }, [needReason]);
-  return html`<div className="d-body langkah">
+  return html`<${React.Fragment}><div className="d-body langkah">
       ${err && !needReason && html`<${Note} kind="bad">${err}<//>`}
       ${pay.warn.map((w) => html`<${Note} kind="warn" key=${w}>${w}<//>`)}
       <div className="sunk"><${Paper} draft r=${{ ...snap, items: snap.items }}/></div>
@@ -544,17 +545,17 @@ function Review({ pay, onBack, onDone }) {
       ${late && html`<${Field} id="telat" label=${`Buku ${periodName(monthOf(pay.d.on))} sudah ditutup. Mengapa terlambat dicatat?`} error=${needReason ? err : ''} hint="Uang ini dibukukan di bulan berjalan."><textarea className="input" id="telat" value=${pay.d.late} disabled=${phase !== 'ready'} aria-invalid=${!!needReason} onInput=${(e) => { x.clearErr(); pay.setLate(e.target.value); }}></textarea><//>`}
       <div className="acts">${phase === 'unsure' ? html`<${Btn} kind="primary" size="lg" onClick=${() => { const r = settle(); if (r) onDone(r); else onBack(); }}>Periksa sekarang<//>`
         : phase === 'refused' ? html`<${Btn} kind="primary" size="lg" onClick=${onBack}>Periksa lagi tagihannya<//>`
-        : html`<${Btn} size="lg" disabled=${phase === 'sending'} onClick=${() => { if (Date.now() - born.current > 450) onBack(); }}>Ubah<//><${Btn} kind="primary" size="lg" disabled=${!x.armed || phase !== 'ready'} aria-busy=${phase === 'sending'} onClick=${x.send}>${phase === 'sending' ? 'Mencatat…' : `Terima ${rp(snap.total)}`}<//>`}</div></div>`;
+        : html`<${React.Fragment}><${Btn} size="lg" disabled=${phase === 'sending'} onClick=${() => { if (Date.now() - born.current > 450) onBack(); }}>Ubah<//><${Btn} kind="primary" size="lg" disabled=${!x.armed || phase !== 'ready'} aria-busy=${phase === 'sending'} onClick=${x.send}>${phase === 'sending' ? 'Mencatat…' : `Terima ${rp(snap.total)}`}<//><//>`}</div></div><//>`;
 }
 
 function Issued({ r, h, next, again, close }) {
   const armed = useArmed(), rest = owed(h), due = L.state(h).due;
-  return html`<div className="d-body langkah">
+  return html`<${React.Fragment}><div className="d-body langkah">
       <div className="done" role="status"><span className="tick"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span><div><h2>${rp(r.total)} tercatat</h2><p className="muted">Kuitansi ${noText(r.no)} untuk rumah ${r.houseNo}</p></div></div>
       <div className="sunk"><${Paper} r=${r}/></div><${SlipActions} r=${r}/>
       <p className="muted">${rest.length ? html`Rumah ${h.no} masih terutang ${due ? html`<b className="num">${rp(due)}</b>: ` : ''}${brief(rest)}.` : `Rumah ${h.no} sekarang lunas.`}</p></div>
     <div className="d-foot"><div className="acts">${rest.length > 0 ? html`<${Btn} size="lg" onClick=${again}>Bayar lagi<//>` : html`<${Btn} size="lg" onClick=${() => close()}>Selesai<//>`}
-      ${next && html`<${Btn} kind="primary" size="lg" aria-disabled=${!armed} onClick=${() => { if (armed) go(`#/tagihan/${next.id}`); }}>Lanjut ke rumah ${next.no}<//>`}</div></div>`;
+      ${next && html`<${Btn} kind="primary" size="lg" aria-disabled=${!armed} onClick=${() => { if (armed) go(`#/tagihan/${next.id}`); }}>Lanjut ke rumah ${next.no}<//>`}</div></div><//>`;
 }
 
 /* ── Kuitansi ── */
@@ -576,24 +577,24 @@ function DateDialog({ r, onClose }) {
 }
 function ReceiptSheet({ r }) {
   const [dlg, setDlg] = useState(null), h = L.house(r.h), rest = owed(h), stuck = L.isClosed(r.booked) || r.late;
-  return html`<${Modal} kind="sheet" label=${`Kuitansi ${noText(r.no)}`} onClose=${() => go('#/kuitansi')}>${(close) => html`<${Head} title=${`Kuitansi ${noText(r.no)}`} sub=${`${r.name} · rumah ${r.houseNo}`} onClose=${close}><${Pill} kind=${r.void ? 'void' : 'paid'}>${r.void ? 'Dibatalkan' : 'Berlaku'}<//><//>
+  return html`<${Modal} kind="sheet" label=${`Kuitansi ${noText(r.no)}`} onClose=${() => go('#/kuitansi')}>${(close) => html`<${React.Fragment}><${Head} title=${`Kuitansi ${noText(r.no)}`} sub=${`${r.name} · rumah ${r.houseNo}`} onClose=${close}><${Pill} kind=${r.void ? 'void' : 'paid'}>${r.void ? 'Dibatalkan' : 'Berlaku'}<//><//>
     <div className="d-body">
       ${r.void && html`<${Note} kind="warn">${rest.length ? html`Rumah ${r.houseNo} kini terutang: ${brief(rest)}.` : `Rumah ${r.houseNo} tidak punya tagihan terbuka.`} ${rest.length > 0 && html`<a className="link" href=${`#/tagihan/${r.h}`}>Terima pembayaran</a>`}<//>`}
       <div className="sunk"><${Paper} r=${r}/></div><${SlipActions} r=${r}/></div>
     ${!r.void && html`<div className="d-foot">${stuck && html`<p className="hint">Buku ${periodName(r.booked)} sudah ditutup, jadi tanggalnya terkunci.</p>`}<div className="acts"><${Btn} disabled=${stuck} onClick=${() => setDlg('date')}>Ubah tanggal<//><span className="grow"></span><${Btn} kind="danger" onClick=${() => setDlg('void')}>Batalkan kuitansi<//></div></div>`}
-    ${dlg === 'void' && html`<${VoidDialog} r=${r} onClose=${() => setDlg(null)}/>`}${dlg === 'date' && html`<${DateDialog} r=${r} onClose=${() => setDlg(null)}/>`}`}<//>`;
+    ${dlg === 'void' && html`<${VoidDialog} r=${r} onClose=${() => setDlg(null)}/>`}${dlg === 'date' && html`<${DateDialog} r=${r} onClose=${() => setDlg(null)}/>`}<//>`}<//>`;
 }
 function Kuitansi({ arg }) {
   const F = [['all', 'Semua', () => true], ['ok', 'Berlaku', (r) => !r.void], ['void', 'Dibatalkan', (r) => !!r.void]];
   const [max, setMax] = useState(40), q = mem.rq.trim(), all = [...L.receipts].reverse(), l = all.filter((r) => (q ? hitSlip(r, q) : (F.find((f) => f[0] === mem.rf) || F[0])[2](r))), one = arg && L.receipt(+arg);
-  return html`<div className="kepala"><div><h1 id="judul" tabIndex="-1">Kuitansi</h1><p>${plural(all.length, 'kuitansi')}, nomor berlanjut dan tidak pernah dipakai ulang</p></div></div>
+  return html`<${React.Fragment}><div className="kepala"><div><h1 id="judul" tabIndex="-1">Kuitansi</h1><p>${plural(all.length, 'kuitansi')}, nomor berlanjut dan tidak pernah dipakai ulang</p></div></div>
     <section className="card" aria-label="Daftar kuitansi"><div className="tools"><${Seg} label="Saring kuitansi" value=${q ? null : mem.rf} options=${F.map(([k, n, f]) => [k, n, all.filter(f).length])} onPick=${(k) => { mem.rf = k; mem.rq = ''; setMax(40); bump(); }}/>
       <label className="search"><span className="sr">Cari kuitansi</span><${Icon} n="search"/><input className="input" type="search" autoComplete="off" placeholder="Cari nomor, rumah, nama" value=${mem.rq} onInput=${(e) => { mem.rq = e.target.value; setMax(40); bump(); }}/></label></div>
-      ${l.length ? html`<table className="tabel"><thead><tr><th scope="col">Nomor</th><th scope="col">Diterima dari</th><th scope="col">Tanggal</th><th scope="col">Untuk</th><th scope="col">Status</th><th scope="col" className="r">Jumlah</th></tr></thead><tbody>${l.slice(0, max).map((r) => html`<tr key=${r.no} data-go aria-selected=${arg === String(r.no)} onClick=${(e) => { if (!e.target.closest('a')) go(`#/kuitansi/${r.no}`); }}>
-        <td className="m-lead"><a className="mono link" href=${`#/kuitansi/${r.no}`}>${noText(r.no)}</a></td><td className="m-main"><span className="nama">${r.name}</span><span className="kecil">Rumah ${r.houseNo}<span className="sm-only">${dateShort(r.on)}${r.void ? ' · dibatalkan' : ''}</span></span></td><td>${dateText(r.on)}</td><td className="muted">${[...new Set(r.items.map((x) => periodShort(x.p)))].join(', ')}</td><td><${Pill} kind=${r.void ? 'void' : 'paid'}>${r.void ? 'Dibatalkan' : 'Berlaku'}<//></td><td className="r m-end">${r.void ? html`<s>${rp(r.total)}</s>` : html`<b>${rp(r.total)}</b>`}</td></tr>`)}</tbody></table>
-        <p className="foot" role="status">${Math.min(max, l.length)} dari ${plural(l.length, 'kuitansi')} ${l.length > max && html`<button type="button" className="link" onClick=${() => setMax(max + 40)}>Tampilkan 40 lagi</button>`}</p>`
+      ${l.length ? html`<${React.Fragment}><div className="tabel-wrap" role="region" aria-label="Tabel kuitansi" tabIndex="0"><table className="tabel"><thead><tr><th scope="col">Nomor</th><th scope="col">Diterima dari</th><th scope="col">Tanggal</th><th scope="col">Untuk</th><th scope="col">Status</th><th scope="col" className="r">Jumlah</th></tr></thead><tbody>${l.slice(0, max).map((r) => html`<tr key=${r.no} data-go aria-selected=${arg === String(r.no)} onClick=${(e) => { if (!e.target.closest('a')) go(`#/kuitansi/${r.no}`); }}>
+        <td className="m-lead"><a className="mono link" href=${`#/kuitansi/${r.no}`}>${noText(r.no)}</a></td><td className="m-main"><span className="nama">${r.name}</span><span className="kecil">Rumah ${r.houseNo}<span className="sm-only">${dateShort(r.on)}${r.void ? ' · dibatalkan' : ''}</span></span></td><td>${dateText(r.on)}</td><td className="muted">${[...new Set(r.items.map((x) => periodShort(x.p)))].join(', ')}</td><td><${Pill} kind=${r.void ? 'void' : 'paid'}>${r.void ? 'Dibatalkan' : 'Berlaku'}<//></td><td className="r m-end">${r.void ? html`<s>${rp(r.total)}</s>` : html`<b>${rp(r.total)}</b>`}</td></tr>`)}</tbody></table></div>
+        <p className="foot" role="status">${Math.min(max, l.length)} dari ${plural(l.length, 'kuitansi')} ${l.length > max && html`<button type="button" className="link" onClick=${() => setMax(max + 40)}>Tampilkan 40 lagi</button>`}</p><//>`
       : html`<${Empty} icon="receipt" title=${all.length ? 'Tidak ada kuitansi yang cocok' : 'Belum ada kuitansi'} action=${all.length ? html`<${Btn} onClick=${() => { mem.rq = ''; mem.rf = 'all'; bump(); }}>Tampilkan semua<//>` : html`<${Btn} href="#/tagihan">Buka tagihan<//>`}>${all.length ? 'Periksa nomor atau nama.' : 'Kuitansi terbit setiap kali pembayaran dicatat.'}<//>`}</section>
-    ${one && html`<${ReceiptSheet} key=${one.no} r=${one}/>`}`;
+    ${one && html`<${ReceiptSheet} key=${one.no} r=${one}/>`}<//>`;
 }
 
 /* ── Meter air ── */
@@ -637,46 +638,46 @@ function Meter({ arg }) {
   useEffect(() => { if (target && target.close === null) { setTab('todo'); setQ(''); setTimeout(() => { const el = document.querySelector(`[data-row="${arg}"] [data-meter]`); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); }, 30); } }, [arg, target]);
   // Setelah tersimpan, fokus pindah ke baris berikutnya supaya bisa terus mengetik.
   const next = (id) => { const i = todo.findIndex((b) => b.id === id), n = todo[i + 1] || todo[i - 1]; if (n) setTimeout(() => document.querySelector(`[data-row="${n.id}"] [data-meter]`)?.focus(), 30); };
-  if (!water.length) return html`<div className="kepala"><div><h1 id="judul" tabIndex="-1">Meter air</h1></div></div><section className="card"><${Empty} icon="drop" title="Belum ada meter" action=${html`<${Btn} href="#/pengaturan">Atur iuran<//>`}>Meter muncul setelah tagihan air dibuat.<//></section>`;
-  return html`<div className="kepala"><div><h1 id="judul" tabIndex="-1">Meter air</h1><p>${periodName(month)} · ${filled.length} dari ${water.length} rumah terisi</p></div></div>
+  if (!water.length) return html`<${React.Fragment}><div className="kepala"><div><h1 id="judul" tabIndex="-1">Meter air</h1></div></div><section className="card"><${Empty} icon="drop" title="Belum ada meter" action=${html`<${Btn} href="#/pengaturan">Atur iuran<//>`}>Meter muncul setelah tagihan air dibuat.<//></section><//>`;
+  return html`<${React.Fragment}><div className="kepala"><div><h1 id="judul" tabIndex="-1">Meter air</h1><p>${periodName(month)} · ${filled.length} dari ${water.length} rumah terisi</p></div></div>
     <${Bar} v=${filled.length} of=${water.length} label=${`${filled.length} dari ${water.length} meter terisi`}/>
     <section className="card" aria-label="Pencatatan meter"><div className="tools"><${Seg} label="Saring meter" value=${tab} options=${[['todo', 'Belum diisi', unread.length], ['done', 'Sudah diisi', filled.length]]} onPick=${setTab}/>
       <label className="search"><span className="sr">Cari rumah</span><${Icon} n="search"/><input className="input" type="search" autoComplete="off" placeholder="Cari rumah atau nama" value=${q} onInput=${(e) => setQ(e.target.value)}/></label></div>
-      ${tab === 'todo' ? (todo.length ? html`<div>${todo.map((b) => html`<${MeterRow} key=${b.id} b=${b} focus=${b.id === arg} onSaved=${next}/>`)}</div><p className="foot">Ketik angka akhir, lalu tekan Enter. Fokus pindah ke rumah berikutnya.</p>` : html`<${Empty} icon="check" title=${q ? 'Tidak ada yang cocok' : 'Semua meter terisi'} action=${html`<${Btn} href="#/tagihan">Lanjut ke tagihan<//>`}>${q ? 'Periksa nomor rumah.' : 'Tagihan air bulan ini sudah bisa dibayar.'}<//>`)
-      : done.length ? html`<table className="tabel"><thead><tr><th scope="col">Rumah</th><th scope="col">Kepala keluarga</th><th scope="col" className="r">Awal</th><th scope="col" className="r">Akhir</th><th scope="col" className="r">Pemakaian</th><th scope="col" className="r">Tagihan</th><th scope="col"><span className="sr">Tindakan</span></th></tr></thead><tbody>${done.map((b) => { const h = L.house(b.h); return html`<tr key=${b.id} data-go onClick=${() => go(`#/meter/${b.id}`)}><td className="m-lead"><${Plate} no=${h.no}/></td><td className="m-main"><span className="nama">${h.name}</span><span className="kecil sm-only">${billNote(b)}</span></td><td className="r">${num(b.open)}</td><td className="r">${num(b.close)}</td><td className="r">${num(b.close - b.open)} ${b.unit}</td><td className="r m-end"><b>${rp(b.amount)}</b></td><td className="right"><a className="btn sm ghost" href=${`#/meter/${b.id}`} onClick=${(e) => e.stopPropagation()}>${b.paid ? html`<${Icon} n="lock"/>Terkunci` : 'Betulkan'}</a></td></tr>`; })}</tbody></table>`
+      ${tab === 'todo' ? (todo.length ? html`<${React.Fragment}><div>${todo.map((b) => html`<${MeterRow} key=${b.id} b=${b} focus=${b.id === arg} onSaved=${next}/>`)}</div><p className="foot">Ketik angka akhir, lalu tekan Enter. Fokus pindah ke rumah berikutnya.</p><//>` : html`<${Empty} icon="check" title=${q ? 'Tidak ada yang cocok' : 'Semua meter terisi'} action=${html`<${Btn} href="#/tagihan">Lanjut ke tagihan<//>`}>${q ? 'Periksa nomor rumah.' : 'Tagihan air bulan ini sudah bisa dibayar.'}<//>`)
+      : done.length ? html`<div className="tabel-wrap" role="region" aria-label="Tabel meter" tabIndex="0"><table className="tabel"><thead><tr><th scope="col">Rumah</th><th scope="col">Kepala keluarga</th><th scope="col" className="r">Awal</th><th scope="col" className="r">Akhir</th><th scope="col" className="r">Pemakaian</th><th scope="col" className="r">Tagihan</th><th scope="col"><span className="sr">Tindakan</span></th></tr></thead><tbody>${done.map((b) => { const h = L.house(b.h); return html`<tr key=${b.id} data-go onClick=${() => go(`#/meter/${b.id}`)}><td className="m-lead"><${Plate} no=${h.no}/></td><td className="m-main"><span className="nama">${h.name}</span><span className="kecil sm-only">${billNote(b)}</span></td><td className="r">${num(b.open)}</td><td className="r">${num(b.close)}</td><td className="r">${num(b.close - b.open)} ${b.unit}</td><td className="r m-end"><b>${rp(b.amount)}</b></td><td className="right"><a className="btn sm ghost" href=${`#/meter/${b.id}`} onClick=${(e) => e.stopPropagation()}>${b.paid ? html`<${Icon} n="lock"/>Terkunci` : 'Betulkan'}</a></td></tr>`; })}</tbody></table></div>`
       : html`<${Empty} icon="drop" title="Belum ada yang diisi">Meter yang tersimpan muncul di sini.<//>`}</section>
-    ${fix && html`<${FixDialog} key=${fix.id} b=${fix} onClose=${() => go('#/meter')}/>`}`;
+    ${fix && html`<${FixDialog} key=${fix.id} b=${fix} onClose=${() => go('#/meter')}/>`}<//>`;
 }
 
 /* ── Laporan & Tutup Buku ── */
 function CloseDialog({ p, onClose }) {
   const [err, setErr] = useState(''), [seen, setSeen] = useState(false), armed = useArmed(), x = L.cash(p), left = L.totals(p).left;
-  return html`<${Modal} label=${`Tutup buku ${periodName(p)}`} onClose=${onClose}>${(close) => html`<${Head} title=${`Tutup buku ${periodName(p)}?`} onClose=${close}/><div className="d-body">
+  return html`<${Modal} label=${`Tutup buku ${periodName(p)}`} onClose=${onClose}>${(close) => html`<${React.Fragment}><${Head} title=${`Tutup buku ${periodName(p)}?`} onClose=${close}/><div className="d-body">
       <dl className="stats"><${Stat} label="Uang masuk" value=${rp(x.total)}/><${Stat} label="Kuitansi" value=${x.n}/></dl>
       ${left > 0 && html`<p className="muted">Tagihan ${periodName(p)} yang belum dibayar, ${rp(left)}, tetap bisa ditagih sesudahnya.</p>`}
       <${Note} kind="warn">Buku yang sudah ditutup <b>tidak bisa dibuka lagi</b>. Koreksi sesudahnya tercatat di bulan berjalan.<//>
       <label className="row" style=${{ flexWrap: "nowrap", alignItems: "flex-start" }}><input type="checkbox" className="check" checked=${seen} onChange=${(e) => setSeen(e.target.checked)}/><span>Saya sudah mencocokkan uang dengan jumlah di atas.</span></label>
       ${err && html`<${Note} kind="bad">${err}<//>`}</div>
-    <div className="d-foot"><div className="acts"><${Btn} onClick=${() => close()}>Belum<//><${Btn} kind="primary" disabled=${!seen || !armed} onClick=${() => { try { L.closeBook(p); bump(); close(); toast(`Buku ${periodName(p)} ditutup.`); } catch (e) { setErr(e.message); } }}>Tutup buku<//></div></div>`}<//>`;
+    <div className="d-foot"><div className="acts"><${Btn} onClick=${() => close()}>Belum<//><${Btn} kind="primary" disabled=${!seen || !armed} onClick=${() => { try { L.closeBook(p); bump(); close(); toast(`Buku ${periodName(p)} ditutup.`); } catch (e) { setErr(e.message); } }}>Tutup buku<//></div></div><//>`}<//>`;
 }
 function Laporan({ arg }) {
   const now = monthOf(TODAY), months = [...new Set([...L.periods.filter((m) => m <= now), ...L.receipts.map((r) => r.booked), now])].sort();
   const m = mem.lm && months.includes(mem.lm) ? mem.lm : arg === 'tutup' && L.closable ? L.closable : now, [dlg, setDlg] = useState(false);
   useEffect(() => { if (arg === 'tutup') { mem.lm = null; if (L.closable) setDlg(true); bump(); } }, [arg]);
-  if (!L.periods.length) return html`<div className="kepala"><div><h1 id="judul" tabIndex="-1">Laporan</h1></div></div><${EmptyStart}/>`;
+  if (!L.periods.length) return html`<${React.Fragment}><div className="kepala"><div><h1 id="judul" tabIndex="-1">Laporan</h1></div></div><${EmptyStart}/><//>`;
   const x = L.cash(m), t = L.periods.includes(m) ? L.totals(m) : null, closed = L.closes.find((c) => c.p === m), arr = L.arrears().sort((a, b) => b.s.lateDue - a.s.lateDue);
   const days = x.days.map((d) => ({ k: d.at, t: String(+d.at.slice(8)), full: `${dateText(d.at)}, ${d.n} kuitansi`, v: d.total }));
-  return html`<div className="kepala"><div><h1 id="judul" tabIndex="-1">Laporan</h1><p>${periodName(m)} · ${closed ? `ditutup ${dateText(closed.at)}` : 'belum ditutup'}</p></div>
-      <div className="row"><${Menu} label="Pilih bulan laporan" trigger=${html`<${Icon} n="calendar"/>${periodName(m)}<${Icon} n="down"/>`} items=${[...months].reverse().map((v) => ({ label: periodName(v), tail: L.isClosed(v) ? 'ditutup' : v === now ? 'berjalan' : 'terbuka', run: () => { mem.lm = v; bump(); } }))}/></div></div>
+  return html`<${React.Fragment}><div className="kepala"><div><h1 id="judul" tabIndex="-1">Laporan</h1><p>${periodName(m)} · ${closed ? `ditutup ${dateText(closed.at)}` : 'belum ditutup'}</p></div>
+      <div className="row"><${Menu} label="Pilih bulan laporan" trigger=${html`<${React.Fragment}><${Icon} n="calendar"/>${periodName(m)}<${Icon} n="down"/><//>`} items=${[...months].reverse().map((v) => ({ label: periodName(v), tail: L.isClosed(v) ? 'ditutup' : v === now ? 'berjalan' : 'terbuka', run: () => { mem.lm = v; bump(); } }))}/></div></div>
     <dl className="stats"><${Stat} label="Uang masuk" value=${rp(x.total)} sub="menurut bulan pembukuan"/><${Stat} label="Kuitansi berlaku" value=${x.n}/><${Stat} label="Dibatalkan" value=${x.voided}/><${Stat} label="Koreksi bulan lalu" value=${rp(x.fix ? -x.fix : 0)}/></dl>
     <section className="card" aria-labelledby="h-tutup"><header><div><h2 id="h-tutup">Tutup buku</h2><p>${closed ? `Ditutup ${closed.by} pada ${dateText(closed.at)}: ${rp(closed.total)}, ${closed.n} kuitansi.` : m === now ? 'Bulan berjalan baru bisa ditutup setelah bulannya lewat.' : m === L.closable ? 'Siap ditutup. Cocokkan dulu uang dengan angka di atas.' : L.closable ? `Tutup ${periodName(L.closable)} dahulu.` : 'Belum bisa ditutup.'}</p></div>
       ${closed ? html`<${Pill} kind="paid">Sudah ditutup<//>` : m === L.closable ? html`<${Btn} kind="primary" icon="lock" onClick=${() => setDlg(true)}>Tutup buku ${periodName(m)}<//>` : L.closable ? html`<${Btn} onClick=${() => { mem.lm = L.closable; bump(); }}>Buka ${periodName(L.closable)}<//>` : html`<${Pill}>Terbuka<//>`}</header></section>
     <div className="cols"><div className="stack">
         <section className="card" aria-labelledby="h-hari"><header><h2 id="h-hari">Uang masuk per tanggal terima</h2></header><div className="isi">${days.length ? html`<${BarChart} data=${days} label=${`Uang masuk per tanggal, ${periodName(m)}`}/>` : html`<${Empty} icon="chart" title="Belum ada uang masuk">Pembayaran bulan ini akan muncul di sini.<//>`}</div></section>
-        ${t && html`<section className="card" aria-labelledby="h-iuran"><header><div><h2 id="h-iuran">Tagihan ${periodName(m)} per iuran</h2><p>Dihitung dari tagihan bulan itu, kapan pun dibayar.</p></div></header><table className="tabel"><thead><tr><th scope="col">Iuran</th><th scope="col" className="r">Ditagih</th><th scope="col" className="r">Diterima</th><th scope="col" className="r">Belum</th></tr></thead><tbody>${t.dues.map((d) => html`<tr key=${d.id}><td className="m-main"><span className="nama">${d.name}</span><span className="kecil">${d.n} dari ${d.of} lunas</span></td><td className="r">${rp(d.billed)}</td><td className="r">${rp(d.got)}</td><td className="r m-end"><b>${rp(d.left)}</b></td></tr>`)}<tr><td className="m-main"><b>Jumlah</b></td><td className="r">${rp(t.billed)}</td><td className="r">${rp(t.got)}</td><td className="r m-end"><b>${rp(t.left)}</b></td></tr></tbody></table></section>`}
+        ${t && html`<section className="card" aria-labelledby="h-iuran"><header><div><h2 id="h-iuran">Tagihan ${periodName(m)} per iuran</h2><p>Dihitung dari tagihan bulan itu, kapan pun dibayar.</p></div></header><div className="tabel-wrap" role="region" aria-label="Tabel tagihan per iuran" tabIndex="0"><table className="tabel"><thead><tr><th scope="col">Iuran</th><th scope="col" className="r">Ditagih</th><th scope="col" className="r">Diterima</th><th scope="col" className="r">Belum</th></tr></thead><tbody>${t.dues.map((d) => html`<tr key=${d.id}><td className="m-main"><span className="nama">${d.name}</span><span className="kecil">${d.n} dari ${d.of} lunas</span></td><td className="r">${rp(d.billed)}</td><td className="r">${rp(d.got)}</td><td className="r m-end"><b>${rp(d.left)}</b></td></tr>`)}<tr><td className="m-main"><b>Jumlah</b></td><td className="r">${rp(t.billed)}</td><td className="r">${rp(t.got)}</td><td className="r m-end"><b>${rp(t.left)}</b></td></tr></tbody></table></div></section>`}
       </div>
       <section className="card" aria-labelledby="h-tunggak"><header><div><h2 id="h-tunggak">Tunggakan saat ini</h2><p>${arr.length ? `${arr.length} rumah, ${rp(arr.reduce((s, a) => s + a.s.lateDue, 0))}` : 'Tidak ada tunggakan'}</p></div></header>${arr.length ? html`<ul className="list">${arr.map(({ h, s }) => html`<li key=${h.id}><a className="baris-link" href=${`#/tagihan/${h.id}`}><${Plate} no=${h.no}/><span className="t"><span>${h.name}</span><small>${lateMonths(s)}${s.meter ? ' · meter belum diisi' : ''}</small></span>${s.lateDue ? html`<b>${rp(s.lateDue)}</b>` : html`<span className="muted">menunggu meter</span>`}</a></li>`)}</ul>` : html`<${Empty} icon="check" title="Semua tepat waktu">Belum ada tagihan yang lewat jatuh tempo.<//>`}</section></div>
-    ${dlg && L.closable && html`<${CloseDialog} p=${L.closable} onClose=${() => { setDlg(false); if (arg === 'tutup') go('#/laporan'); }}/>`}`;
+    ${dlg && L.closable && html`<${CloseDialog} p=${L.closable} onClose=${() => { setDlg(false); if (arg === 'tutup') go('#/laporan'); }}/>`}<//>`;
 }
 
 /* ── Pengaturan ── */
@@ -707,11 +708,11 @@ function Demo() {
 }
 function Pengaturan({ arg }) {
   const [dlg, setDlg] = useState(null), tab = arg || 'iuran';
-  return html`<div className="kepala"><div><h1 id="judul" tabIndex="-1">Pengaturan</h1><p>Iuran, profil RT, dan data demo</p></div></div>
+  return html`<${React.Fragment}><div className="kepala"><div><h1 id="judul" tabIndex="-1">Pengaturan</h1><p>Iuran, profil RT, dan data demo</p></div></div>
     <div><${Seg} label="Bagian pengaturan" value=${tab} options=${[['iuran', 'Iuran & tarif'], ['profil', 'Profil RT'], ['demo', 'Data demo']]} onPick=${(k) => go(`#/pengaturan/${k}`)}/></div>
     ${tab === 'profil' ? html`<${Profile}/>` : tab === 'demo' ? html`<${Demo}/>` : html`<section className="card"><header><div><h2>Iuran & tarif</h2><p>Iuran nonaktif tidak ikut di tagihan bulan baru.</p></div><${Btn} icon="plus" size="sm" onClick=${() => setDlg({})}>Tambah iuran<//></header>
       ${L.dues.length ? html`<ul className="list">${L.dues.map((d) => html`<li className="baris-link" key=${d.id}><span className="t"><span>${d.name}</span><small>${d.unit ? `Dari meter, per ${d.unit}` : 'Tetap tiap bulan'}</small></span><b>${rp(d.rate)}</b><${Pill} kind=${d.active ? 'paid' : 'none'}>${d.active ? 'Aktif' : 'Nonaktif'}<//><${Btn} size="sm" label=${`Ubah ${d.name}`} onClick=${() => setDlg({ d })}>Ubah<//></li>`)}</ul>` : html`<${Empty} icon="wallet" title="Belum ada iuran">Tambahkan iuran sebelum membuat tagihan.<//>`}</section>`}
-    ${dlg && html`<${DueDialog} d=${dlg.d} onClose=${() => setDlg(null)}/>`}`;
+    ${dlg && html`<${DueDialog} d=${dlg.d} onClose=${() => setDlg(null)}/>`}<//>`;
 }
 
 
@@ -734,13 +735,13 @@ const rumahNo = (no) => L.houses.find((h) => h.no === no);
 function Coba() {
   const h = rumahNo('33'), pay = payOf(h), [step, setStep] = useState('isi'), box = useRef(), lastStep = useRef(step);
   useEffect(() => { if (lastStep.current === step) return; lastStep.current = step; box.current.focus({ preventScroll: true }); box.current.scrollIntoView({ block: 'nearest' }); }, [step]);
-  return html`<div className="d-head" key="head" ref=${box} tabIndex="-1" style=${{ outline: "none" }}><${Plate} no=${h.no} lg/><div className="grow"><h2>${h.name}</h2><p>${step === 'isi' ? 'Terima pembayaran' : 'Pratinjau kuitansi'}</p></div></div>
+  return html`<${React.Fragment}><div className="d-head" key="head" ref=${box} tabIndex="-1" style=${{ outline: "none" }}><${Plate} no=${h.no} lg/><div className="grow"><h2>${h.name}</h2><p>${step === 'isi' ? 'Terima pembayaran' : 'Pratinjau kuitansi'}</p></div></div>
     ${step === 'isi' ? html`<${Entry} key="entry" h=${h} pay=${pay} autoFocus=${false} onNext=${() => setStep('periksa')}/>`
-    : html`<div key="draft" className="d-body langkah"><div className="sunk"><${Paper} draft r=${pay.draft()}/></div></div><div key="actions" className="d-foot"><p className="hint">Di halaman ini tidak ada yang dicatat.</p><div className="acts"><${Btn} size="lg" onClick=${() => setStep('isi')}>Ubah<//><${Btn} kind="primary" size="lg" href=${`${DEMO}#/tagihan/${h.id}`}>Buka rumah 33 di demo<//></div></div>`}`;
+    : html`<div key="draft" className="d-body langkah"><div className="sunk"><${Paper} draft r=${pay.draft()}/></div></div><div key="actions" className="d-foot"><p className="hint">Di halaman ini tidak ada yang dicatat.</p><div className="acts"><${Btn} size="lg" onClick=${() => setStep('isi')}>Ubah<//><${Btn} kind="primary" size="lg" href=${`${DEMO}#/tagihan/${h.id}`}>Buka rumah 33 di demo<//></div></div>`}<//>`;
 }
 function Kertas() {
   const batal = L.receipts.find((r) => r.void), dua = L.receipts.find((r) => new Set(r.items.map((x) => x.p)).size > 1);
-  return html`<${Paper} r=${dua}/><${Paper} r=${batal}/>`;
+  return html`<${React.Fragment}><${Paper} r=${dua}/><${Paper} r=${batal}/><//>`;
 }
 function ContohMeter() {
   const [last, setLast] = useState(null), l = L.unread().slice(0, 2), b = last && L.bills.find((x) => x.id === last);
@@ -801,9 +802,49 @@ export function PreviewLanding() {
     window.addEventListener('hashchange', onHash);
     const eligible = window.matchMedia('(min-width: 64em) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
     let lenis = null;
+    const findTarget = (hash) => {
+      try { return document.getElementById(decodeURIComponent(hash.slice(1))); } catch { return null; }
+    };
+    const onNativeScroll = () => {
+      if (lenis && Math.abs(window.scrollY - lenis.animatedScroll) > 1.5) lenis.reset();
+    };
+    const onAnchorClick = (event) => {
+      if (!lenis || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const anchor = event.composedPath().find((node) => node instanceof HTMLAnchorElement && node.href);
+      if (!anchor || anchor.hasAttribute('download') || (anchor.target && anchor.target !== '_self')) return;
+      const url = new URL(anchor.href);
+      if (url.origin !== location.origin || url.pathname !== location.pathname || !url.hash) return;
+      const target = findTarget(url.hash);
+      if (!target) return;
+      event.preventDefault();
+      lenis.reset();
+      if (target.hasAttribute('tabindex')) target.focus({ preventScroll: true });
+      lenis.scrollTo(target, { offset: 0 });
+      if (location.hash !== url.hash) history.pushState(null, '', url.hash);
+    };
+    const onPop = () => { lenis?.reset(); };
+    const onAnchorHash = () => {
+      if (!lenis || !location.hash) return;
+      const target = findTarget(location.hash);
+      if (!target) return;
+      lenis.reset();
+      lenis.scrollTo(target, { offset: 0 });
+    };
     const updateLenis = () => {
-      if (eligible.matches && !lenis) lenis = new Lenis({ autoRaf: true, lerp: .14, anchors: { offset: 0 } });
-      else if (!eligible.matches && lenis) { lenis.destroy(); lenis = null; }
+      if (eligible.matches && !lenis) {
+        lenis = new Lenis({ autoRaf: true, lerp: .14, anchors: false });
+        window.addEventListener('scroll', onNativeScroll, { passive: true });
+        document.addEventListener('click', onAnchorClick);
+        window.addEventListener('popstate', onPop);
+        window.addEventListener('hashchange', onAnchorHash);
+      } else if (!eligible.matches && lenis) {
+        window.removeEventListener('scroll', onNativeScroll);
+        document.removeEventListener('click', onAnchorClick);
+        window.removeEventListener('popstate', onPop);
+        window.removeEventListener('hashchange', onAnchorHash);
+        lenis.destroy();
+        lenis = null;
+      }
     };
     eligible.addEventListener('change', updateLenis);
     updateLenis();
@@ -814,6 +855,10 @@ export function PreviewLanding() {
       motion.removeEventListener('change', syncMotion);
       menu?.removeEventListener('click', closeMenu);
       eligible.removeEventListener('change', updateLenis);
+      window.removeEventListener('scroll', onNativeScroll);
+      document.removeEventListener('click', onAnchorClick);
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('hashchange', onAnchorHash);
       reveal.disconnect();
       sections.disconnect();
       lenis?.destroy();

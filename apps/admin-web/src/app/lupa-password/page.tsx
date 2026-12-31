@@ -6,6 +6,7 @@ import { DemoNotice, PublicCard } from '@/components/PublicCard';
 import { Alert, Button, Input } from '@/components/ui';
 import { useForgotPassword } from '@/hooks/useAccount';
 import { getErrorMessage, isDemo } from '@/lib/axios';
+import { isValidEmail } from '@/lib/validation';
 
 export default function LupaPasswordPage() {
   return isDemo ? <DemoLupaPassword /> : <LupaPasswordForm />;
@@ -30,6 +31,14 @@ function LupaPasswordForm() {
     e.preventDefault();
     if (submitting.current || forgot.isPending) return;
     setError(null);
+    if (!email.trim()) {
+      setError('Email wajib diisi');
+      return;
+    }
+    if (!isValidEmail(email)) {
+      setError('Format email tidak valid');
+      return;
+    }
     submitting.current = true;
     try {
       const result = await forgot.mutateAsync({ email });
@@ -56,7 +65,7 @@ function LupaPasswordForm() {
 
   return (
     <PublicCard title="Lupa password" description="Atur ulang password akun RT-Billing">
-      <form onSubmit={onSubmit}>
+      <form onSubmit={onSubmit} noValidate>
         <p className="mb-4 text-sm text-text-secondary">
           Masukkan email akun RT-Billing Anda. Kami akan mengirim link untuk membuat password baru.
         </p>

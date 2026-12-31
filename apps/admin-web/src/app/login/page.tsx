@@ -28,6 +28,10 @@ export default function LoginPage() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!username.trim() || !password) {
+      setError('Email atau nama pengguna dan password wajib diisi');
+      return;
+    }
     try {
       const result = await login.mutateAsync({ username, password });
       queryClient.clear();
@@ -49,7 +53,7 @@ export default function LoginPage() {
 
   return (
     <PublicCard title="RT-Billing Admin" description="Masuk untuk mengelola iuran warga.">
-      <form onSubmit={onSubmit}>
+      <form onSubmit={onSubmit} noValidate>
         <label htmlFor="username" className="mb-1.5 block text-sm font-medium text-text-secondary">
           Email atau nama pengguna
         </label>

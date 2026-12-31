@@ -111,7 +111,7 @@ function DashboardContent() {
 
       <GettingStarted />
 
-      <section aria-label="Ringkasan pembayaran" className="space-y-3">
+      <section className="space-y-3">
         <QueryStatus
           label="KPI"
           query={dashboard}

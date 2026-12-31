@@ -539,3 +539,35 @@ Bingkai demo menampilkan tautan ke tampilan aktif di desktop. Tab pertama menuju
 Build produksi mode demo lulus (16 halaman statis). Chrome pada /benchmark/ mencakup navigasi, menu sentuh, perpindahan tampilan, draf, meter, filter denah, FAQ, keyboard, Lenis, reduced motion dan CTA. Lebar 320–1440 px tidak meluber. Screenshot di docs/audit/2026-12-31-frontend-redesign/product-led/ dan subfolder polish/. Dashboard desktop dan mobile identik dengan acuan.
 
 Temuan terpisah pada dashboard demo saat membuka /dashboard/#/tagihan/h5 langsung. React melaporkan ketidakcocokan hidrasi karena rute hash berbeda dari HTML ringkasan statis, kemudian dialog rumah 5 terbuka. Kode dashboard tidak diubah.
+
+## Stabilisasi frontend 2026-12-31 (RTBI-39)
+
+Audit dan stabilisasi frontend pada branch `feat/frontend-redesign` (PR #26) tanpa mengubah backend, Prisma, SQLite, atau aturan bisnis. Identitas Modern Product-Led SaaS, struktur landing, dan dashboard tetap.
+
+### Perbaikan utama
+
+- Landing produksi: tautan gambar produk mendapat `aria-label` dan gambar dekoratif memakai `alt=""`, menghapus kontrol tanpa nama pada `public.spec.ts`.
+- `PreviewRuntime.jsx`: handler anchor Lenis kini memakai `lenis.reset()`, `scrollTo`, `pushState`, rekonsiliasi scroll native, serta `popstate`/`hashchange`; fokus target ber-`tabindex` dipertahankan sehingga tautan lompat tetap memindahkan fokus. Hydrasi rute hash dashboard demo tidak lagi memicu ketidakcocokan (state awal kosong lalu `useIsoLayoutEffect`), command palette tidak lagi mengembalikan Promise `scrollIntoView`, dan Modal memfokuskan field pertama dengan benar.
+- Aksesibilitas: `.top` menjadi `<header>`, lima tabel dibungkus region `.tabel-wrap` yang dapat digulir dan difokuskan, label landmark ganda pada dashboard dihapus, dan peringatan key React dari fragmen multi-root `htm` dibersihkan.
+- Responsif dan reflow: tombol, baris, kepala halaman, alat tabel, field, dan aksi kaki dialog boleh menyusut dan membungkus; tabel mendapat wadah gulir horizontal; gambar produk mobile memesan rasio. Overflow 1024/1280 px dan reflow 200% pada 320 px hilang.
+- Mode demo: `DemoRoute` mengarahkan `/households`, `/invoices`, `/ledger`, dan `/pengaturan` ke tampilan dashboard demo yang sesuai. `SmoothScroll` tidak lagi membuat Lenis ganda di `/benchmark/`.
+- Validasi: login, daftar, lupa password, dan ganti email memakai pesan Indonesia yang konsisten lewat `isValidEmail` sebelum memanggil API.
+- Playwright pratinjau: opsi `reducedMotion` dipindah ke `contextOptions` agar emulasi gerak berkurang benar-benar aktif.
+
+### Tes dan verifikasi
+
+- Tes baru: `apps/admin-web/tests/stabilization.spec.ts` (20 tes) dan `apps/admin-web/tests/preview/stabilization.spec.ts` (20 tes) mencakup axe WCAG 2.2 AA, lebar 320 sampai 1440 px, reflow 200%, tautan lompat, Lenis tunggal, validasi formulir, command palette, kuitansi, warga, iuran, tutup buku, simulasi gangguan, data kosong/besar, dan pengalihan rute demo.
+- `npm run typecheck`: lulus. `npm run lint`: lulus tanpa peringatan.
+- `npm test`: lulus. Unit admin-web 3/3, Playwright utama 106 lulus, onboarding e2e 2 lulus, API 86 lulus, Python 4 lulus.
+- Playwright pratinjau: 28 lulus.
+- Build produksi dan demo: keduanya mengekspor 16 halaman statis. First Load JS `/` 144 kB (produksi) dan 143 kB (demo); `/dashboard` 264 kB (produksi) dan 260 kB (demo); bersama 87,3 kB.
+- Audit sebelum/sesudah: produksi 0 pelanggaran axe, 0 overflow, 0 reflow; demo turun dari 13 halaman dengan pelanggaran axe, 1 overflow, 4 reflow, dan 56 entri error konsol menjadi 0 semuanya. Audit ekspor statis juga 0 axe, 0 overflow, 0 reflow, dan 0 error konsol (kecuali halaman 404 dan fixture API pada harness).
+- Pemeriksaan browser langsung pada ekspor statis lulus untuk menu, FAQ, anchor dan tombol kembali, pembayaran contoh, meter, denah, dialog, command palette, navigasi seluler, dan reduced motion.
+- Render sebelum/sesudah: 31 dari 46 identik; 13 tampilan dashboard demo hanya berbeda karena indikator error overlay Next dev hilang; satu render landing 320 px menunjukkan tombol dashboard kini muat dalam satu baris; dua render login berbeda 5 dan 11 piksel pada anti-aliasing garis kartu.
+
+### Batasan
+
+- `npm run test:acceptance` belum dijalankan karena Podman tidak tersedia di perangkat ini.
+- Pengujian browser hanya Chromium 1260; WebKit tidak tersedia.
+- Backend belum diaudit; belum ada klaim siap produksi. Deploy Vercel tetap membutuhkan `NEXT_PUBLIC_API_URL` HTTPS.
+- Preload ketiga font global dan chunk pratinjau pada dashboard produksi dicatat sebagai peluang optimasi lanjutan, belum diubah agar tidak menimbulkan regresi visual.

@@ -141,9 +141,9 @@ export function Hero() {
             <div className="demo-window">
               {mounted && <iframe ref={frame} onLoad={syncView} title="Dashboard interaktif RT Billing" src="/dashboard/" />}
             </div>
-          </> : <a className="product-image" href="/login/">
+          </> : <a className="product-image" href="/login/" aria-label="Ringkasan demo dengan data rekaan. Masuk ke RT Billing">
             <picture><source media="(max-width: 767px)" srcSet="/preview/dashboard-mobile.webp" width="780" height="1240"/>
-              <Image src="/preview/dashboard-desktop.webp" alt="Ringkasan demo dengan data rekaan. Masuk ke RT Billing" width={2560} height={1520} priority/>
+              <Image src="/preview/dashboard-desktop.webp" alt="" width={2560} height={1520} priority/>
             </picture>
           </a>}
         </div>

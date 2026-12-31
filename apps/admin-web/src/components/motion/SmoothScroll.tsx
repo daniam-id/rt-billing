@@ -7,7 +7,7 @@ import { resetWindowScroll, startSmoothScroll, stopSmoothScroll } from '@/lib/sm
 
 export function SmoothScroll() {
   const pathname = usePathname();
-  const useAdminScroll = !isDemo && pathname !== '/';
+  const useAdminScroll = !isDemo && pathname !== '/' && pathname !== '/benchmark' && pathname !== '/benchmark/';
 
   useEffect(() => {
     if (!useAdminScroll) return;
