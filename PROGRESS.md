@@ -638,3 +638,10 @@ Aksesibilitas dan best-practices 1,0 pada semua 24 run; LCP/TBT single-run `meas
 - `npm run test:acceptance` belum dijalankan karena Podman tidak tersedia.
 - Pengujian lintas browser hanya Chromium 1260 dan Firefox 1589; WebKit tidak terpasang dan pengujian screen reader native tidak dilakukan.
 - Deploy Vercel tetap membutuhkan origin HTTPS `NEXT_PUBLIC_API_URL`/`NEXT_PUBLIC_SITE_URL`; tidak ada deploy, migrasi, atau merge pada pekerjaan ini.
+
+### Tindak lanjut tinjauan (RTBI-42)
+
+- **RTBI-42-01 (P2, diperbaiki):** `src/app/not-found.tsx` memakai `prefetch={false}` pada tautan `href="/"`. Pemeriksaan `href="/"` di halaman aktual menunjukkan `PublicCard` sudah `prefetch={false}` dan tidak ada `<Link href="/">` lain di luar runtime pratinjau demo. Build produksi menyertakan `"prefetch":false` pada payload 404; muat `/tidak-ada/` di ekspor statis: 18 → 15 permintaan, subresource 290.425 → 253.862 B (-36.563 B), JS 234.231 → 199.587 B, tanpa permintaan chunk pratinjau `(preview)/page`, `374-…` (34.233 B), atau `/index.txt?_rsc`. Tautan tetap menavigasi ke `/` dan landing tampil. Ringkasan bundle per rute tidak berubah untuk 13 rute pada kedua mode; build produksi dan demo tetap mengekspor 15 rute di keluaran Next (13 berkas HTML).
+- **RTBI-42-02 (P3, dicatat):** render `app-login-*.png` pada set RTBI-41 memakai fixture token sehingga mengalihkan ke dashboard; baseline RTBI-39 juga sama. Tidak ada perubahan produk; tangkapan auth tanpa token oleh peninjau 8/8 identik. Baseline render berikutnya harus menangkap halaman auth tanpa fixture auth.
+- **RTBI-42-03 (P3, batasan diketahui):** belum ada tes otomatis untuk pemisahan build-mode (produksi `/dashboard` tanpa runtime pratinjau, `/login` tanpa prefetch landing); bukti berasal dari build, laporan bundle, dan pengukuran jaringan. Harness baru tidak dibuat pada tahap ini.
+- **Verifikasi ulang:** typecheck dan lint lulus; build produksi dan demo lulus; `playwright test tests/stabilization.spec.ts tests/public.spec.ts` 33/33 lulus (Chromium 1260, 1,9m).
