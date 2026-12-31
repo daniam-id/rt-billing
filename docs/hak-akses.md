@@ -34,7 +34,7 @@ Status: **rancangan, belum diimplementasikan.** Tidak ada perubahan backend, ske
 2. **Otorisasi di backend.** Setiap endpoint memeriksa peran dan `rtId` dari database, bukan dari klien. Antarmuka hanya menyembunyikan tombol.
 3. **Isolasi antar-RT.** Data RT lain tidak dapat dibaca atau diubah, termasuk lewat ID yang ditebak. Balasan untuk ID RT lain sama dengan ID yang tidak ada: 404.
 4. **Pencatatan tindakan sensitif.** Pelaku, waktu, tindakan, dan alasan dicatat untuk: Tutup Buku, pembatalan, koreksi tanggal terima, pencatatan pembayaran, dan perubahan peran. Catatan tidak dapat diubah atau dihapus.
-5. **Pencabutan segera.** Peran yang dicabut berlaku pada permintaan berikutnya, tidak menunggu token habis.
+5. **Pencabutan segera.** Peran yang dicabut berlaku pada permintaan berikutnya, tidak menunggu token habis. Akun harus bisa dinonaktifkan; sesudahnya sesi lama dan pemulihan kata sandi tidak berlaku.
 
 ## Kondisi awal yang berbeda
 
@@ -54,10 +54,11 @@ Usulan bentuk data, belum final:
 - Pengguna dengan dua peran dapat melakukan fungsi kedua peran, tidak lebih.
 - Jejak audit mencatat pelaku dan waktu untuk setiap tindakan sensitif.
 - Peran yang dicabut tidak dapat memanggil endpoint setelah permintaan berikutnya.
+- Akun yang dinonaktifkan ditolak di semua endpoint dan tidak bisa memulihkan kata sandi.
 
 ## Pertanyaan terbuka
 
-Prinsip tiga peran sudah disetujui. Delapan hal berikut belum. Rekomendasi adalah usulan perancang; keputusan tetap pada pemilik dan pengurus RT.
+Prinsip tiga peran sudah disetujui. Delapan hal berikut belum. Rekomendasi adalah usulan perancang; keputusan tetap pada pemilik dan pengurus RT. Tiap butir diputuskan sendiri-sendiri.
 
 ### 1. Apakah Tutup Buku perlu persetujuan kedua dari Ketua RT?
 
@@ -68,6 +69,8 @@ Prinsip tiga peran sudah disetujui. Delapan hal berikut belum. Rekomendasi adala
 
 Alasan: peran Ketua RT yang disetujui adalah baca saja.
 
+**Keputusan pemilik:** belum.
+
 ### 2. Siapa yang boleh memberi dan mencabut peran?
 
 | Pilihan | Konsekuensi |
@@ -75,12 +78,16 @@ Alasan: peran Ketua RT yang disetujui adalah baca saja.
 | **Hanya Admin (rekomendasi)** | Satu pintu, mudah diaudit. Bila satu-satunya Admin pergi, perlu pemulihan oleh pengelola aplikasi. |
 | Admin dan Ketua RT | Tidak bergantung pada satu orang. Ketua RT bisa memberi dirinya hak tulis, jadi batas baca saja tidak berarti. |
 
+**Keputusan pemilik:** belum.
+
 ### 3. Bolehkah pencatat membatalkan pembayarannya sendiri?
 
 | Pilihan | Konsekuensi |
 |---|---|
 | **Boleh, dengan alasan wajib (rekomendasi)** | Salah catat cepat dibetulkan. Risiko: uang diterima lalu dibatalkan diam-diam. Pengaman: pembatalan tidak menghapus riwayat, nomor tidak dipakai ulang, dan Ketua RT melihatnya di jejak audit. |
 | Harus orang lain | Pemisahan tugas lebih kuat. RT dengan satu bendahara tidak bisa membetulkan apa pun tanpa Admin. |
+
+**Keputusan pemilik:** belum.
 
 ### 4. Bolehkah satu pengguna mengelola lebih dari satu RT?
 
@@ -91,6 +98,8 @@ Alasan: peran Ketua RT yang disetujui adalah baca saja.
 
 Tabel `RtMembership` yang diusulkan bisa menampung keduanya, jadi pilihan pertama tidak menutup jalan ke yang kedua.
 
+**Keputusan pemilik:** belum.
+
 ### 5. Data warga apa yang terlihat oleh Ketua RT?
 
 | Pilihan | Konsekuensi |
@@ -99,12 +108,16 @@ Tabel `RtMembership` yang diusulkan bisa menampung keduanya, jadi pilihan pertam
 | Hanya angka ringkasan | Paling terlindung. Ketua RT tidak bisa menindaklanjuti tunggakan. |
 | Semua data | Paling sederhana dibuat. Data pribadi terbuka melebihi kebutuhan peran. |
 
+**Keputusan pemilik:** belum.
+
 ### 6. Siapa yang boleh mengubah tarif iuran?
 
 | Pilihan | Konsekuensi |
 |---|---|
 | **Admin dan Bendahara, dengan tarif lama dan baru tercatat (rekomendasi)** | Sesuai matriks "tagihan". Tarif baru hanya berlaku untuk tagihan yang dibuat sesudahnya. |
 | Hanya Admin | Risiko salah tarif lebih kecil. Bendahara tertahan saat tarif disepakati di rapat. |
+
+**Keputusan pemilik:** belum.
 
 ### 7. Apa yang terjadi bila Admin terakhir mencabut perannya sendiri?
 
@@ -113,12 +126,16 @@ Tabel `RtMembership` yang diusulkan bisa menampung keduanya, jadi pilihan pertam
 | **Ditolak oleh backend (rekomendasi)** | Setiap RT selalu punya minimal satu Admin. Perlu pemeriksaan di dalam transaksi supaya dua pencabutan bersamaan tidak lolos. |
 | Diizinkan | RT bisa terkunci dari pengelolaan akun dan perlu perbaikan langsung di database. |
 
+**Keputusan pemilik:** belum.
+
 ### 8. Pengguna lama dipetakan ke peran apa?
 
 | Pilihan | Konsekuensi |
 |---|---|
 | **Semua `admin` lama tetap Admin (rekomendasi)** | Tidak ada yang kehilangan akses saat migrasi. Hak sebagian pengguna lebih besar dari kebutuhan sampai Admin menyesuaikannya. |
 | Dipetakan satu per satu sebelum migrasi | Hak minimum sejak hari pertama. Perlu daftar pengguna dan peran dari tiap RT lebih dahulu. |
+
+**Keputusan pemilik:** belum.
 
 ## Yang sudah ada di kode
 

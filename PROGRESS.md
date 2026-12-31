@@ -42,6 +42,7 @@
 | 2026-12-30 | Docs | Approved payment rules: cross-period corrections, received date, instalments; cash balance recorded as long-term vision only |
 | 2026-12-30 | Docs | Draft role-based access (Admin, Bendahara, Ketua RT) in docs/hak-akses.md; design only, no backend or migration |
 | 2026-12-31 | Docs | Access rules: eight open questions with options, recommendation and consequences in docs/hak-akses.md; awaiting owner decision |
+| 2026-12-31 | Docs | Access rules: per-question decision line and account deactivation requirement; design only |
 
 ---
 
