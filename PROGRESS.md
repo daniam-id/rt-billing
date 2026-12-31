@@ -39,6 +39,7 @@
 | 2026-12-27 | Public readiness | Revised the A-07 ledger story and responsive GSAP, registration-aware actions, Indonesian admin labels, payment review, static export metadata and origin validation on feat/public-readiness-ui. See verification notes below. |
 | 2026-12-27 | Payment test flake | Waited for the failed status check (`Pemeriksaan gagal`) to settle before clearing `recordsError` in admin.spec.ts "response lost after save"; 20/20 repeats, full suite (web 87 + 2 e2e, API 85, backup 2), typecheck, lint and build (15 static pages) pass. |
 | 2026-12-27 | Landing finishing | Mobile preview shows one Lunas, one Belum dibayar and one Tunggakan bill first; story arrows clear the next step title; registration CTA falls back to Masuk while status is pending or failing, shows Daftar RT only when open, and uses honest retry copy. Public tests extended; full suite (web 96 + 2 e2e, API 85, backup 2, python 2), typecheck, lint and build (15 static pages) pass. |
+| 2027-01-01 | Optimasi performa frontend | RTBI-41 pada `feat/frontend-redesign` (PR #26): chunk pratinjau dipisah dari produksi, CSS/font per rute, gambar hero responsif, `PreviewRuntime` bermigrasi ke TSX tanpa `htm`, aset tak terpakai dihapus. Transfer produksi turun 11–34% (landing) dan 25–29% (login/dashboard), demo 15%; Lighthouse median naik/turun sesuai rute; 31 pratinjau + 109 produksi + 2 e2e + 86 API + 3 unit + 4 Python lulus; Firefox 64 tes lulus. |
 
 ---
 
@@ -580,3 +581,60 @@ Audit dan stabilisasi frontend pada branch `feat/frontend-redesign` (PR #26) tan
 - R-06 (P3): `/benchmark/` ditambahkan ke cakupan axe dan lebar produksi; iframe landing demo dipindai axe pada 390 px dan 1440 px.
 - R-04 (dokumentasi): ringkasan selisih render dikoreksi menjadi 12 dashboard demo, 1 landing 320 px, dan 2 login.
 - Verifikasi ulang: typecheck dan lint lulus; Playwright pratinjau 31 lulus; spesifikasi stabilisasi dan publik produksi 33 lulus; `npm test` lulus (unit 3, Playwright produksi 109, e2e 2, API 86, Python 4); build produksi dan demo masing-masing 16 halaman statis dengan ukuran First Load JS tidak berubah (`/` 144/143 kB, `/dashboard` 264/260 kB, bersama 87,3 kB).
+
+## Optimasi performa frontend & pengerasan rekayasa 2027-01-01 (RTBI-41)
+
+Optimasi frontend-only pada branch `feat/frontend-redesign` (PR #26) tanpa mengubah backend, Prisma, SQLite, aturan bisnis, identitas visual, maupun alur demo/aktual. Baseline visual tetap mengikuti keputusan pemilik pada `5a8e34a`.
+
+### Perubahan utama
+
+- **Chunk pratinjau dipisah dari produksi:** `DashboardPreview.tsx` (asli, demo) dan `DashboardPreviewStub.tsx` (null, produksi) dipilih lewat alias webpack `rtb-preview-dashboard`; `rtb-app-shell` memilih `DemoAppShell` atau `ProdAppShell`. `next.config.js` menambahkan akhiran mode pada `config.cache.version` agar build produksi dan demo berurutan tidak memakai cache webpack satu sama lain. Dashboard produksi tidak lagi memuat `PreviewRuntime`/`PreviewEntry`; logo `PublicCard` memakai `prefetch={false}` sehingga `/login` tidak lagi prefetch chunk landing.
+- **CSS dan font per rute:** rute dikelompokkan menjadi `(preview)` (landing dan `/benchmark/`), `(auth)` (login, daftar, lupa password, buat password), dan `(app)`. `PreviewShell` memiliki `preview.css` + Geist/Geist Mono dan dipakai bersama oleh layout pratinjau dan `DemoAppShell` (satu chunk CSS bersama); `(auth)/layout.tsx` dan `ProdAppShell` hanya memuat Inter; root layout menyimpan Inter dengan `preload: false` sebagai fallback 404. Halaman auth/app memuat 1 font (100.728 → 46.928 B) dan CSS 16.741 → 7.604 B; landing produksi 2 font (100.728 → 53.800 B); demo 6 → 4 font.
+- **Gambar hero responsif:** `Hero.tsx` memakai `<picture>` + `<img fetchPriority="high">` (bukan `next/image`) dan layout pratinjau produksi mengeluarkan preload `<link media>` untuk mobile/desktop. Landing mobile hanya mengunduh `dashboard-mobile.webp` (45.462 B) dan desktop hanya `dashboard-desktop.webp` (124.556 B); kode klien `next/image` hilang (~9 KB gzip).
+- **Migrasi TSX:** `PreviewRuntime.jsx` (template `htm`) ditulis ulang menjadi `PreviewRuntime.tsx` ber-JSX dan bertipe, dengan `src/lib/preview/ledger.d.ts` mendeklarasikan `ledger.js`. Dependensi `htm` dihapus. First Load JS `/` 144 → 136 kB (produksi) dan 143 → 135 kB (demo); `/dashboard` 264 → 215 kB (produksi) dan 260 → 252 kB (demo); bersama tetap 87,3 kB.
+- **Aset tak terpakai:** `public/preview/lingkungan-rt.webp` (458.300 B) dihapus setelah grep seluruh repo hanya menemukan penyebutan riwayat di `PROGRESS.md`; build dan permintaan HTTP mengembalikan 404.
+
+### Hasil ukur sebelum → sesudah (transfer byte gzip, satu run lokal)
+
+| Rute | View | Transfer | JS | CSS | Font | Req | LCP ms | TBT ms |
+|---|---|---|---|---|---|---|---|---|
+| prod landing | desktop | 486.184 → 431.409 (-11,3%) | 243.643 → 234.649 | 16.741 → 17.888 | 3→2 (100.728→53.800) | 21→20 | 196→104 | 0→0 |
+| prod landing | mobile | 531.646 → 352.315 (-33,7%) | 243.643 → 234.649 | 16.741 → 17.888 | 3→2 (100.728→53.800) | 22→20 | 156→108 | 17→0 |
+| prod login | desktop/mobile | 380.238 → 271.883 (-28,5%) | 256.988 → 213.320 | 16.741 → 7.604 | 3→1 (100.728→46.928) | 27→22 | 156→128 / 128→128 | 0→0 |
+| prod daftar | desktop/mobile | 375.900 → 267.476 (-28,8%) | 254.376 → 210.696 | 16.741 → 7.604 | 3→1 | 26→21 | 268→160 / 140→136 | 0→0 |
+| prod dashboard-auth | desktop/mobile | 416.211 → 311.015 (-25,3%) / 397.861 → 292.573 (-26,5%) | 291.002 → 248.651 | 16.741 → 7.604 | 3→1 | 38→35 / 30→27 | 236→252 / 212→228 | 0→0 |
+| demo landing | desktop/mobile | 760.973 → 644.909 (-15,3%) | 518.880 → 494.367 | 33.482 → 35.776 | 6→4 (201.456→107.600) | 44→42 | 180→88 / 76→88 | 16→0 |
+| demo dashboard | desktop/mobile | 394.387 → 333.511 (-15,4%) | 276.402 → 261.307 | 16.741 → 17.888 | 3→2 (100.728→53.800) | 24→23 | 360→364 / 344→352 | 0→0 |
+| demo login | desktop/mobile | 365.859 → 258.132 (-29,4%) | 246.018 → 203.084 | 16.741 → 7.604 | 3→1 | 22→17 | 120→124 / 148→120 | 0→0 |
+
+CSS pratinjau terpecah menjadi dua berkas (+847 B gzip overhead, konten mentah +25 B) dan font demo turun setengah; transfer total tetap turun karena JS dan font lebih kecil. Semua CLS 0.
+
+### Lighthouse (median 3 run, 24 run)
+
+| Halaman | Preset | Perf | LCP ms | TBT ms | SI ms | Byte | Mainthread ms |
+|---|---|---|---|---|---|---|---|
+| prod landing | desktop | 1 → 1 | 244 → 242 | 0 → 0 | 368 → 372 | 495.701 → 441.127 (-11,0%) | 250 → 231 |
+| prod landing | mobile | 1 → 1 | 901 → 902 | 11 → 30 | 1455 → 1108 (-23,8%) | 541.040 → 362.032 (-33,1%) | 984 → 1010 |
+| prod login | desktop | 1 → 1 | 654 → 554 (-15,3%) | 0 → 0 | 360 → 287 (-20,3%) | 381.748 → 273.748 (-28,3%) | 189 → 191 |
+| prod login | mobile | 0,91 → 0,97 | 3451 → 2670 (-22,6%) | 7 → 3 | 1526 → 1212 (-20,6%) | 381.748 → 273.748 (-28,3%) | 727 → 689 |
+| demo landing | desktop | 1 → 1 | 241 → 242 | 0 → 0 | 456 → 427 | 411.024 → 350.167 (-14,8%) | 390 → 384 |
+| demo landing | mobile | 1 → 1 | 901 → 925 | 31 → 68 | 1589 → 1433 (-9,8%) | 411.024 → 350.167 (-14,8%) | 1517 → 1530 |
+| demo dashboard | desktop | 1 → 1 | 699 → 634 (-9,3%) | 0 → 0 | 344 → 334 | 399.998 → 339.221 (-15,2%) | 199 → 195 |
+| demo dashboard | mobile | 0,91 → 0,93 | 3521 → 3175 (-9,8%) | 3 → 4 | 1604 → 1144 (-28,7%) | 399.998 → 339.221 (-15,2%) | 774 → 841 |
+
+Aksesibilitas dan best-practices 1,0 pada semua 24 run; LCP/TBT single-run `measure.mjs` bervariasi (mis. TBT benchmark 0→18 ms) sehingga median Lighthouse dipakai sebagai acuan. Semua 24 run CLS 0.
+
+### Pengerasan dan verifikasi
+
+- Typecheck dan lint lulus tanpa peringatan.
+- Unit admin-web 3/3; API 86/86 setelah `npx prisma generate` (install script Prisma tidak dijalankan `npm ci`); Python 4/4; onboarding e2e 2/2; Playwright produksi 109/109 (Chromium, final); Playwright pratinjau 31/31 (Chromium, final).
+- Firefox 1589: 31/31 tes pratinjau pada ekspor statis demo dan 33/33 tes `stabilization.spec.ts` + `public.spec.ts` pada ekspor statis produksi. WebKit tidak tersedia di perangkat; tidak ada screen reader native.
+- Audit ekspor statis: produksi 12 halaman × 7 lebar (320–1440) + reflow 200% dan axe 390/1440 → 0 pelanggaran axe, 0 overflow, 0 reflow; demo 17 halaman (termasuk iframe landing, seluruh tampilan dashboard, detail, dan halaman auth) → 0 axe, 0 overflow, 0 reflow, 0 permintaan `/api/v1`, 0 error konsol (kecuali halaman 404 yang memang 404). Harness audit produksi mencatat abort prefetch RSC saat navigasi cepat antarviewport; uji muat tunggal dan klik sidebar pada ekspor statis menunjukkan 0 error konsol dan prefetch `index.txt` berhasil.
+- Render: 39/46 identik dengan `renders/RTBI-41/before`; 7 sisanya berbeda 2–24 piksel dengan delta kanal maksimum 1 (anti-aliasing subpiksel). Dibanding `renders/RTBI-39/after`: 38/46 identik, 6 perbedaan rollover tanggal periode (2027-01 vs 2026-12), 2 perbedaan anti-aliasing delta 1.
+- Pemeriksaan browser langsung: prefetch RSC dan navigasi sidebar produksi, landing/benchmark, iframe demo, dialog, command palette, dan pemisahan demo/aktual tetap sesuai.
+
+### Batasan
+
+- `npm run test:acceptance` belum dijalankan karena Podman tidak tersedia.
+- Pengujian lintas browser hanya Chromium 1260 dan Firefox 1589; WebKit tidak terpasang dan pengujian screen reader native tidak dilakukan.
+- Deploy Vercel tetap membutuhkan origin HTTPS `NEXT_PUBLIC_API_URL`/`NEXT_PUBLIC_SITE_URL`; tidak ada deploy, migrasi, atau merge pada pekerjaan ini.

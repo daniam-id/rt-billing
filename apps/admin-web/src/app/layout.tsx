@@ -6,25 +6,13 @@ import { MotionRoot } from '@/components/motion/MotionRoot';
 import { SmoothScroll } from '@/components/motion/SmoothScroll';
 import 'lenis/dist/lenis.css';
 import '@/styles/globals.css';
-import '@/styles/preview.css';
 
 const inter = localFont({
   src: './inter.woff2',
   weight: '100 900',
   variable: '--font-inter',
   display: 'swap',
-});
-const geist = localFont({
-  src: './preview-fonts/geist.woff2',
-  weight: '100 900',
-  variable: '--font-geist',
-  display: 'swap',
-});
-const geistMono = localFont({
-  src: './preview-fonts/geist-mono.woff2',
-  weight: '100 900',
-  variable: '--font-geist-mono',
-  display: 'swap',
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -38,7 +26,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id" className={`${inter.variable} ${geist.variable} ${geistMono.variable}`}>
+    <html lang="id" className={inter.variable}>
       <body className="bg-canvas font-sans text-text-primary antialiased">
         <Providers>
           <ErrorBoundary>{children}</ErrorBoundary>

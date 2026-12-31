@@ -10,10 +10,10 @@ import { GettingStarted } from '@/components/GettingStarted';
 import { Alert, Button, PageHeader } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { QueryStatus } from '@/components/QueryStatus';
-import { PreviewEntry } from '@/components/preview/PreviewEntry';
+import { DashboardPreview } from 'rtb-preview-dashboard';
 
 export default function DashboardPage() {
-  if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') return <PreviewEntry view="dashboard" />;
+  if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') return <DashboardPreview />;
   return <DashboardContent />;
 }
 

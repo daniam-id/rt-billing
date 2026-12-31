@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
 
 const views = [
   ['Ringkasan', ''],
@@ -160,7 +159,8 @@ export function Hero() {
             </div>
           </> : <a className="product-image" href="/login/" aria-label="Ringkasan demo dengan data rekaan. Masuk ke RT Billing">
             <picture><source media="(max-width: 767px)" srcSet="/preview/dashboard-mobile.webp" width="780" height="1240"/>
-              <Image src="/preview/dashboard-desktop.webp" alt="" width={2560} height={1520} priority/>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/preview/dashboard-desktop.webp" alt="" width={2560} height={1520} fetchPriority="high" decoding="async" style={{ color: 'transparent' }} />
             </picture>
           </a>}
         </div>
