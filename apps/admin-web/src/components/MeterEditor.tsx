@@ -41,7 +41,7 @@ export function MeterEditor({ record, disabled, onDirtyChange }: { record: BillR
           <Input type="number" min={0} max={2147483647} step={1} value={final} onChange={(e) => setFinal(e.target.value)} disabled={disabled || update.isPending}
             aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined} className="w-24 font-mono" />
         </label>
-        <Button disabled={!dirty || disabled || update.isPending} onClick={save}>{update.isPending ? 'Saving…' : 'Save meters'}</Button>
+        <Button className="shrink-0 whitespace-nowrap" disabled={!dirty || disabled || update.isPending} onClick={save}>{update.isPending ? 'Saving…' : 'Save meters'}</Button>
       </div>
       {dirty && complete && values.success && hasSnapshot && <p className="text-xs text-text-secondary">Preview: {formatIDR(meterTotal(record.ratePerUnitSnapshot, values.data.finalMeter - values.data.initialMeter))} · saved rate {formatIDR(record.ratePerUnitSnapshot)}/{record.billType.unit ?? 'unit'}</p>}
       {!hasSnapshot && <p className="text-xs text-red-800">Saved rate unavailable. Refresh transactions before calculating a preview.</p>}

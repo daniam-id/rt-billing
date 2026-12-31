@@ -73,7 +73,7 @@ export function HeroSection() {
             WebkitMaskImage: 'radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%)',
           }}
         />
-        <div className="relative max-w-7xl mx-auto px-6 md:px-8 py-20 md:py-28 grid lg:grid-cols-2 gap-16 items-center">
+        <div className="relative max-w-7xl mx-auto px-6 md:px-8 py-20 md:py-28 grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
           {/* Left */}
           <div className="space-y-6">
             <motion.div {...heroStagger(0.05)} className="inline-flex items-center gap-2 border border-border bg-surface rounded-full px-3 py-1">
@@ -131,8 +131,8 @@ export function HeroSection() {
                 <span className="w-2.5 h-2.5 rounded-full bg-border" />
                 <div className="flex-1 h-5 bg-border/50 rounded ml-2" />
               </div>
-              <div className="flex gap-3 h-52">
-                <div className="w-32 bg-canvas border border-border rounded-lg p-3 space-y-2 shrink-0">
+              <div className="flex flex-col sm:flex-row gap-3 sm:h-52">
+                <div className="w-full sm:w-32 bg-canvas border border-border rounded-lg p-3 space-y-2 shrink-0">
                   {['Dashboard', 'Warga', 'Tagihan', 'Buku Besar'].map((item, i) => (
                     <div key={item} className={`h-7 rounded flex items-center gap-2 px-2 ${i === 0 ? 'bg-brand/10' : ''}`}>
                       <div className={`w-3 h-3 rounded ${i === 0 ? 'bg-brand/50' : 'bg-border'}`} />
@@ -140,7 +140,7 @@ export function HeroSection() {
                     </div>
                   ))}
                 </div>
-                <div className="flex-1 space-y-2">
+                <div className="min-w-0 sm:flex-1 space-y-2">
                   <div className="grid grid-cols-3 gap-2">
                     {['Tagih', 'Bayar', 'Rasio'].map((k) => (
                       <div key={k} className="bg-canvas border border-border rounded p-2">
@@ -167,7 +167,7 @@ export function HeroSection() {
         {/* Trust strip */}
         <Reveal delay={0.1} className="relative border-t border-border bg-surface/50">
           <div className="max-w-7xl mx-auto px-6 md:px-8 py-5 flex flex-wrap items-center justify-center gap-x-10 gap-y-3">
-            <span className="text-xs text-text-muted">Dipercaya pengurus lingkungan modern</span>
+            <span className="w-full lg:w-auto text-center text-xs text-text-muted">Dipercaya pengurus lingkungan modern</span>
             {['PDAM Terintegrasi', 'Iuran Sampah', 'Keamanan 24/7', 'Audit Penuh'].map((t) => (
               <span key={t} className="text-sm font-semibold text-text-secondary">{t}</span>
             ))}

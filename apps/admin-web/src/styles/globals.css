@@ -23,6 +23,15 @@ table {
   font-size: 13px;
 }
 
+/* Edge fade while columns remain off-screen; the white cover scrolls with the content and hides it at the end. */
+.scroll-hint {
+  background:
+    linear-gradient(to right, #ffffff 50%, transparent) left / 48px 100% no-repeat local,
+    linear-gradient(to left, #ffffff 50%, transparent) right / 48px 100% no-repeat local,
+    linear-gradient(to right, #e2e8f0, transparent) left / 24px 100% no-repeat scroll,
+    linear-gradient(to left, #e2e8f0, transparent) right / 24px 100% no-repeat scroll;
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

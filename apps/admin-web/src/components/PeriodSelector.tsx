@@ -36,7 +36,7 @@ export function PeriodSelector({ value, onChange }: Props) {
       <div className="flex flex-wrap items-center gap-2">
       <label htmlFor={inputId} className="text-xs font-medium text-text-secondary">Period</label>
       {!manual ? (
-        <Select id={inputId} value={value} onChange={(e) => onChange(e.target.value)} className="w-40">
+        <Select id={inputId} value={value} onChange={(e) => onChange(e.target.value)} className="!w-32 sm:!w-40">
           {all.map((p) => (
             <option key={p} value={p}>{p}</option>
           ))}
@@ -47,7 +47,7 @@ export function PeriodSelector({ value, onChange }: Props) {
           type="month"
           value={value}
           onChange={(e) => onChange(/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value) ? e.target.value : '')}
-          className="w-44"
+          className="!w-44"
         />
       )}
       <Button variant="ghost"

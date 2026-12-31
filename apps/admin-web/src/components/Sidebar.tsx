@@ -44,7 +44,7 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
   }
 
   const sidebarContent = (
-    <aside className="h-full min-h-[60dvh] w-64 max-w-full flex flex-col bg-canvas border-r border-border">
+    <aside className="h-full min-h-[60dvh] w-full md:w-64 flex flex-col bg-canvas md:border-r border-border">
       <div className="h-14 flex items-center gap-2 px-4 border-b border-border">
         <div className="w-6 h-6 bg-brand rounded-sm" aria-hidden />
         <span className="text-sm font-semibold text-text-primary">RT-Billing</span>

@@ -180,6 +180,12 @@ After `npm install` and `docker compose up --build`, run:
 
 ## Bug Fixes
 
+### Viewport audit (2026-12-30)
+
+- Fixed clipped, overlapping or wrapped layout between 320px and 1280px on the landing page, dashboard, households and ledger. KPI cards now go four across at `xl` instead of `lg`, because amounts broke mid-number at 1024px.
+- Scrollable tables show an edge fade (`.scroll-hint` in `globals.css`) while columns remain off-screen.
+- Added `apps/admin-web/tests/viewport-overflow.spec.ts` to guard the fixed widths.
+
 ### DAN-39: ledger, tariff and financial contract
 
 - SQLite remains the actual provider (Prisma 5.22.0); PostgreSQL/Coolify remains a deployment direction, not a provider switch in this change.

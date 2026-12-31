@@ -143,14 +143,14 @@ export function HouseholdTable({ households, stale }: Props) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-text-secondary">{households.length} household(s) registered</p>
-        <Button variant="primary" onClick={() => { setFormError(null); setCreateOpen(true); }} disabled={stale}>+ Add Household</Button>
+        <Button variant="primary" className="shrink-0 whitespace-nowrap" onClick={() => { setFormError(null); setCreateOpen(true); }} disabled={stale}>+ Add Household</Button>
       </div>
       {deleteError && <p role="alert" className="text-sm text-red-800">{deleteError}</p>}
 
       <div className="bg-canvas border border-border rounded-md overflow-hidden">
-        <div className="overflow-x-auto" role="region" aria-label="Households" tabIndex={0}>
+        <div className="overflow-x-auto scroll-hint" role="region" aria-label="Households" tabIndex={0}>
           <table>
             <caption className="sr-only">Registered households</caption>
             <thead>

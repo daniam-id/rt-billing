@@ -49,7 +49,7 @@ function TransactionRow({ record: r, readOnly, stale }: { record: BillRecord; re
   const ready = r.billType.chargeType === 'Flat' || metersReady(r);
   return (
     <tr className="hover:bg-surface">
-      {readOnly && <Td className="font-mono">{r.periodMonth}</Td>}
+      {readOnly && <Td className="font-mono whitespace-nowrap">{r.periodMonth}</Td>}
       <Td className="font-mono">{r.household.houseNumber}</Td>
       <Td className="min-w-[140px] max-w-xs break-words">{r.household.headOfFamily}</Td>
       <Td>{r.billType.name}</Td>
@@ -86,21 +86,21 @@ export function TransactionTable({ records, readOnly = false, stale = false }: {
         <label className="w-full sm:max-w-xs text-xs text-text-secondary">Search house or family
           <Input placeholder="Search house or family…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
-        <label className="flex-1 sm:flex-none text-xs text-text-secondary">Status
+        <label className="flex-1 basis-36 sm:flex-none text-xs text-text-secondary">Status
           <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="all">All statuses</option><option value="Paid">Paid</option><option value="Pending">Pending</option><option value="Overdue">Overdue</option>
           </Select>
         </label>
-        <label className="flex-1 sm:flex-none min-w-0 text-xs text-text-secondary">Bill type
+        <label className="flex-1 basis-36 sm:flex-none min-w-0 text-xs text-text-secondary">Bill type
           <Select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="sm:max-w-[200px]">
             <option value="all">All bill types</option>
             {billTypes.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </Select>
         </label>
-        <p role="status" className="sm:ml-auto text-xs text-text-secondary py-2">Showing <span className="font-semibold text-text-primary">{filtered.length}</span> of {records.length}</p>
+        <p role="status" className="w-full sm:w-auto sm:ml-auto text-xs text-text-secondary py-2">Showing <span className="font-semibold text-text-primary">{filtered.length}</span> of {records.length}</p>
       </div>
       {filtered.length === 0 ? <div className="p-4 text-center"><EmptyState title="No matching transactions" hint="Clear the search and filters to see this period's transactions." /><Button variant="secondary" onClick={clearFilters}>Clear filters</Button></div> : (
-        <div className="overflow-x-auto" role="region" aria-label="Transactions" tabIndex={0}>
+        <div className="overflow-x-auto scroll-hint" role="region" aria-label="Transactions" tabIndex={0}>
           <table>
             <caption className="sr-only">{readOnly ? 'Transaction ledger' : 'Billing transactions'}</caption>
             <thead><tr>

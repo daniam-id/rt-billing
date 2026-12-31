@@ -28,7 +28,7 @@ function KpiCard({ label, value, hint, tone = 'default' }: KpiCardProps) {
 
 export function KPIGrid({ kpi }: { kpi: DashboardKPI }) {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
       <KpiCard label="Total Billed" value={formatIDR(kpi.totalBilled)} hint={`${kpi.totalCount} records`} />
       <KpiCard label="Collected" value={formatIDR(kpi.totalCollected)} tone="positive" hint={`${kpi.paidCount} paid`} />
       <KpiCard label="Arrears" value={formatIDR(kpi.totalArrears)} tone="negative" hint={`${kpi.overdueCount} overdue · Pending excluded`} />

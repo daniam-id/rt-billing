@@ -48,12 +48,14 @@ export default function DashboardPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <PeriodSelector value={period} onChange={(next) => { setPeriod(next); setActionError(null); setActionMsg(null); }} />
-          <Button variant="secondary" onClick={onInitialize} disabled={initialize.isPending || reset.isPending || !period || records.isFetching || records.isError || records.data === undefined || records.data.length > 0}>
-            {initialize.isPending ? 'Initializing…' : 'Initialize Period'}
-          </Button>
-          <Button variant="danger" onClick={onReset} disabled={reset.isPending || initialize.isPending || !period || records.isFetching || records.isError || !records.data?.length || records.data.some((record) => record.paymentStat === 'Paid')}>
-            {reset.isPending ? 'Resetting…' : 'Reset Period'}
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={onInitialize} disabled={initialize.isPending || reset.isPending || !period || records.isFetching || records.isError || records.data === undefined || records.data.length > 0}>
+              {initialize.isPending ? 'Initializing…' : 'Initialize Period'}
+            </Button>
+            <Button variant="danger" onClick={onReset} disabled={reset.isPending || initialize.isPending || !period || records.isFetching || records.isError || !records.data?.length || records.data.some((record) => record.paymentStat === 'Paid')}>
+              {reset.isPending ? 'Resetting…' : 'Reset Period'}
+            </Button>
+          </div>
         </div>
       </div>
 

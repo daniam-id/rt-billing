@@ -58,10 +58,10 @@ export function PreviewSection() {
               <span className="ml-4 text-xs text-text-muted font-mono">app.rt-billing.id/dashboard</span>
             </div>
 
-            <div className="flex h-[460px] md:h-[500px]">
+            <div className="flex flex-col sm:flex-row sm:h-[460px] md:h-[500px]">
               {/* Sidebar with shared layout active morph */}
               <LayoutGroup>
-                <div className="w-44 md:w-52 border-r border-border bg-surface p-4 shrink-0">
+                <div className="w-full sm:w-44 md:w-52 border-b sm:border-b-0 sm:border-r border-border bg-surface p-4 shrink-0">
                   <div className="text-xs font-bold text-text-primary mb-4 tracking-widest uppercase">RT-Billing</div>
                   {NAV_ITEMS.map((item) => (
                     <button
@@ -84,7 +84,7 @@ export function PreviewSection() {
               </LayoutGroup>
 
               {/* Main */}
-              <div className="flex-1 p-5 md:p-6 overflow-auto space-y-5">
+              <div className="min-w-0 sm:flex-1 p-4 sm:p-5 md:p-6 overflow-auto space-y-5">
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
                   {kpis.map(({ label, value, sub }, i) => (
                     <motion.div
@@ -92,10 +92,10 @@ export function PreviewSection() {
                       initial={{ opacity: 0, x: -12 }}
                       animate={inView ? { opacity: 1, x: 0 } : {}}
                       transition={{ duration: DUR.entry, ease: EASE, delay: 0.3 + i * 0.08 }}
-                      className="border border-border rounded-lg p-3.5 bg-canvas"
+                      className="border border-border rounded-lg p-3 sm:p-3.5 bg-canvas"
                     >
                       <div className="text-xs text-text-muted mb-1">{label}</div>
-                      <div className="text-sm md:text-base font-bold text-text-primary">{value}</div>
+                      <div className="text-sm md:text-base font-bold text-text-primary whitespace-nowrap">{value}</div>
                       <div className="text-[11px] text-text-muted mt-0.5">{sub}</div>
                     </motion.div>
                   ))}
@@ -116,7 +116,8 @@ export function PreviewSection() {
                       )}
                     </AnimatePresence>
                   </div>
-                  <table className="w-full text-xs">
+                  <div className="overflow-x-auto scroll-hint" role="region" aria-label="Matriks Transaksi" tabIndex={0}>
+                  <table className="w-full text-xs whitespace-nowrap sm:whitespace-normal">
                     <thead>
                       <tr className="border-b border-border bg-surface">
                         {HEADERS.map((h) => (
@@ -132,7 +133,7 @@ export function PreviewSection() {
                               <motion.td initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.06 }} className="px-4 py-2.5 font-medium text-text-primary">{hh}</motion.td>
                               <motion.td initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.06 + 0.03 }} className="px-4 py-2.5 text-text-secondary">{period}</motion.td>
                               <motion.td initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.06 + 0.04 }} className="px-4 py-2.5 text-text-secondary">{svc}</motion.td>
-                              <motion.td initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.06 + 0.05 }} className="px-4 py-2.5 font-mono text-text-primary">{amt}</motion.td>
+                              <motion.td initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.06 + 0.05 }} className="px-4 py-2.5 font-mono text-text-primary whitespace-nowrap">{amt}</motion.td>
                               <motion.td initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.06 + 0.06 }} className="px-4 py-2.5">
                                 <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${status === 'LUNAS' ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'}`}>{status}</span>
                               </motion.td>
@@ -153,6 +154,7 @@ export function PreviewSection() {
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 </div>
               </div>
             </div>
