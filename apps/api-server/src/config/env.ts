@@ -6,7 +6,7 @@ import { z } from 'zod';
 // 1. Monorepo root (../../.. from this file in dev or prod)
 // 2. Current working directory
 // 3. apps/api-server local
-const rootEnv = path.resolve(__dirname, '../../../.env');
+const rootEnv = path.resolve(__dirname, '../../../../.env');
 const localEnv = path.resolve(process.cwd(), '.env');
 const apiLocalEnv = path.resolve(__dirname, '../../.env');
 
@@ -16,13 +16,21 @@ if (process.env.NODE_ENV !== 'test') {
   dotenv.config({ path: apiLocalEnv });
 }
 
+const PLACEHOLDER_JWT_SECRET = 'change-me-in-production-use-a-long-random-string';
+const timespanPattern = /^-?(?:\d+)?\.?\d+ *(?:milliseconds?|msecs?|ms|seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|years?|yrs?|y)?$/i;
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
     PORT: z.coerce.number().int().positive().default(3001),
     DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
     JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
-    JWT_EXPIRES_IN: z.string().default('24h'),
+    JWT_EXPIRES_IN: z
+      .string()
+      .default('24h')
+      .refine((value) => /\d/.test(value) && timespanPattern.test(value), {
+        message: 'JWT_EXPIRES_IN must be a number of seconds or a timespan such as 15m, 24h, or 7d',
+      }),
     CORS_ORIGIN: z.string().default('http://localhost:3000'),
     REGISTRATION_OPEN: z
       .enum(['true', 'false'])
@@ -48,6 +56,13 @@ const envSchema = z
     TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   })
   .superRefine((data, ctx) => {
+    if (data.NODE_ENV === 'production' && data.JWT_SECRET === PLACEHOLDER_JWT_SECRET) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['JWT_SECRET'],
+        message: 'JWT_SECRET must not use the .env.example placeholder value in production',
+      });
+    }
     if (data.SMTP_URL && !data.MAIL_FROM) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
