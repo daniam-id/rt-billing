@@ -17,8 +17,18 @@ if (process.env.NODE_ENV !== 'test') {
 }
 
 const PLACEHOLDER_JWT_SECRET = 'change-me-in-production-use-a-long-random-string';
-const JWT_EXPIRES_IN_MESSAGE = 'JWT_EXPIRES_IN must be a positive number of seconds or a positive duration such as 15m, 24h, or 7d';
+const JWT_EXPIRES_IN_MESSAGE = 'JWT_EXPIRES_IN must be at least 1 second, given as a number of seconds or a duration such as 15m, 24h, or 7d';
 const JWT_DURATION_PATTERN = /^(\d+(?:\.\d+)?|\.\d+)(ms|s|m|h|d|w|y)$/i;
+const JWT_UNIT_MS: Record<string, number> = {
+  ms: 1,
+  s: 1000,
+  m: 60_000,
+  h: 3_600_000,
+  d: 86_400_000,
+  w: 604_800_000,
+  y: 31_557_600_000,
+};
+const MIN_JWT_EXPIRES_IN_MS = 1000;
 
 function isValidJwtExpiresIn(value: string): boolean {
   if (/^\d+$/.test(value)) {
@@ -28,7 +38,8 @@ function isValidJwtExpiresIn(value: string): boolean {
   const match = JWT_DURATION_PATTERN.exec(value);
   if (!match) return false;
   const amount = Number(match[1]);
-  return Number.isFinite(amount) && amount > 0;
+  const milliseconds = amount * JWT_UNIT_MS[match[2].toLowerCase()];
+  return Number.isFinite(milliseconds) && milliseconds >= MIN_JWT_EXPIRES_IN_MS;
 }
 
 const envSchema = z

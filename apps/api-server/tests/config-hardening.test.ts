@@ -94,27 +94,30 @@ test('repo root .env loads when cwd is apps/api-server', () => {
   }
 });
 
-test('JWT_EXPIRES_IN accepts positive durations, normalizes bare seconds and rejects invalid values', () => {
-  for (const [value, expected] of [
-    ['24h', '24h'], ['15m', '15m'], ['1.5h', '1.5h'], ['7d', '7d'],
-    ['2s', '2s'], ['500ms', '500ms'], ['1w', '1w'], ['1y', '1y'], ['3600', 3600],
-  ] as const) {
+test('JWT_EXPIRES_IN accepts durations of at least one second, normalizes bare seconds and rejects invalid values', () => {
+  const expectedValue: Record<string, string | number> = { '3600': 3600 };
+  const expectedTtl: Record<string, number> = {
+    '24h': 86400, '15m': 900, '3600': 3600, '1.5h': 5400, '1s': 1, '1000ms': 1,
+  };
+  for (const value of ['24h', '15m', '1.5h', '7d', '1s', '1000ms', '2s', '1w', '1y', '3600']) {
     const parsed = parsedOutput(runEnv({ JWT_EXPIRES_IN: value }));
-    assert.equal(parsed.JWT_EXPIRES_IN, expected);
-  }
-  for (const [value, ttl] of [['24h', 86400], ['15m', 900], ['3600', 3600], ['1.5h', 5400]] as const) {
+    assert.equal(parsed.JWT_EXPIRES_IN, expectedValue[value] ?? value);
     const result = runTtl({ JWT_EXPIRES_IN: value });
     assert.equal(result.status, 0, result.stderr);
     const line = result.stdout.trim().split('\n').pop();
     assert.ok(line, result.stdout);
-    const parsed = JSON.parse(line) as { JWT_EXPIRES_IN: string | number; ttl: number };
-    assert.equal(parsed.ttl, ttl, `unexpected token TTL for ${value}`);
+    const parsedTtl = JSON.parse(line) as { JWT_EXPIRES_IN: string | number; ttl: number };
+    assert.ok(parsedTtl.ttl >= 1, `token TTL for ${value} must be at least 1 second, got ${parsedTtl.ttl}`);
+    if (value in expectedTtl) assert.equal(parsedTtl.ttl, expectedTtl[value], `unexpected token TTL for ${value}`);
   }
-  for (const value of ['-1h', '-3600', '0', '0h', '0ms', '.0h', '0.0h', 'bogus', '1.5', '', '24x', 'h', '3600 s']) {
+  for (const value of [
+    '-1h', '-3600', '0', '0h', '0ms', '.0h', '0.0h', 'bogus', '1.5', '', '24x', 'h', '3600 s',
+    '1ms', '500ms', '999ms', '0.5s', '.5s', '0.9s', '0.5ms', '0.01m', '0.0001h',
+  ]) {
     assertInvalid(
       runEnv({ JWT_EXPIRES_IN: value }),
       'JWT_EXPIRES_IN',
-      'JWT_EXPIRES_IN must be a positive number of seconds or a positive duration'
+      'JWT_EXPIRES_IN must be at least 1 second'
     );
   }
 });
