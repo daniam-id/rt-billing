@@ -430,3 +430,15 @@ After `npm install` and `docker compose up --build`, run:
 - Halaman 404 berbahasa Indonesia; nginx kini menyajikan `404.html`.
 - Tes `motion-lenis.spec.ts:218` dan `:468` stabil. Penyebabnya helper `openLanding`: `h1` adalah HTML statis, jadi tes menggulir sebelum hidrasi. Helper kini menunggu hidrasi; asersi dan kode produk tidak berubah.
 - `scripts/audit-rates.py` mendaftar tarif dan tagihan yang mungkin terdampak bug `55.000`, hanya-baca. Prosedur ada di `OPERATIONS.md`. Belum dijalankan pada data produksi.
+
+## 2027-01-01 — Remediasi backend R1A
+
+- Pemetaan error: body permintaan tidak valid dan database tidak tersedia kini dijawab dengan amplop aman 400/413/415/503; setiap respons membawa `X-Request-Id`.
+- Serialisasi SQLite: Prisma memakai satu koneksi untuk URL `file:`; pembayaran bersamaan (16 dan 64 permintaan) selesai cepat dengan total sesuai.
+- Otorisasi tulis: seluruh route tulis mewajibkan peran admin; ubah email mandiri dan route auth tetap tersedia; tes struktur memastikan tidak ada route tulis tanpa penjaga.
+- Pendaftaran tertunda: mendaftar ulang akun yang belum aktif mempertahankan data pengurus dan RT tersimpan, hanya memutar tautan.
+- Batas input: field warga dan catatan meter dibatasi panjangnya; nama kosong-spasi dan karakter kontrol ditolak; baris lama tetap terbaca.
+- Validasi konfigurasi: pencarian `.env` root diperbaiki, `JWT_EXPIRES_IN` divalidasi saat mulai, dan produksi menolak placeholder `JWT_SECRET` dari `.env.example`.
+- Redaksi log: morgan 1.12.1 meng-escape header log akses; log kegagalan mail tidak memuat penerima, subjek, token, atau pesan error mentah.
+- Patch dependensi: body-parser 1.20.9 dan morgan 1.12.1, lockfile diperbarui.
+- Verifikasi: API 111/111 lulus; typecheck, lint, dan build API serta typecheck dan lint root lulus. Frontend tidak berubah.
