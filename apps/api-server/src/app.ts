@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -21,6 +22,12 @@ export function createApp(options: { rateLimits?: Partial<RateLimits> } = {}) {
   app.set('trust proxy', env.TRUST_PROXY);
   const limiters = createRateLimiters(options.rateLimits);
 
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    const requestId = randomUUID();
+    res.locals.requestId = requestId;
+    res.setHeader('X-Request-Id', requestId);
+    next();
+  });
   app.use(helmet());
   app.use(
     cors({
@@ -36,7 +43,13 @@ export function createApp(options: { rateLimits?: Partial<RateLimits> } = {}) {
       await prisma.user.count();
       res.json(ok({ status: 'ok', timestamp: new Date().toISOString() }));
     } catch (error) {
-      console.error('[readiness]', { name: error instanceof Error ? error.name : 'UnknownError' });
+      const code = typeof error === 'object' && error !== null && 'code' in error &&
+        typeof (error as { code?: unknown }).code === 'string' ? (error as { code: string }).code : undefined;
+      console.error('[readiness]', {
+        name: error instanceof Error ? error.name : 'UnknownError',
+        code,
+        requestId: res.locals.requestId,
+      });
       res.status(503).json({ ok: false, error: 'Database unavailable' });
     }
   });
