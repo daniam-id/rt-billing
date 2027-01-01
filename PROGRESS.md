@@ -40,6 +40,7 @@
 | 2026-12-27 | Payment test flake | Waited for the failed status check (`Pemeriksaan gagal`) to settle before clearing `recordsError` in admin.spec.ts "response lost after save"; 20/20 repeats, full suite (web 87 + 2 e2e, API 85, backup 2), typecheck, lint and build (15 static pages) pass. |
 | 2026-12-27 | Landing finishing | Mobile preview shows one Lunas, one Belum dibayar and one Tunggakan bill first; story arrows clear the next step title; registration CTA falls back to Masuk while status is pending or failing, shows Daftar RT only when open, and uses honest retry copy. Public tests extended; full suite (web 96 + 2 e2e, API 85, backup 2, python 2), typecheck, lint and build (15 static pages) pass. |
 | 2027-01-01 | Optimasi performa frontend | RTBI-41 pada `feat/frontend-redesign` (PR #26): chunk pratinjau dipisah dari produksi, CSS/font per rute, gambar hero responsif, `PreviewRuntime` bermigrasi ke TSX tanpa `htm`, aset tak terpakai dihapus. Transfer produksi turun 11–34% (landing) dan 25–29% (login/dashboard), demo 15%; Lighthouse median naik/turun sesuai rute; 31 pratinjau + 109 produksi + 2 e2e + 86 API + 3 unit + 4 Python lulus; Firefox 64 tes lulus. |
+| 2027-01-01 | Pembekuan frontend | RTBI-43: baseline resmi `f791fb0` (PR #26 draft) disetujui pemilik dan dibekukan; dokumen serah terima `docs/serah-terima-frontend.md` ditambahkan; `AGENTS.md`, `technical_overview.md`, dan `PROGRESS.md` diperbarui (docs-only). |
 
 ---
 
@@ -645,3 +646,14 @@ Aksesibilitas dan best-practices 1,0 pada semua 24 run; LCP/TBT single-run `meas
 - **RTBI-42-02 (P3, dicatat):** render `app-login-*.png` pada set RTBI-41 memakai fixture token sehingga mengalihkan ke dashboard; baseline RTBI-39 juga sama. Tidak ada perubahan produk; tangkapan auth tanpa token oleh peninjau 8/8 identik. Baseline render berikutnya harus menangkap halaman auth tanpa fixture auth.
 - **RTBI-42-03 (P3, batasan diketahui):** belum ada tes otomatis untuk pemisahan build-mode (produksi `/dashboard` tanpa runtime pratinjau, `/login` tanpa prefetch landing); bukti berasal dari build, laporan bundle, dan pengukuran jaringan. Harness baru tidak dibuat pada tahap ini.
 - **Verifikasi ulang:** typecheck dan lint lulus; build produksi dan demo lulus; `playwright test tests/stabilization.spec.ts tests/public.spec.ts` 33/33 lulus (Chromium 1260, 1,9m).
+
+## 2027-01-01 — Pembekuan frontend & serah terima final (RTBI-43)
+
+- Pemilik menyetujui hasil frontend pada commit `f791fb07e6fa04bae34493df3415df2ff444a141` (`f791fb0`) di branch `feat/frontend-redesign` (PR #26, draft, base `main` `53a5528`) dan menyatakan pengembangan frontend selesai untuk cakupan saat ini (frontend freeze). Baseline visual resmi adalah `f791fb0` dan bukti tangkapan di `docs/audit/2026-12-31-frontend-redesign/`. Tidak ada redesign, fitur baru, atau optimasi lanjutan tanpa persetujuan pemilik.
+- Dokumentasi serah terima (docs-only; tidak ada perubahan kode, konfigurasi, atau tes):
+  - `docs/serah-terima-frontend.md` (baru): status akhir dan pembekuan, rantai commit dan PR terkait, arsitektur serta pemisahan mode demo/aktual, design system dan baseline visual, hasil pengujian dan performa, utang teknis, keterbatasan pengujian, dependensi API dan aturan bisnis, fitur khusus demo, risiko integrasi backend, instruksi menjalankan/membangun/menguji, aturan perlindungan frontend, dan titik awal sesi backend.
+  - `AGENTS.md`: bagian "Frontend baseline & freeze (f791fb0)".
+  - `technical_overview.md`: paragraf "Frontend status & freeze" yang menunjuk dokumen serah terima.
+  - `PROGRESS.md`: bagian ini dan baris timeline.
+- Pemeriksaan sinkronisasi GitHub: semua branch dan PR yang disetujui sudah ada di GitHub; branch eksperimen lokal `afk/2026-12-25*` tetap lokal; ref lokal yang tertinggal (`main`, `feat/multi-rt-registration`) sudah termuat di origin; ref lokal di fedora tertinggal tetapi termuat; tidak ada pekerjaan yang disetujui yang belum di-push. Head `origin/feat/frontend-redesign` sama dengan PR #26 (`f791fb0`). CI `verify` lulus di `f791fb0`; `Vercel` tetap gagal sampai pemilik mengisi `NEXT_PUBLIC_API_URL` HTTPS dan `NEXT_PUBLIC_SITE_URL`.
+- Langkah berikutnya untuk sesi backend: baca PR #27 (`docs/backend-handoff`) dan PR #23/#25, jalankan suite regresi frontend sebelum dan sesudah perubahan kontrak API, lalu ikuti aturan perlindungan frontend di `docs/serah-terima-frontend.md` bagian 12.
