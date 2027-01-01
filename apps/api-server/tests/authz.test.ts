@@ -63,7 +63,7 @@ interface Layer {
 interface RegisteredRoute {
   method: string;
   path: string;
-  guards: unknown[];
+  handlers: unknown[];
 }
 
 function mountPath(layer: Layer): string {
@@ -87,7 +87,7 @@ function walk(stack: Layer[], prefix: string, out: RegisteredRoute[]): void {
         out.push({
           method: method.toUpperCase(),
           path: joinPath(prefix, layer.route.path),
-          guards: layer.route.stack.map((entry) => entry.handle),
+          handlers: layer.route.stack.map((entry) => entry.handle),
         });
       }
       continue;
@@ -106,11 +106,16 @@ function listRoutes(app: express.Express): RegisteredRoute[] {
 
 const writeMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
+function guardRunsBeforeHandler(route: RegisteredRoute, guard: unknown): boolean {
+  const index = route.handlers.indexOf(guard);
+  return index >= 0 && index < route.handlers.length - 1;
+}
+
 function findUnguardedWrites(routes: RegisteredRoute[], allowlist: Set<string>, guard: unknown) {
   return routes
     .filter((route) => writeMethods.has(route.method))
     .filter((route) => !allowlist.has(`${route.method} ${route.path}`))
-    .filter((route) => !route.guards.includes(guard))
+    .filter((route) => !guardRunsBeforeHandler(route, guard))
     .map((route) => ({ method: route.method, path: route.path }));
 }
 
@@ -374,17 +379,45 @@ test('every write route is admin-guarded or explicitly allowlisted', async () =>
   ]);
   assert.deepEqual(findUnguardedWrites(routes, allowlist, requireAdmin), []);
 
+  for (const key of [
+    'POST /api/v1/households',
+    'PUT /api/v1/households/:id',
+    'DELETE /api/v1/households/:id',
+    'POST /api/v1/billing/initialize',
+    'DELETE /api/v1/billing/reset/:period',
+    'PUT /api/v1/billing/meter/:id',
+    'PUT /api/v1/billing/pay/:id',
+    'POST /api/v1/bill-types',
+    'PUT /api/v1/bill-types/:id',
+    'PUT /api/v1/rt',
+  ]) {
+    const [method, routePath] = key.split(' ');
+    const route = routes.find((entry) => entry.method === method && entry.path === routePath);
+    assert.ok(route, `route missing ${key}`);
+    assert.equal(route.handlers.indexOf(requireAdmin), 0, `${key} admin guard must run first`);
+  }
+
   const dummy = express();
   const dummyRouter = express.Router();
   dummyRouter.post('/terbuka', (_req: ExpressRequest, res: ExpressResponse) => { res.status(204).end(); });
   dummyRouter.put('/tertutup', requireAdmin, (_req: ExpressRequest, res: ExpressResponse) => { res.status(204).end(); });
+  dummyRouter.delete(
+    '/terlambat',
+    (_req: ExpressRequest, res: ExpressResponse) => { res.status(204).end(); },
+    requireAdmin
+  );
   dummy.use('/api/v1/dummy', dummyRouter);
   const dummyRoutes = listRoutes(dummy);
   assert.deepEqual(findUnguardedWrites(dummyRoutes, new Set(), requireAdmin), [
     { method: 'POST', path: '/api/v1/dummy/terbuka' },
+    { method: 'DELETE', path: '/api/v1/dummy/terlambat' },
   ]);
   assert.deepEqual(
-    findUnguardedWrites(dummyRoutes, new Set(['POST /api/v1/dummy/terbuka']), requireAdmin),
+    findUnguardedWrites(
+      dummyRoutes,
+      new Set(['POST /api/v1/dummy/terbuka', 'DELETE /api/v1/dummy/terlambat']),
+      requireAdmin
+    ),
     []
   );
 });
