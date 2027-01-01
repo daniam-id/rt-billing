@@ -3,7 +3,7 @@ import * as path from 'path';
 import { z } from 'zod';
 
 // Search for .env in this order:
-// 1. Monorepo root (../../.. from this file in dev or prod)
+// 1. Monorepo root (../../../../ from this file in dev or prod)
 // 2. Current working directory
 // 3. apps/api-server local
 const rootEnv = path.resolve(__dirname, '../../../../.env');
@@ -17,7 +17,19 @@ if (process.env.NODE_ENV !== 'test') {
 }
 
 const PLACEHOLDER_JWT_SECRET = 'change-me-in-production-use-a-long-random-string';
-const timespanPattern = /^-?(?:\d+)?\.?\d+ *(?:milliseconds?|msecs?|ms|seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|years?|yrs?|y)?$/i;
+const JWT_EXPIRES_IN_MESSAGE = 'JWT_EXPIRES_IN must be a positive number of seconds or a positive duration such as 15m, 24h, or 7d';
+const JWT_DURATION_PATTERN = /^(\d+(?:\.\d+)?|\.\d+)(ms|s|m|h|d|w|y)$/i;
+
+function isValidJwtExpiresIn(value: string): boolean {
+  if (/^\d+$/.test(value)) {
+    const seconds = Number(value);
+    return Number.isSafeInteger(seconds) && seconds > 0;
+  }
+  const match = JWT_DURATION_PATTERN.exec(value);
+  if (!match) return false;
+  const amount = Number(match[1]);
+  return Number.isFinite(amount) && amount > 0;
+}
 
 const envSchema = z
   .object({
@@ -28,9 +40,8 @@ const envSchema = z
     JWT_EXPIRES_IN: z
       .string()
       .default('24h')
-      .refine((value) => /\d/.test(value) && timespanPattern.test(value), {
-        message: 'JWT_EXPIRES_IN must be a number of seconds or a timespan such as 15m, 24h, or 7d',
-      }),
+      .refine(isValidJwtExpiresIn, { message: JWT_EXPIRES_IN_MESSAGE })
+      .transform((value) => (/^\d+$/.test(value) ? Number(value) : value)),
     CORS_ORIGIN: z.string().default('http://localhost:3000'),
     REGISTRATION_OPEN: z
       .enum(['true', 'false'])

@@ -9,6 +9,8 @@ const apiRoot = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(apiRoot, '../..');
 const script =
   "import('./src/config/env').then((m) => { const mod = m.env ? m : m.default; console.log(JSON.stringify({ REGISTRATION_OPEN: mod.env.REGISTRATION_OPEN, WEB_URL: mod.env.WEB_URL, JWT_EXPIRES_IN: mod.env.JWT_EXPIRES_IN, TRUST_PROXY: mod.env.TRUST_PROXY })); })";
+const ttlScript =
+  "Promise.all([import('./src/config/env'), import('jsonwebtoken')]).then(([m, jwtMod]) => { const mod = m.env ? m : m.default; const jwt = jwtMod.default ?? jwtMod; const token = jwt.sign({ userId: 'x' }, mod.env.JWT_SECRET, { expiresIn: mod.env.JWT_EXPIRES_IN }); const decoded = jwt.decode(token); console.log(JSON.stringify({ JWT_EXPIRES_IN: mod.env.JWT_EXPIRES_IN, ttl: decoded.exp - decoded.iat })); })";
 const placeholderSecret = 'change-me-in-production-use-a-long-random-string';
 
 function baseEnv(overrides: Record<string, string | undefined>) {
@@ -43,7 +45,15 @@ function parsedOutput(result: ReturnType<typeof runEnv>) {
   assert.equal(result.status, 0, result.stderr);
   const line = result.stdout.trim().split('\n').pop();
   assert.ok(line, result.stdout);
-  return JSON.parse(line) as { REGISTRATION_OPEN: boolean; WEB_URL: string; JWT_EXPIRES_IN: string; TRUST_PROXY: number };
+  return JSON.parse(line) as { REGISTRATION_OPEN: boolean; WEB_URL: string; JWT_EXPIRES_IN: string | number; TRUST_PROXY: number };
+}
+
+function runTtl(overrides: Record<string, string | undefined>) {
+  return spawnSync(process.execPath, ['--import', 'tsx', '-e', ttlScript], {
+    cwd: apiRoot,
+    env: baseEnv(overrides),
+    encoding: 'utf8',
+  });
 }
 
 function assertInvalid(result: ReturnType<typeof runEnv>, field: string, message: string) {
@@ -84,13 +94,28 @@ test('repo root .env loads when cwd is apps/api-server', () => {
   }
 });
 
-test('JWT_EXPIRES_IN accepts jsonwebtoken timespans and rejects invalid values at startup', () => {
-  for (const value of ['24h', '3600', '15m', '7d', '2 days', '1.5h', '-1h', '0']) {
+test('JWT_EXPIRES_IN accepts positive durations, normalizes bare seconds and rejects invalid values', () => {
+  for (const [value, expected] of [
+    ['24h', '24h'], ['15m', '15m'], ['1.5h', '1.5h'], ['7d', '7d'],
+    ['2s', '2s'], ['500ms', '500ms'], ['1w', '1w'], ['1y', '1y'], ['3600', 3600],
+  ] as const) {
     const parsed = parsedOutput(runEnv({ JWT_EXPIRES_IN: value }));
-    assert.equal(parsed.JWT_EXPIRES_IN, value);
+    assert.equal(parsed.JWT_EXPIRES_IN, expected);
   }
-  for (const value of ['bogus', '24x', 'h', '']) {
-    assertInvalid(runEnv({ JWT_EXPIRES_IN: value }), 'JWT_EXPIRES_IN', 'JWT_EXPIRES_IN must be a number of seconds or a timespan');
+  for (const [value, ttl] of [['24h', 86400], ['15m', 900], ['3600', 3600], ['1.5h', 5400]] as const) {
+    const result = runTtl({ JWT_EXPIRES_IN: value });
+    assert.equal(result.status, 0, result.stderr);
+    const line = result.stdout.trim().split('\n').pop();
+    assert.ok(line, result.stdout);
+    const parsed = JSON.parse(line) as { JWT_EXPIRES_IN: string | number; ttl: number };
+    assert.equal(parsed.ttl, ttl, `unexpected token TTL for ${value}`);
+  }
+  for (const value of ['-1h', '-3600', '0', '0h', '0ms', '.0h', '0.0h', 'bogus', '1.5', '', '24x', 'h', '3600 s']) {
+    assertInvalid(
+      runEnv({ JWT_EXPIRES_IN: value }),
+      'JWT_EXPIRES_IN',
+      'JWT_EXPIRES_IN must be a positive number of seconds or a positive duration'
+    );
   }
 });
 
