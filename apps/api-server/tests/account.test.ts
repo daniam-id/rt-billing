@@ -304,9 +304,9 @@ test('legacy mixed-case email is reused by registration and reset without duplic
   assert.equal(await prisma.rt.count(), rtCountBefore);
   assert.equal(await prisma.user.count({ where: { username: 'tertundadaftar@contoh.id' } }), 0);
   const afterPending = await prisma.user.findUniqueOrThrow({ where: { id: pending.id }, include: { rt: true } });
-  assert.equal(afterPending.fullName, 'Nama Diperbarui');
-  assert.equal(afterPending.rt.name, 'RT Diperbarui');
-  assert.equal(afterPending.rt.whatsapp, '0812345678');
+  assert.equal(afterPending.fullName, 'Tertunda Asli');
+  assert.equal(afterPending.rt.name, 'RT Lama Tertunda');
+  assert.equal(afterPending.rt.whatsapp, null);
   assert.equal(mails.length, 1);
   assert.equal(mails[0].to, 'TertundaDaftar@Contoh.id');
   const registerToken = linkFrom(mails[0]);
@@ -499,7 +499,7 @@ test('inspecting a link repeatedly does not consume it', async () => {
   assert.equal((await request('/auth/password-link', 'POST', { token })).status, 400);
 });
 
-test('registering again before activation replaces details and the old link', async () => {
+test('registering again before activation keeps stored details and replaces the old link', async () => {
   const first = await registerAndLink('ulang@contoh.id', {
     name: 'Nama Lama',
     rtName: 'RT Lama',
@@ -522,9 +522,9 @@ test('registering again before activation replaces details and the old link', as
   });
   assert.equal(updated.id, user.id);
   assert.equal(updated.rtId, user.rtId);
-  assert.equal(updated.fullName, 'Nama Baru');
-  assert.equal(updated.rt.name, 'RT Baru');
-  assert.equal(updated.rt.whatsapp, '0822222222');
+  assert.equal(updated.fullName, 'Nama Lama');
+  assert.equal(updated.rt.name, 'RT Lama');
+  assert.equal(updated.rt.whatsapp, '0811111111');
   assert.equal(await prisma.passwordToken.count({ where: { userId: user.id } }), 1);
 
   assert.equal((await request('/auth/set-password', 'POST', { token: first.token, password: 'password-baru-123' })).status, 400);

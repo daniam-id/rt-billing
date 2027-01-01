@@ -218,13 +218,8 @@ export async function handleExistingRegistration(
     if (matches.length !== 1 || matches[0].id !== user.id) return null;
     const current = matches[0];
     if (current.passwordHash === null) {
-      await tx.user.update({ where: { id: current.id }, data: { fullName: input.name } });
-      await tx.rt.update({
-        where: { id: current.rtId },
-        data: { name: input.rtName, whatsapp: input.whatsapp ?? null },
-      });
       const url = await issueLink(tx, current.id, 'password', DAY_MS);
-      return { username: current.username, rtName: input.rtName, url, ttlMs: DAY_MS, kind: 'register' as const };
+      return { username: current.username, rtName: current.rt.name, url, ttlMs: DAY_MS, kind: 'register' as const };
     }
     const url = await issueLink(tx, current.id, 'password', HOUR_MS);
     return { username: current.username, rtName: current.rt.name, url, ttlMs: HOUR_MS, kind: 'reset' as const };
