@@ -88,18 +88,10 @@ async function payConcurrently(period: string, count: number, wallLimitMs: numbe
   });
   assert.equal(records.length, 64);
   const targets = records.slice(0, count).map((record) => record.id);
-  const healthProbe = (async () => {
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    const started = Date.now();
-    try {
-      const response = await fetch(`${origin}/health`, { signal: AbortSignal.timeout(2000) });
-      return { status: response.status, ms: Date.now() - started };
-    } catch (error) {
-      return { status: 0, ms: Date.now() - started, error: String(error) };
-    }
-  })();
+  let pending = count;
+  const healthResults: { status: number; ms: number; duringLoad: boolean }[] = [];
   const started = Date.now();
-  const statuses = await Promise.all(targets.map(async (id) => {
+  const payments = targets.map(async (id) => {
     try {
       const response = await fetch(`${origin}/api/v1/billing/pay/${id}`, {
         method: 'PUT',
@@ -110,19 +102,44 @@ async function payConcurrently(period: string, count: number, wallLimitMs: numbe
       return response.status;
     } catch (error) {
       return `ERR:${String(error)}`;
+    } finally {
+      pending -= 1;
     }
-  }));
+  });
+  const healthLoop = (async () => {
+    while (pending > 0) {
+      const duringLoad = pending > 0;
+      const probeStarted = Date.now();
+      try {
+        const response = await fetch(`${origin}/health`, { signal: AbortSignal.timeout(2000) });
+        await response.text();
+        healthResults.push({ status: response.status, ms: Date.now() - probeStarted, duringLoad });
+      } catch {
+        healthResults.push({ status: 0, ms: Date.now() - probeStarted, duringLoad });
+      }
+      if (pending > 0) await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  })();
+  const statuses = await Promise.all(payments);
   const elapsedMs = Date.now() - started;
-  const health = await healthProbe;
-  return { statuses, elapsedMs, health, targets };
+  await healthLoop;
+  return { statuses, elapsedMs, healthResults, targets };
+}
+
+function assertHealthDuringLoad(healthResults: { status: number; ms: number; duringLoad: boolean }[]) {
+  assert.ok(healthResults.length > 0, 'no health probes ran');
+  assert.ok(healthResults.some((probe) => probe.duringLoad), 'no health probe started during load');
+  for (const probe of healthResults) {
+    assert.equal(probe.status, 200, JSON.stringify(probe));
+    assert.ok(probe.ms < 1000, `health latency ${probe.ms}ms exceeds 1000ms: ${JSON.stringify(probe)}`);
+  }
 }
 
 test('16 concurrent HTTP payments all succeed quickly while /health stays responsive', { timeout: 30000 }, async () => {
-  const { statuses, elapsedMs, health, targets } = await payConcurrently('2027-01', 16, 5000);
+  const { statuses, elapsedMs, healthResults, targets } = await payConcurrently('2027-01', 16, 5000);
   assert.deepEqual(statuses, Array(16).fill(200), JSON.stringify(statuses));
   assert.ok(elapsedMs <= 5000, `wall time ${elapsedMs}ms exceeds 5000ms`);
-  assert.equal(health.status, 200, JSON.stringify(health));
-  assert.ok(health.ms < 1000, `health latency ${health.ms}ms`);
+  assertHealthDuringLoad(healthResults);
   const paid = await prisma.billRecord.findMany({ where: { rtId: 'rt-conc', periodMonth: '2027-01', id: { in: targets } } });
   assert.equal(paid.length, 16);
   assert.ok(paid.every((row) => row.paymentStat === 'Paid' && row.paidAt !== null && row.totalAmount.toString() === RATE));
@@ -136,11 +153,10 @@ test('16 concurrent HTTP payments all succeed quickly while /health stays respon
 });
 
 test('64 concurrent HTTP payments all succeed with reconciled totals and responsive /health', { timeout: 60000 }, async () => {
-  const { statuses, elapsedMs, health, targets } = await payConcurrently('2026-12', 64, 10000);
+  const { statuses, elapsedMs, healthResults, targets } = await payConcurrently('2026-12', 64, 10000);
   assert.deepEqual(statuses, Array(64).fill(200), JSON.stringify(statuses));
   assert.ok(elapsedMs <= 10000, `wall time ${elapsedMs}ms exceeds 10000ms`);
-  assert.equal(health.status, 200, JSON.stringify(health));
-  assert.ok(health.ms < 1000, `health latency ${health.ms}ms`);
+  assertHealthDuringLoad(healthResults);
   const paid = await prisma.billRecord.findMany({ where: { rtId: 'rt-conc', periodMonth: '2026-12', id: { in: targets } } });
   assert.equal(paid.length, 64);
   assert.ok(paid.every((row) => row.paymentStat === 'Paid' && row.paidAt !== null && row.totalAmount.toString() === RATE));
