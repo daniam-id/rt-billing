@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { validate } from '../middleware/validate';
+import { requireAdmin } from '../middleware/auth';
 import * as service from '../services/billing.service';
 import { ok } from '../types';
 
@@ -16,6 +17,7 @@ const idParam = z.object({ id: z.string().min(1) });
 
 router.post(
   '/initialize',
+  requireAdmin,
   validate(periodSchema, 'body'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -29,6 +31,7 @@ router.post(
 
 router.delete(
   '/reset/:period',
+  requireAdmin,
   validate(periodSchema.pick({ period: true }), 'params'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -42,6 +45,7 @@ router.delete(
 
 router.put(
   '/meter/:id',
+  requireAdmin,
   validate(idParam, 'params'),
   validate(meterSchema, 'body'),
   async (req: Request, res: Response, next: NextFunction) => {
@@ -56,6 +60,7 @@ router.put(
 
 router.put(
   '/pay/:id',
+  requireAdmin,
   validate(idParam, 'params'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {

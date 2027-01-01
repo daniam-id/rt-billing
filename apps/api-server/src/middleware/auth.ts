@@ -62,3 +62,15 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   }
   next();
 }
+
+export function requireAdmin(req: Request, _res: Response, next: NextFunction): void {
+  if (!req.user) {
+    next(new HttpError(401, 'Silakan masuk terlebih dahulu'));
+    return;
+  }
+  if (req.user.role !== 'admin') {
+    next(new HttpError(403, 'Anda tidak memiliki izin untuk melakukan tindakan ini'));
+    return;
+  }
+  next();
+}

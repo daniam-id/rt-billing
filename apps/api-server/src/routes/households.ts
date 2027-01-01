@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { validate } from '../middleware/validate';
+import { requireAdmin } from '../middleware/auth';
 import * as service from '../services/household.service';
 import { HttpError, ok } from '../types';
 
@@ -44,6 +45,7 @@ router.get(
 
 router.post(
   '/',
+  requireAdmin,
   validate(createSchema, 'body'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -57,6 +59,7 @@ router.post(
 
 router.put(
   '/:id',
+  requireAdmin,
   validate(idParam, 'params'),
   validate(updateSchema, 'body'),
   async (req: Request, res: Response, next: NextFunction) => {
@@ -71,6 +74,7 @@ router.put(
 
 router.delete(
   '/:id',
+  requireAdmin,
   validate(idParam, 'params'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
