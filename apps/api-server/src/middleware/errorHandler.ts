@@ -124,8 +124,10 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
 
   if (err instanceof Prisma.PrismaClientKnownRequestError ||
       err instanceof Prisma.PrismaClientUnknownRequestError ||
-      err instanceof Prisma.PrismaClientRustPanicError) {
-    console.error('[unhandled]', { name: err.name, code: prismaErrorCode(err), requestId });
+      err instanceof Prisma.PrismaClientRustPanicError ||
+      err instanceof Prisma.PrismaClientValidationError) {
+    const code = prismaErrorCode(err);
+    console.error('[unhandled]', { name: err.name, ...(code ? { code } : {}), requestId });
     res.status(500).json({ ok: false, error: 'Terjadi kesalahan pada server. Coba lagi' });
     return;
   }

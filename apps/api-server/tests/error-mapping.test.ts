@@ -180,6 +180,21 @@ test('error handler logs stay sanitized and include request id for every error c
   assert.ok(!prismaLog.includes('hunter2'), prismaLog);
   assert.ok(!prismaLog.includes('SELECT secret'), prismaLog);
 
+  const validationError = new Prisma.PrismaClientValidationError(
+    'Invalid `prisma.user.findUnique()` invocation: { where: { token: "secret-token-value", password: "hunter2" } }',
+    { clientVersion: '5.22.0' }
+  );
+  const validationResult = await runHandler(validationError);
+  assert.equal(validationResult.status, 500);
+  assert.deepEqual(validationResult.body, { ok: false, error: 'Terjadi kesalahan pada server. Coba lagi' });
+  const validationLog = validationResult.logs.join('\n');
+  assert.ok(validationLog.includes('PrismaClientValidationError'), validationLog);
+  assert.ok(validationLog.includes('test-request-id'), validationLog);
+  assert.ok(!validationLog.includes('Invalid `prisma'), validationLog);
+  assert.ok(!validationLog.includes('secret-token-value'), validationLog);
+  assert.ok(!validationLog.includes('hunter2'), validationLog);
+  assert.ok(!validationLog.includes('invocation'), validationLog);
+
   const initError = new Prisma.PrismaClientInitializationError('connect ECONNREFUSED 10.0.0.5:5432', '5.22.0', 'P1001');
   const initResult = await runHandler(initError);
   assert.equal(initResult.status, 503);
