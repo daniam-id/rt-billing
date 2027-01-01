@@ -5,6 +5,8 @@ export interface Mail {
   to: string;
   subject: string;
   text: string;
+  purpose?: string;
+  userId?: string;
 }
 
 type MailTransport = (mail: Mail) => Promise<void>;
@@ -34,10 +36,13 @@ export function setMailTransport(send: MailTransport): void {
 export function sendMail(mail: Mail): void {
   const send = transport ?? defaultTransport;
   const logFailure = (error: unknown) => {
+    const code = typeof error === 'object' && error !== null && 'code' in error &&
+      typeof (error as { code?: unknown }).code === 'string' ? (error as { code: string }).code : undefined;
     console.error('[mail] failed', {
-      to: mail.to,
-      subject: mail.subject,
       name: error instanceof Error ? error.name : 'UnknownError',
+      ...(code ? { code } : {}),
+      ...(mail.purpose ? { purpose: mail.purpose } : {}),
+      ...(mail.userId ? { userId: mail.userId } : {}),
     });
   };
   try {
