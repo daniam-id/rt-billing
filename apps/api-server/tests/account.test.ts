@@ -12,6 +12,7 @@ let prisma: typeof import('../src/lib/prisma').prisma;
 let env: typeof import('../src/config/env').env;
 let createApp: typeof import('../src/app').createApp;
 let setMailTransport: typeof import('../src/lib/mailer').setMailTransport;
+let resetMailThrottle: typeof import('../src/lib/mail-throttle').resetMailThrottle;
 let accountService: typeof import('../src/services/account.service');
 let server: Server;
 let base: string;
@@ -100,6 +101,7 @@ before(async () => {
   ({ env } = await import('../src/config/env'));
   ({ createApp } = await import('../src/app'));
   ({ setMailTransport } = await import('../src/lib/mailer'));
+  ({ resetMailThrottle } = await import('../src/lib/mail-throttle'));
   accountService = await import('../src/services/account.service');
   env.REGISTRATION_OPEN = true;
   setMailTransport(captureMail);
@@ -110,6 +112,7 @@ before(async () => {
 
 beforeEach(() => {
   mails.length = 0;
+  resetMailThrottle();
 });
 
 after(async () => {
