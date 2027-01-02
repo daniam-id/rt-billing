@@ -30,8 +30,8 @@ The API validates its configuration at startup and refuses to start with invalid
 | `DATABASE_URL` | `file:` path on the persistent volume, for example `file:/data/rtbilling.db` |
 | `JWT_SECRET` | Private signing key of at least 32 characters; the `.env.example` placeholder is rejected |
 | `JWT_EXPIRES_IN` | Duration of at least 1 second (`24h`, `15m`, bare seconds, etc.) |
-| `WEB_URL` | Explicit public `https://` origin used in email links; `http://`, localhost, credentials, paths, query, and fragments are rejected |
-| `CORS_ORIGIN` | Explicit comma-separated origin list; each entry must be an origin without credentials/paths/query/fragments. Wildcards are always rejected. Non-loopback origins must use `https://`. Explicit loopback `http://localhost`, `http://127.0.0.1`, or `http://[::1]` is allowed only for local container/acceptance runs. |
+| `WEB_URL` | Explicit public `https://` origin used in email links; `http://`, loopback hosts (including trailing-dot forms and `127.0.0.0/8`), unspecified addresses (`0.0.0.0`, `[::]`), credentials, paths, query, and fragments are rejected |
+| `CORS_ORIGIN` | Explicit comma-separated origin list; each entry must be an origin without credentials/paths/query/fragments. Wildcards are always rejected. Non-loopback origins must use `https://`. Explicit loopback `http://localhost`, `http://127.0.0.1` (or another `127.0.0.0/8` address), or `http://[::1]` is allowed only for local container/acceptance runs; unspecified addresses such as `0.0.0.0` or `[::]` are not treated as loopback. |
 | `TRUST_PROXY` | Explicit integer from 0 to 10: `0` for a direct connection, `1` behind one host reverse proxy (more hops only when that many proxies are actually trusted) |
 | `REGISTRATION_OPEN` | Defaults to `false`. Setting `true` additionally requires `SMTP_URL`, `MAIL_FROM`, and an `https://` `WEB_URL`. |
 | `SMTP_URL` / `MAIL_FROM` | Optional. If `SMTP_URL` is set, `MAIL_FROM` is required and `SMTP_URL` must start with `smtp://` or `smtps://`. |
@@ -45,7 +45,7 @@ The API validates its configuration at startup and refuses to start with invalid
 - `POST /api/v1/auth/password-link` and `POST /api/v1/auth/set-password` keep working for tokens that already exist.
 - The mail transport throws instead of silently succeeding, and the API never claims an email was sent when email is disabled. Non-production without SMTP prints the mail text to the console in `development` only; in `test` nothing is printed.
 
-**Account recovery procedure.** With SMTP configured, use **Lupa password** (a 1-hour link for an active account, 24 hours for a pending registration) or **Ganti email** in Pengaturan RT (current password required; the old address is notified). Without SMTP, email recovery is unavailable by design; use the manual operator procedure under "Multi-RT upgrade and account recovery" below and record the out-of-band identity check. In-app admin recovery (account management and role administration) requires schema and API changes and is deferred to R3; do not claim an email was sent when no-mail mode is active.
+**Account recovery procedure.** With SMTP configured, use **Lupa password** (a 1-hour link for an active account, 24 hours for a pending registration) or **Ganti email** in Pengaturan RT (current password required; the old address is notified). Without SMTP, email recovery is unavailable by design (`forgot-password` and `account/email` answer 503); use the manual operator procedure under "Multi-RT upgrade and account recovery" below, including its no-SMTP token step, and record the out-of-band identity check. In-app admin recovery (account management and role administration) requires schema and API changes and is deferred to R3; do not claim an email was sent when no-mail mode is active.
 
 ## Multi-RT upgrade and account recovery (2026-12-25)
 
@@ -67,7 +67,7 @@ Production validation is described under "Production configuration (D-26)" above
 
 **Rollback.** The new schema is not backward compatible with the previous API. To roll back, stop the API, restore a consistent backup taken before the migration (see below) into a fresh volume/path, and start the previously recorded compatible API image with the matching web artifact. Do not drop columns or edit the datasource provider to force an old image onto the new schema.
 
-**Old accounts without email.** Legacy accounts keep their username and password and can still log in. Password recovery by email is unavailable until the account has an email address; the manager can add one through Pengaturan RT → Ganti email (current password required). Until then, use the manual procedure below if the password is lost.
+**Old accounts without email.** Legacy accounts keep their username and password and can still log in. Password recovery by email is unavailable until the account has an email address. With SMTP configured, the manager can add one through Pengaturan RT → Ganti email (current password required); without SMTP, Ganti email answers 503 and the operator sets the verified email in the manual recovery step below. Until then, use the manual procedure below if the password is lost.
 
 **Manual recovery when email and password are both lost.** The application cannot prove ownership of an RT without either factor, so an operator must verify the owner out of band and record the evidence (identity check, RT address, request channel, date, operator) before changing anything.
 
@@ -89,8 +89,29 @@ COMMIT;
 SQL
 ```
 
-5. Start the API and verify `/health`.
-6. Ask the owner to use **Lupa password** with the new email. The account is active (`passwordHash` is non-null), so the link lasts 1 hour; setting the new password bumps `sessionVersion` again and ends any remaining sessions.
+5. With SMTP configured, start the API and verify `/health`, then ask the owner to use **Lupa password** with the new email. The account is active (`passwordHash` is non-null), so the link lasts 1 hour; setting the new password bumps `sessionVersion` again and ends any remaining sessions.
+6. Without SMTP (production no-mail mode), email endpoints answer 503, so while the API is still stopped create one single-use password link directly. Generate a random 32-byte token and its sha256 hex hash, then replace the account's `PasswordToken` rows with a `password` token that expires in 1 hour. Run this from `apps/api-server` with `DATABASE_URL` set to the database:
+
+```sh
+TOKEN="$(node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))")"
+TOKEN_HASH="$(node -e "console.log(require('node:crypto').createHash('sha256').update(process.argv[1]).digest('hex'))" "$TOKEN")"
+USER_ID='<user-id>' TOKEN_HASH="$TOKEN_HASH" node -e "
+const { PrismaClient } = require('@prisma/client');
+const prisma = new PrismaClient();
+const now = new Date();
+prisma.\$transaction([
+  prisma.passwordToken.deleteMany({ where: { userId: process.env.USER_ID } }),
+  prisma.passwordToken.create({ data: {
+    userId: process.env.USER_ID, purpose: 'password', tokenHash: process.env.TOKEN_HASH,
+    newEmail: null, expiresAt: new Date(now.getTime() + 60 * 60 * 1000),
+  } }),
+]).then(() => prisma.\$disconnect()).catch(async (error) => {
+  console.error(error.name); await prisma.\$disconnect(); process.exit(1);
+});
+"
+```
+
+7. Record the token hash and issuance in the evidence (not the raw token), start the API and verify `/health`, then give the owner the link out of band (in person or through the approved channel): `<WEB_URL>/buat-password/#token=<token>`, where `<WEB_URL>` is the production `WEB_URL` origin. `POST /api/v1/auth/password-link` and `POST /api/v1/auth/set-password` work without SMTP; the token is single-use, expires after 1 hour, and setting the password bumps `sessionVersion` and ends remaining sessions. Record the delivery in the evidence and discard the raw token once used or expired.
 
 Never set `passwordHash` to `NULL`: a null hash marks the account as not yet activated, so a public registration with that email could replace the manager name, RT name, and WhatsApp number. `'!'` is not a valid bcrypt hash, so login stays impossible until the owner resets the password.
 
@@ -99,7 +120,7 @@ Never set `passwordHash` to `NULL`: a null hash marks the account as not yet act
 ```sh
 export JWT_SECRET='<private-signing-key-at-least-32-characters>'
 export CORS_ORIGIN='http://localhost:3000'  # explicit loopback http for local Compose only
-export WEB_URL='https://localhost:3000'     # use the real https web origin in production; local containers use an explicit https URL
+export WEB_URL='https://billing.example'    # non-loopback https placeholder for local Compose; use the real public https origin in production
 export TRUST_PROXY=0                        # 1 behind one host reverse proxy
 export NEXT_PUBLIC_API_URL='http://localhost:3001'
 export ALLOW_LOCAL_API=true  # local Compose only
@@ -109,7 +130,7 @@ curl --fail http://localhost:3001/health
 curl --fail http://localhost:3000/login/
 ```
 
-The API container runs with `NODE_ENV=production`, so it enforces the production configuration rules above. For local Compose, `WEB_URL` must still be an explicit `https://` origin (it only appears in email links); `CORS_ORIGIN` may be an explicit loopback `http://` origin. Without `SMTP_URL` the container runs in explicit no-mail mode and prints the `[mail] disabled` startup warning; email endpoints answer 503.
+The API container runs with `NODE_ENV=production`, so it enforces the production configuration rules above. For local Compose, `WEB_URL` must still be an explicit non-loopback `https://` origin: production rejects loopback and unspecified hosts even with `https://`, and `WEB_URL` only appears in email links (local containers run in no-mail mode by default). `CORS_ORIGIN` may be an explicit loopback `http://` origin. Without `SMTP_URL` the container runs in explicit no-mail mode and prints the `[mail] disabled` startup warning; email endpoints answer 503.
 
 Use a task-specific `docker compose -p <name>` when sharing a host. Default ports bind loopback; change API_PORT/WEB_PORT to unused ports and update both origins accordingly. Never reuse an occupied port. The web target serves export through nginx on container port 80, mapped to WEB_PORT. NEXT_PUBLIC_API_URL must be the API origin reachable by the browser, not a Docker service hostname. It is embedded during build; changing runtime web environment variables does not rewrite static JS. The image forces NEXT_PUBLIC_DEMO_MODE=false. CORS_ORIGIN must match the web origin exactly. `/health` returns 503 when the database schema cannot be queried, and exposes no database details. `docker compose down` keeps data; `down -v` destroys it and is not routine shutdown.
 
