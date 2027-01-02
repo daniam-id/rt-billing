@@ -43,6 +43,7 @@
 | 2026-12-30 | Docs | Draft role-based access (Admin, Bendahara, Ketua RT) in docs/hak-akses.md; design only, no backend or migration |
 | 2026-12-31 | Docs | Access rules: eight open questions with options, recommendation and consequences in docs/hak-akses.md; awaiting owner decision |
 | 2026-12-31 | Docs | Access rules: per-question decision line and account deactivation requirement; design only |
+| 2027-01-02 | Docs (R0) | PR #25 docs revised per final owner decisions D-01..D-26 (2 Jan 2027): access matrix D-03 and resolved questions in docs/hak-akses.md, payment/receipt rules D-01/D-02/D-07/D-14/D-15 in docs/rancangan-kuitansi.md, cash balance deferred in docs/visi-saldo-kas.md; canonical doc docs/decisions/backend-remediation-final.md; planned, not implemented |
 
 ---
 
@@ -434,3 +435,11 @@ After `npm install` and `docker compose up --build`, run:
 - Halaman 404 berbahasa Indonesia; nginx kini menyajikan `404.html`.
 - Tes `motion-lenis.spec.ts:218` dan `:468` stabil. Penyebabnya helper `openLanding`: `h1` adalah HTML statis, jadi tes menggulir sebelum hidrasi. Helper kini menunggu hidrasi; asersi dan kode produk tidak berubah.
 - `scripts/audit-rates.py` mendaftar tarif dan tagihan yang mungkin terdampak bug `55.000`, hanya-baca. Prosedur ada di `OPERATIONS.md`. Belum dijalankan pada data produksi.
+
+## 2027-01-02 — Revisi dokumen PR #25 (R0)
+
+- Dokumen PR #25 direvisi mengikuti keputusan final pemilik 2 Januari 2027 (D-01..D-26). Dokumen kanonik: `docs/decisions/backend-remediation-final.md` dan tracker `docs/decisions/backend-remediation-tracker.md` (branch `docs/backend-remediation-r0`, draft PR; belum di-merge).
+- `docs/hak-akses.md`: matriks izin final D-03 (Admin/Bendahara/Ketua RT), ketentuan tambahan, aturan Tutup Buku dua akun, aturan keamanan multi-peran, dan jawaban atas delapan pertanyaan sebelumnya (Tutup Buku disetujui dua akun; pemberi peran Admin dan Ketua RT tanpa self-grant dengan pengaman Admin terakhir; void sendiri beralasan dan beraudit; satu RT per akun pada MVP dengan multi-peran; data Ketua RT tanpa telepon; tarif oleh Admin/Bendahara dengan riwayat; Admin lama tetap Admin).
+- `docs/rancangan-kuitansi.md`: klaim persetujuan 30 Desember 2026 diganti persetujuan 2 Januari 2027 (D-01); keputusan 1–10 diselaraskan dengan D-01/D-02/D-07/D-14/D-15; butir terbuka (peran Tutup Buku, salah tutup buku) diselesaikan; status rencana R2–R4, belum diimplementasikan.
+- `docs/visi-saldo-kas.md`: ditunda jangka panjang sesuai D-01.10 dan D-16.
+- Tidak ada perubahan kode, skema, migrasi, atau frontend. PR #25 tetap draft.

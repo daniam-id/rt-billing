@@ -1,6 +1,6 @@
 # Rancangan pembayaran kolektif dan nomor kuitansi
 
-Status: aturan bisnis disetujui pemilik pada 30 Desember 2026, belum diimplementasikan. Bergantung pada PR #23 (`PaymentEvent`, pembatalan beralasan).
+Status: **aturan bisnis disetujui pemilik pada 2 Januari 2027 (WIB) melalui D-01; rencana R2–R4, belum diimplementasikan.** Klaim persetujuan 30 Desember 2026 pada versi sebelumnya digantikan oleh persetujuan ini. Dokumen kanonik: `docs/decisions/backend-remediation-final.md` (D-01, D-02, D-03, D-07, D-14, D-15) pada branch `docs/backend-remediation-r0` (draft PR; belum di-merge); jika berbeda, dokumen kanonik yang berlaku. Bergantung pada fondasi `PaymentEvent` dan migrasi (R2) serta persetujuan pemilik (D-04).
 
 ## Tujuan
 
@@ -102,7 +102,7 @@ Kegagalan di langkah mana pun membatalkan semuanya, termasuk kenaikan nomor.
 | Tidak bayar ganda | Cek status di dalam kunci tulis, lalu UPDATE bersyarat | Jumlah baris berubah harus tepat |
 | Idempoten | Kunci dibuat layar saat formulir dibuka, dipakai lagi saat mencoba ulang | `UNIQUE(rtId, idempotencyKey)` |
 | Nominal | `expectedAmount` per tagihan dan `expectedTotal` | Total dihitung ulang dari database |
-| Otorisasi | Peran `admin` dan `rtId` dari database | Tes isolasi antar-RT |
+| Otorisasi | Peran sesuai matriks D-03 (Admin/Bendahara untuk pembayaran dan pembatalan) dan `rtId` dari database | Tes isolasi antar-RT |
 | Nomor unik, tanpa celah | Penghitung per RT di transaksi yang sama | `UNIQUE(rtId, number)` |
 | Jejak audit | Baris baru, bukan perubahan | Trigger append-only |
 
@@ -161,18 +161,20 @@ Prototipe SQLite di luar repo: 600 permintaan dari 12 proses untuk 200 kelompok 
 7. Migrasi dari data #23, pemulihan kode, dan trigger yang tetap ada.
 8. Seluruh tes P0 dan P1 tetap lulus tanpa dilemahkan.
 
-## Keputusan pemilik
+## Keputusan pemilik (disetujui 2 Januari 2027, D-01)
 
-1. Nomor kuitansi berurutan terus per RT, tanpa mulai lagi tiap tahun.
-2. Satu kuitansi boleh memuat beberapa jenis iuran dan tunggakan lintas periode.
-3. Setiap pembayaran punya rincian alokasi nominal per tagihan.
-4. Pembatalan tidak menghapus riwayat, dan nomor batal tidak dipakai ulang.
-5. Pembatalan pembayaran pada periode yang sudah ditutup dicatat sebagai koreksi pada periode berjalan. Laporan lama tidak berubah.
-6. Pengurus boleh mencatat uang yang diterima pada tanggal sebelumnya. Tanggal terima terpisah dari waktu pencatatan.
-7. Satu tagihan boleh dicicil melalui beberapa transaksi.
-8. Periode ditutup manual oleh admin melalui Tutup Buku, tidak otomatis.
-9. Tagihan Rp0 berstatus "Tidak ada tagihan", tanpa pembayaran, kuitansi, nomor, atau penerimaan kas.
-10. Saldo kas dan pengeluaran masuk visi jangka panjang, bukan P2 atau P3. Lihat [visi-saldo-kas.md](visi-saldo-kas.md).
+Persetujuan ini adalah persetujuan baru pada 2 Januari 2027, bukan konfirmasi klaim 30 Desember 2026. Sepuluh aturan berikut berlaku; rincian dan status per keputusan ada di `docs/decisions/backend-remediation-final.md`.
+
+1. Nomor kuitansi berurutan secara berkelanjutan per RT, tanpa reset tahunan.
+2. Satu kuitansi dapat mencakup beberapa jenis tagihan dan tunggakan lintas periode.
+3. Setiap pembayaran memiliki alokasi yang jelas terhadap masing-masing tagihan.
+4. Pembatalan kuitansi bersifat append-only; nomor kuitansi tidak digunakan kembali.
+5. Koreksi transaksi pada periode yang telah ditutup dicatat pada periode terbuka tanpa mengubah laporan historis (D-02: koreksi dapat ditelusuri ke transaksi asal; laporan periode tertutup tidak boleh berubah).
+6. Tanggal penerimaan pembayaran aktual dipisahkan dari waktu pencatatan sistem.
+7. Pembayaran secara cicilan diperbolehkan.
+8. Tutup Buku dilakukan secara manual, dengan mekanisme persetujuan sesuai D-03 dan D-14: Admin mengajukan, Ketua RT menyetujui atau menolak melalui akun berbeda, penolakan wajib beralasan; hanya periode yang telah berakhir yang dapat ditutup; penutupan berurutan; periode tertutup tidak dapat dibuka kembali.
+9. Tagihan Rp0 tidak menghasilkan pembayaran, kuitansi, nomor kuitansi, atau penerimaan kas. Data belum lengkap = "Belum dihitung"; hasil perhitungan final Rp0 = "Tidak ada tagihan"; Rp0 bukan transaksi Lunas (D-07).
+10. Saldo kas dan pengeluaran merupakan pengembangan jangka panjang dan ditunda (D-16). Lihat [visi-saldo-kas.md](visi-saldo-kas.md).
 
 ## Perubahan rancangan untuk keputusan 5 sampai 9
 
@@ -197,8 +199,9 @@ model BillRecord {
 
 ### Tagihan Rp0
 
-- Statusnya "Tidak ada tagihan", diturunkan dari `totalAmount = 0` setelah meter lengkap. Tidak pernah "Lunas".
-- Tidak ada pembayaran, `PaymentEvent`, kuitansi, atau nomor kuitansi. `amount > 0` diperiksa per rincian.
+- Data belum lengkap (meter belum diisi): "Belum dihitung".
+- Hasil perhitungan final Rp0 (meter lengkap, `totalAmount = 0`): "Tidak ada tagihan". Tidak pernah "Lunas" (D-07).
+- Tidak ada pembayaran, `PaymentEvent`, kuitansi, nomor kuitansi, atau penerimaan kas. `amount > 0` diperiksa per rincian.
 - Tidak dihitung sebagai tagihan lunas, tagihan terutang, atau penerimaan kas. Rumah yang semua tagihannya Rp0 juga berstatus "Tidak ada tagihan".
 - Meter yang belum diisi bukan Rp0. Kode #23 menyimpan `totalAmount = 0` untuk keduanya, jadi pembedanya adalah `finalMeter` yang kosong.
 - Kode #23 dapat menandai tagihan Rp0 sebagai `Paid`. Data itu tidak diubah oleh migrasi, dan tampil sebagai "Tidak ada tagihan".
@@ -253,9 +256,9 @@ model ReceiptVoid {
 ```
 
 - "Ditutup" merujuk pada bulan uang diterima, bukan bulan tagihan. Tagihan Oktober yang dibayar Desember termasuk kas Desember.
-- **Penutupan selalu manual.** Admin menekan Tutup Buku, melihat ringkasan dan akibatnya, lalu mengonfirmasi. Tidak ada penutupan otomatis tiap tanggal 1.
-- Pelaku dan waktu penutupan diisi server. Peran lain mendapat 403.
-- Periode ditutup berurutan, append-only, dan tidak dibuka lagi. Bulan berjalan tidak dapat ditutup.
+- **Penutupan selalu manual dengan persetujuan dua akun (D-03, D-14, D-21).** Admin mengajukan Tutup Buku setelah melihat ringkasan dan akibatnya; Ketua RT menyetujui atau menolak melalui akun berbeda. Penolakan wajib beralasan. Tidak ada penutupan otomatis tiap tanggal 1. Bendahara tidak dapat mengajukan atau menyetujui.
+- Pelaku pengajuan, pelaku persetujuan/penolakan, dan waktunya diisi server. Pemisahan pengaju dan penyetuju berlaku berdasarkan identitas akun, bukan sekadar nama peran.
+- Hanya periode yang telah berakhir yang dapat ditutup. Periode ditutup berurutan, append-only, dan tidak dibuka lagi. Bulan berjalan tidak dapat ditutup. Kesalahan pada periode tertutup dikoreksi pada periode terbuka (D-02, D-14).
 - Penutupan ditolak selama masih ada permintaan pembayaran yang belum selesai di transaksi lain. Kunci tulis SQLite menjamin urutannya.
 - `ReceiptVoid.bookedPeriod` adalah `Receipt.bookedPeriod` bila masih terbuka, atau bulan berjalan bila sudah ditutup. Nilainya ditentukan server di dalam transaksi pembatalan.
 - Kas bulan P = kuitansi dengan `bookedPeriod` P, dikurangi pembatalan dengan `bookedPeriod` P. Kuitansi yang dibatalkan setelah penutupan tetap dihitung di bulan asalnya.
@@ -297,7 +300,11 @@ Setelah batas itu, pemulihan harus berupa perbaikan maju, atau pengembalian cada
 6. Pembatalan lintas bulan: laporan bulan tertutup tidak berubah satu rupiah pun.
 7. Lima syarat konsistensi setelah urutan acak cicil, batal, ubah tanggal, dan tutup.
 
-## Yang masih terbuka
+## Status keputusan (2 Januari 2027)
 
-1. **Peran Tutup Buku.** Saat ini hanya ada peran `admin`. Apakah bendahara dan ketua perlu wewenang berbeda belum diputuskan.
-2. **Salah tutup buku.** Rancangan ini tidak menyediakan pembukaan kembali. Kesalahan diperbaiki melalui koreksi di bulan berjalan.
+Kedua butir yang sebelumnya terbuka telah diputuskan:
+
+1. **Peran Tutup Buku.** D-03 dan D-14: Admin mengajukan; Ketua RT menyetujui atau menolak melalui akun berbeda dengan alasan wajib bila menolak; Bendahara tidak mengajukan atau menyetujui. Pemisahan berdasarkan identitas akun (D-21).
+2. **Salah tutup buku.** D-14: periode yang telah ditutup tidak dapat dibuka kembali; kesalahan dikoreksi pada periode terbuka (D-02).
+
+Status implementasi: **rencana (R2–R4), belum diimplementasikan.** Tidak ada migrasi atau perubahan kode pada R0–R1; jangan menganggap fitur kuitansi, cicilan, koreksi, atau Tutup Buku sudah tersedia.

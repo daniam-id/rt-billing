@@ -1,6 +1,6 @@
 # Visi: saldo kas dan pengeluaran
 
-Status: disetujui sebagai visi jangka panjang pada 30 Desember 2026. **Tidak dikerjakan dalam P2 atau P3.**
+Status: **ditunda sebagai pengembangan jangka panjang** berdasarkan keputusan 2 Januari 2027 (D-01.10, D-16). Klaim persetujuan 30 Desember 2026 digantikan oleh keputusan ini. **Tidak dikerjakan pada R0–R5 saat ini; tidak ada fitur saldo kas atau pengeluaran yang tersedia.** Dokumen kanonik: `docs/decisions/backend-remediation-final.md` pada branch `docs/backend-remediation-r0` (draft PR; belum di-merge).
 
 ## Kebutuhan
 
@@ -34,3 +34,7 @@ Rapat warga menanyakan berapa uang yang dipegang RT, bukan hanya berapa iuran ya
 2. Apakah dana tertentu, misalnya dana sosial, dipisahkan saldonya.
 3. Siapa yang boleh mencatat, menyetujui, dan membatalkan pengeluaran.
 4. Apakah bukti foto wajib.
+
+## Status per 2 Januari 2027
+
+Ditunda jangka panjang berdasarkan D-01.10 dan D-16; prioritas R2–R4 adalah pembayaran, kuitansi, cicilan, tagihan, dan laporan. Tidak ada pekerjaan implementasi saldo kas atau pengeluaran pada R0–R1.

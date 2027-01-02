@@ -1,145 +1,109 @@
-# Rancangan hak akses berbasis peran
+# Hak akses berbasis peran — matriks final
 
-Status: **rancangan, belum diimplementasikan.** Tidak ada perubahan backend, skema, atau migrasi. Implementasi menunggu persetujuan terpisah.
+Status: **keputusan final disetujui pemilik 2 Januari 2027 (WIB); rencana, belum diimplementasikan.** Tidak ada perubahan backend, skema, atau migrasi pada R0–R1. Implementasi matriks penuh direncanakan pada R3.
+
+Dokumen kanonik: `docs/decisions/backend-remediation-final.md` (D-03, D-08, D-12, D-14, D-21) pada branch `docs/backend-remediation-r0` (draft PR; belum di-merge). Jika dokumen ini berbeda dari dokumen kanonik, dokumen kanonik yang berlaku. Revisi ini menggantikan matriks dan pertanyaan terbuka pada versi sebelumnya (PR #25 @ `a55038b`).
 
 ## Peran
 
 | Peran | Tugas |
 |---|---|
-| Admin | Pengelolaan aplikasi dan seluruh fungsi operasional, termasuk akun dan peran pengguna |
-| Bendahara | Warga, tagihan, pembayaran, pembatalan, laporan, dan Tutup Buku |
-| Ketua RT | Akses baca terhadap laporan keuangan dan jejak audit |
+| Admin | Mengelola akun dan peran pengguna lain; warga, tagihan, meter, tarif, pembayaran, pembatalan, laporan, jejak audit; mengajukan Tutup Buku |
+| Bendahara | Warga, tagihan, meter, tarif, pembayaran, pembatalan, laporan, jejak audit; tidak mengelola akun/peran dan tidak mengajukan atau menyetujui Tutup Buku |
+| Ketua RT | Melihat laporan keuangan dan jejak audit; mengelola peran pengguna lain di RT yang sama; menyetujui atau menolak pengajuan Tutup Buku |
 
-- Satu pengguna dapat memiliki beberapa peran.
-- Peran diberikan per RT. Pengguna yang mengelola dua RT memiliki peran terpisah di tiap RT.
+## Matriks izin final (D-03)
 
-## Matriks izin
-
-| Fungsi | Admin | Bendahara | Ketua RT |
+| Hak akses | Admin | Bendahara | Ketua RT |
 |---|---|---|---|
-| Kelola akun dan peran pengguna | ✓ | – | – |
-| Kelola warga dan rumah | ✓ | ✓ | – |
-| Buat dan ubah tagihan, meter | ✓ | ✓ | – |
-| Catat pembayaran dan cicilan | ✓ | ✓ | – |
-| Batalkan pembayaran lewat koreksi | ✓ | ✓ | – |
-| Lihat laporan keuangan | ✓ | ✓ | ✓ |
-| Tutup Buku | ✓ sesuai RT | ✓ sesuai RT | – |
-| Lihat jejak audit | ✓ | ✓ | ✓ |
+| Kelola akun | Ya | Tidak | Tidak |
+| Kelola peran pengguna lain | Ya | Tidak | Ya |
+| Kelola warga dan rumah | Ya | Ya | Tidak |
+| Kelola tagihan dan meter | Ya | Ya | Tidak |
+| Ubah tarif | Ya | Ya | Tidak |
+| Catat pembayaran dan cicilan | Ya | Ya | Tidak |
+| Batalkan pembayaran | Ya | Ya | Tidak |
+| Lihat laporan keuangan | Ya | Ya | Ya |
+| Lihat jejak audit | Ya | Ya | Ya |
+| Ajukan Tutup Buku | Ya | Tidak | Tidak |
+| Setujui atau tolak Tutup Buku | Tidak | Tidak | Ya |
 
-"Sesuai RT" berarti peran tersebut dimiliki pada RT yang sedang dikelola. Peran di RT lain tidak berlaku.
+## Ketentuan tambahan (D-03, D-14, D-21)
 
-## Prinsip
+- Pengajuan dan persetujuan Tutup Buku wajib dilakukan oleh dua akun berbeda.
+- Ketua RT dapat menolak pengajuan Tutup Buku dengan alasan wajib.
+- Admin dan Ketua RT dapat memberikan atau mencabut seluruh jenis peran pengguna lain dalam RT yang sama.
+- Pengguna dilarang memberikan peran kepada dirinya sendiri.
+- Admin terakhir tidak boleh kehilangan akses administratif.
+- Petugas dapat membatalkan pembayaran yang dicatatnya sendiri dengan alasan dan jejak audit wajib.
+- Ketua RT dapat melihat nama warga, nomor rumah, status tagihan, dan nominal, tetapi tidak nomor telepon.
+- Pengguna Admin lama tetap menjadi Admin pada RT asal.
+- Perubahan tarif oleh Admin atau Bendahara wajib memiliki riwayat perubahan.
+- Rancang perlindungan terhadap eskalasi hak akses langsung maupun tidak langsung. Jangan mengubah kewenangan bisnis yang telah disetujui tanpa persetujuan pemilik.
 
-1. **Hak minimum.** Pengguna hanya mendapat peran yang dibutuhkan. Ketua RT hanya membaca.
-2. **Otorisasi di backend.** Setiap endpoint memeriksa peran dan `rtId` dari database, bukan dari klien. Antarmuka hanya menyembunyikan tombol.
-3. **Isolasi antar-RT.** Data RT lain tidak dapat dibaca atau diubah, termasuk lewat ID yang ditebak. Balasan untuk ID RT lain sama dengan ID yang tidak ada: 404.
-4. **Pencatatan tindakan sensitif.** Pelaku, waktu, tindakan, dan alasan dicatat untuk: Tutup Buku, pembatalan, koreksi tanggal terima, pencatatan pembayaran, dan perubahan peran. Catatan tidak dapat diubah atau dihapus.
-5. **Pencabutan segera.** Peran yang dicabut berlaku pada permintaan berikutnya, tidak menunggu token habis. Akun harus bisa dinonaktifkan; sesudahnya sesi lama dan pemulihan kata sandi tidak berlaku.
+## Aturan Tutup Buku dua akun (D-03, D-14, D-21)
 
-## Kondisi awal yang berbeda
+- Hanya periode yang telah berakhir yang dapat ditutup.
+- Penutupan dilakukan secara berurutan.
+- Admin mengajukan dan Ketua RT menyetujui atau menolak melalui akun berbeda.
+- Pemisahan pengaju dan penyetuju berlaku berdasarkan identitas akun, bukan sekadar nama peran.
+- Satu akun hanya terkait dengan satu RT pada MVP; satu akun dapat memiliki beberapa peran dalam RT yang sama.
+- Penolakan oleh Ketua RT wajib disertai alasan.
+- Periode yang telah ditutup tidak dapat dibuka kembali.
+- Kesalahan pada periode tertutup dikoreksi pada periode terbuka tanpa mengubah laporan historis (D-02).
 
-Saat ini aplikasi hanya memiliki peran `admin` dan `rtId` di database. Bendahara dan Ketua RT belum ada. Menambah peran memerlukan perubahan skema dan migrasi. Migrasi itu dilakukan hanya setelah disetujui, dan tidak dijalankan pada produksi tanpa persetujuan.
+## Aturan keamanan multi-peran (D-03, D-08, D-21)
 
-Usulan bentuk data, belum final:
-- tabel `RtMembership(userId, rtId, role)`, satu baris per peran per RT;
-- `role` ditulis sebagai string union, sesuai konvensi proyek;
-- peran `admin` lama dipetakan ke `admin` di setiap RT tempat pengguna terdaftar. Pemetaan ini perlu diuji pada salinan data produksi.
+- Otorisasi ditegakkan di backend secara deny-by-default; data terisolasi antar-RT; pembatasan antarmuka bukan mekanisme keamanan.
+- Pengguna tidak dapat memberikan peran kepada dirinya sendiri.
+- Admin terakhir tidak boleh kehilangan akses administratif; pemeriksaan dilakukan di dalam transaksi agar dua pencabutan bersamaan tidak lolos.
+- Pemisahan pengaju dan penyetuju Tutup Buku berdasarkan identitas akun; pemegang beberapa peran tetap tidak dapat menyetujui pengajuannya sendiri.
+- Perubahan peran, pembatalan, Tutup Buku, dan tindakan sensitif lain tercatat dengan pelaku dan waktu di jejak audit.
+- Peran yang dicabut berlaku pada permintaan berikutnya; akun nonaktif ditolak di semua endpoint dan sesi dicabut (D-12).
+- Rancang perlindungan terhadap eskalasi hak akses langsung maupun tidak langsung; jangan mengubah kewenangan bisnis yang telah disetujui tanpa persetujuan pemilik.
+
+## Keputusan atas delapan pertanyaan sebelumnya (2 Januari 2027)
+
+1. **Apakah Tutup Buku perlu persetujuan kedua dari Ketua RT?** Ya. Admin mengajukan; Ketua RT menyetujui atau menolak melalui akun berbeda; penolakan wajib beralasan (D-03, D-14, D-21). Ketua RT tetap tidak memperoleh hak tulis untuk fungsi lain.
+2. **Siapa yang boleh memberi dan mencabut peran?** Admin dan Ketua RT, hanya untuk pengguna lain dalam RT yang sama. Memberi peran kepada diri sendiri dilarang; Admin terakhir tidak boleh kehilangan akses administratif (D-03).
+3. **Bolehkah pencatat membatalkan pembayarannya sendiri?** Boleh, dengan alasan wajib dan jejak audit wajib. Riwayat transaksi dipertahankan dan nomor kuitansi tidak digunakan kembali (D-03, D-15).
+4. **Bolehkah satu pengguna mengelola lebih dari satu RT?** Tidak pada MVP: satu akun terkait satu RT. Satu akun dapat memiliki beberapa peran dalam RT yang sama (D-21).
+5. **Data warga apa yang terlihat oleh Ketua RT?** Nama warga, nomor rumah, status tagihan, dan nominal; tanpa nomor telepon (D-03).
+6. **Siapa yang boleh mengubah tarif iuran?** Admin dan Bendahara, dengan riwayat perubahan wajib (D-03, D-13).
+7. **Apa yang terjadi bila Admin terakhir mencabut perannya sendiri?** Ditolak oleh backend; Admin terakhir tidak boleh kehilangan akses administratif (D-03).
+8. **Pengguna lama dipetakan ke peran apa?** Pengguna Admin lama tetap menjadi Admin pada RT asal (D-03).
+
+## Status implementasi
+
+- **Belum diimplementasikan (rencana R3).** Skema saat ini hanya memiliki satu kolom `role` dan satu `rtId` per pengguna; peran Bendahara dan Ketua RT belum ada. Multi-peran dan matriks penuh memerlukan migrasi dan persetujuan pemilik.
+- **R1A (branch lokal `remediasi/r1a` @ `910ac05`, belum di-merge):** seluruh route tulis mewajibkan peran admin sebagai penjaga sementara (deny-by-default) dan tes struktur memastikan route tulis baru tidak lolos tanpa penjaga. Ini belum matriks tiga peran; akun Bendahara dan Ketua RT belum boleh dibuat sebelum matriks ditegakkan di semua endpoint.
+- **PR #23 @ `997ca4c` (draft, belum di-merge; D-04: revisi dan pisahkan):** pembayaran dan pembatalan masih menghardcode peran admin-only; perlu diselaraskan dengan matriks D-03 saat revisi.
+- Frontend beku `f791fb0`/`8206dcb` tidak diubah. Perubahan kontrak API yang memerlukan modifikasi frontend memerlukan persetujuan terpisah (D-18, D-22).
 
 ## Uji yang diperlukan sebelum implementasi dinyatakan aman
 
 - Tiap kombinasi peran dan fungsi di matriks: diizinkan atau ditolak dengan 403.
 - Tanpa token: 401 pada semua endpoint finansial.
-- Bendahara RT A tidak dapat Tutup Buku RT B.
-- Ketua RT tidak dapat mencatat, membatalkan, atau menutup buku, termasuk lewat permintaan langsung.
-- Pengguna dengan dua peran dapat melakukan fungsi kedua peran, tidak lebih.
-- Jejak audit mencatat pelaku dan waktu untuk setiap tindakan sensitif.
+- Bendahara RT A tidak dapat mengakses data atau Tutup Buku RT B.
+- Bendahara tidak dapat mengajukan atau menyetujui Tutup Buku.
+- Ketua RT tidak dapat mencatat, membatalkan, atau mengubah warga/tagihan/tarif, termasuk lewat permintaan langsung.
+- Ketua RT tidak menerima nomor telepon pada respons data warga.
+- Pengguna dengan beberapa peran dapat melakukan fungsi gabungan peran tersebut, tidak lebih; tidak dapat menyetujui pengajuannya sendiri.
+- Pemberian peran kepada diri sendiri ditolak; pencabutan Admin terakhir ditolak (termasuk dua pencabutan bersamaan).
 - Peran yang dicabut tidak dapat memanggil endpoint setelah permintaan berikutnya.
 - Akun yang dinonaktifkan ditolak di semua endpoint dan tidak bisa memulihkan kata sandi.
+- Jejak audit mencatat pelaku dan waktu untuk setiap tindakan sensitif.
 
-## Pertanyaan terbuka
-
-Prinsip tiga peran sudah disetujui. Delapan hal berikut belum. Rekomendasi adalah usulan perancang; keputusan tetap pada pemilik dan pengurus RT. Tiap butir diputuskan sendiri-sendiri.
-
-### 1. Apakah Tutup Buku perlu persetujuan kedua dari Ketua RT?
-
-| Pilihan | Konsekuensi |
-|---|---|
-| **Tidak (rekomendasi)** | Satu orang bisa menutup buku. Kesalahan tidak bisa dibuka lagi, hanya dikoreksi di bulan berjalan. Pengaman: ringkasan sebelum menutup, pelaku dan waktu tercatat, Ketua RT bisa membaca hasilnya. |
-| Ya | Ada pemeriksa kedua. Buku tertahan bila Ketua RT tidak aktif, dan Ketua RT menjadi punya hak tulis, bertentangan dengan peran baca saja. Perlu status "menunggu persetujuan". |
-
-Alasan: peran Ketua RT yang disetujui adalah baca saja.
-
-**Keputusan pemilik:** belum.
-
-### 2. Siapa yang boleh memberi dan mencabut peran?
-
-| Pilihan | Konsekuensi |
-|---|---|
-| **Hanya Admin (rekomendasi)** | Satu pintu, mudah diaudit. Bila satu-satunya Admin pergi, perlu pemulihan oleh pengelola aplikasi. |
-| Admin dan Ketua RT | Tidak bergantung pada satu orang. Ketua RT bisa memberi dirinya hak tulis, jadi batas baca saja tidak berarti. |
-
-**Keputusan pemilik:** belum.
-
-### 3. Bolehkah pencatat membatalkan pembayarannya sendiri?
-
-| Pilihan | Konsekuensi |
-|---|---|
-| **Boleh, dengan alasan wajib (rekomendasi)** | Salah catat cepat dibetulkan. Risiko: uang diterima lalu dibatalkan diam-diam. Pengaman: pembatalan tidak menghapus riwayat, nomor tidak dipakai ulang, dan Ketua RT melihatnya di jejak audit. |
-| Harus orang lain | Pemisahan tugas lebih kuat. RT dengan satu bendahara tidak bisa membetulkan apa pun tanpa Admin. |
-
-**Keputusan pemilik:** belum.
-
-### 4. Bolehkah satu pengguna mengelola lebih dari satu RT?
-
-| Pilihan | Konsekuensi |
-|---|---|
-| **Belum, satu pengguna satu RT (rekomendasi untuk tahap pertama)** | Sesuai skema sekarang: `User.rtId` tunggal. Risiko salah RT paling kecil. Pengurus dua RT memakai dua akun. |
-| Ya | Perlu pemilih RT di setiap layar, tabel keanggotaan, dan uji isolasi untuk tiap endpoint. Risiko mencatat uang di RT yang salah. |
-
-Tabel `RtMembership` yang diusulkan bisa menampung keduanya, jadi pilihan pertama tidak menutup jalan ke yang kedua.
-
-**Keputusan pemilik:** belum.
-
-### 5. Data warga apa yang terlihat oleh Ketua RT?
-
-| Pilihan | Konsekuensi |
-|---|---|
-| **Nama, nomor rumah, status, dan nominal; tanpa telepon (rekomendasi)** | Cukup untuk membaca laporan dan tunggakan. Balasan API harus dibedakan per peran, bukan hanya disembunyikan di layar. |
-| Hanya angka ringkasan | Paling terlindung. Ketua RT tidak bisa menindaklanjuti tunggakan. |
-| Semua data | Paling sederhana dibuat. Data pribadi terbuka melebihi kebutuhan peran. |
-
-**Keputusan pemilik:** belum.
-
-### 6. Siapa yang boleh mengubah tarif iuran?
-
-| Pilihan | Konsekuensi |
-|---|---|
-| **Admin dan Bendahara, dengan tarif lama dan baru tercatat (rekomendasi)** | Sesuai matriks "tagihan". Tarif baru hanya berlaku untuk tagihan yang dibuat sesudahnya. |
-| Hanya Admin | Risiko salah tarif lebih kecil. Bendahara tertahan saat tarif disepakati di rapat. |
-
-**Keputusan pemilik:** belum.
-
-### 7. Apa yang terjadi bila Admin terakhir mencabut perannya sendiri?
-
-| Pilihan | Konsekuensi |
-|---|---|
-| **Ditolak oleh backend (rekomendasi)** | Setiap RT selalu punya minimal satu Admin. Perlu pemeriksaan di dalam transaksi supaya dua pencabutan bersamaan tidak lolos. |
-| Diizinkan | RT bisa terkunci dari pengelolaan akun dan perlu perbaikan langsung di database. |
-
-**Keputusan pemilik:** belum.
-
-### 8. Pengguna lama dipetakan ke peran apa?
-
-| Pilihan | Konsekuensi |
-|---|---|
-| **Semua `admin` lama tetap Admin (rekomendasi)** | Tidak ada yang kehilangan akses saat migrasi. Hak sebagian pengguna lebih besar dari kebutuhan sampai Admin menyesuaikannya. |
-| Dipetakan satu per satu sebelum migrasi | Hak minimum sejak hari pertama. Perlu daftar pengguna dan peran dari tiap RT lebih dahulu. |
-
-**Keputusan pemilik:** belum.
-
-## Yang sudah ada di kode
+## Yang sudah ada di kode (per 2 Januari 2027)
 
 - `requireAuth` membaca pengguna, `role`, dan `rtId` dari database pada setiap permintaan. Pencabutan akses karena itu bisa berlaku pada permintaan berikutnya tanpa mekanisme baru.
-- `User` hanya punya satu `role` dan satu `rtId`. Beberapa peran per pengguna memerlukan perubahan skema.
-- Di #23, peran baru diperiksa pada pembayaran dan pembatalan (`billing.service.ts`). Endpoint warga, tarif, meter, dan pembuatan tagihan hanya memeriksa login dan RT. **Akibatnya, akun Ketua RT tidak boleh dibuat sebelum semua endpoint memeriksa peran**, karena akun itu akan bisa mengubah data.
+- `User` hanya punya satu `role` dan satu `rtId`. Beberapa peran per pengguna memerlukan perubahan skema (R3).
+- Di branch `remediasi/r1a` @ `910ac05` (belum di-merge): `requireAdmin` pada 10 route tulis dan tes matriks peran dasar (tanpa token 401; non-admin 403; admin 200/201/204).
 - Membatasi peran di layar saja bukan pengaman. Tiap endpoint finansial tetap harus memeriksa peran.
+
+## Referensi
+
+- Dokumen kanonik: `docs/decisions/backend-remediation-final.md` (D-03, D-08, D-12, D-14, D-15, D-21, D-22).
+- Tracker remediasi: `docs/decisions/backend-remediation-tracker.md`.
+- Rancangan kuitansi: [rancangan-kuitansi.md](rancangan-kuitansi.md).
+- Visi saldo kas: [visi-saldo-kas.md](visi-saldo-kas.md).
