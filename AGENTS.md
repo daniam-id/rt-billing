@@ -11,6 +11,15 @@ Monorepo neighborhood billing admin dashboard (npm workspaces). Express REST API
 - **Monorepo:** `apps/api-server` (Express + Prisma) and `apps/admin-web` (Next.js + Tailwind) — npm workspaces
 - **Docs:** [PRD](prd.md) | [Architecture](ARCHITECTURE.md) | [Technical Overview](technical_overview.md) | [Plan](rt-billing-mvp.md)
 
+## Frontend baseline & freeze (f791fb0)
+
+- **Official baseline:** commit `f791fb0` on `feat/frontend-redesign` (PR #26, open draft, base `main` `53a5528`). Frontend development is frozen for the current scope; full handover in [docs/serah-terima-frontend.md](docs/serah-terima-frontend.md).
+- **Do not redesign the frontend** or change its visual identity without the owner's approval.
+- **Keep demo/actual mode separation:** `NEXT_PUBLIC_DEMO_MODE` selects the build; demo mode never calls `/api/v1` and stores data only in browser `localStorage`.
+- **Run the frontend regression suites after any API contract change** (`npm test`, preview Playwright, typecheck, lint, both builds).
+- **Integrate demo-only features into the actual API only after the backend supports them safely.**
+- **Do not sacrifice accessibility, performance, or interaction quality.**
+
 ## Tech Stack
 
 | Layer | Tech |

@@ -1,5 +1,6 @@
-import { ProtectedShell } from '@/components/ProtectedShell';
+import type { ReactNode } from 'react';
+import { AppShell } from 'rtb-app-shell';
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
-  return <ProtectedShell>{children}</ProtectedShell>;
+export default function AppLayout({ children }: { children: ReactNode }) {
+  return <AppShell>{children}</AppShell>;
 }

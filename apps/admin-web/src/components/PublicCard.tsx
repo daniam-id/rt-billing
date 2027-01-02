@@ -21,6 +21,7 @@ export function PublicCard({
         <header>
           <Link
             href="/"
+            prefetch={false}
             className="mb-6 flex min-h-11 items-center justify-center gap-2.5 rounded-lg py-1 text-text-primary transition-colors hover:text-brand active:text-brand-active"
           >
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-white" aria-hidden="true">

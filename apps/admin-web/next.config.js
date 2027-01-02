@@ -1,3 +1,4 @@
+const path = require('path');
 const { PHASE_PRODUCTION_BUILD } = require('next/constants');
 
 function validateOrigin(name, allowLocal = false) {
@@ -31,5 +32,19 @@ module.exports = (phase) => {
     images: { unoptimized: true },
     trailingSlash: true,
     env: { PUBLIC_INDEX_ENABLED: String(index) },
+    webpack(config) {
+      config.resolve.alias['rtb-preview-dashboard'] = path.resolve(
+        __dirname,
+        demo ? 'src/components/preview/DashboardPreview.tsx' : 'src/components/preview/DashboardPreviewStub.tsx'
+      );
+      config.resolve.alias['rtb-app-shell'] = path.resolve(
+        __dirname,
+        demo ? 'src/components/shell/DemoAppShell.tsx' : 'src/components/shell/ProdAppShell.tsx'
+      );
+      if (config.cache && typeof config.cache === 'object') {
+        config.cache.version = `${config.cache.version}|rtb-${demo ? 'demo' : 'prod'}`;
+      }
+      return config;
+    },
   };
 };

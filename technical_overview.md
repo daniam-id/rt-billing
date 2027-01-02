@@ -6,13 +6,19 @@
 
 | Module | Responsibility |
 |--------|---------------|
-| `src/app/` | Next.js App Router pages — protected Dashboard, Households, Invoices & Rates, Ledger, Pengaturan RT; public Login, Daftar, Lupa password, Buat password |
+| `src/app/` | Next.js App Router pages — route groups `(preview)` for landing/benchmark, `(auth)` for Login, Daftar, Lupa password, Buat password, and `(app)` for protected Dashboard, Households, Invoices & Rates, Ledger, Pengaturan RT |
 | `src/components/` | Reusable UI atoms (Badge, Button, Modal) and domain components (KPIGrid, TransactionTable, MeterEditor, HouseholdTable, Sidebar, GettingStarted, PublicCard) |
 | `src/context/useAuthStore.ts` | Zustand store — JWT token persistence, auth state, logout action |
 | `src/lib/axios.ts` | Axios instance with request interceptor injecting `Authorization: Bearer <token>`; 401 clears the session and redirects to `/login` |
 | `src/lib/queryClient.ts` | TanStack Query v5 client — stale time, retry config, global error handling |
 | `src/hooks/` | Custom React Query hooks (`useDashboard`, `useBilling`, `useHouseholds`, `useBillTypes`, `useAccount`, `useRt`) encapsulating API calls + cache invalidation |
 | `src/styles/globals.css` | Tailwind directives + Clean SaaS design tokens |
+
+**Frontend preview handover:** `src/components/preview/PreviewEntry.tsx` loads the landing and demo dashboard from the typed React client module `src/lib/preview/PreviewRuntime.tsx` (`src/lib/preview/ledger.d.ts` declares `ledger.js`); Next.js pre-renders its markup into the static export and hydrates the interactions in the browser. Its visual rules stay scoped under `.rt-preview` in `src/styles/preview.css`. The landing and its noindex alias `/benchmark/` share `src/components/preview/Hero.tsx` with inline SVG illustrations. The demo embeds `/dashboard/` with shared demo storage. The actual build shows a local screenshot and login link. The exercises below the hero use a separate in-memory sample ledger. `src/lib/preview/ledger.js` is the single demo ledger used by both the preview and `src/lib/demoAdapter.ts`. Demo mutations persist only to browser `localStorage` under `rtb1:<mode>` keys; they never call the actual API or write to SQLite. `NEXT_PUBLIC_DEMO_MODE=true` exposes the preview dashboard at `/dashboard/` and routes demo CTAs there. With `false`, `/dashboard/` keeps the authenticated API-backed dashboard and public CTAs lead to `/login/`. The public landing's sample widgets remain browser-only demonstrations in either build. The app keeps `output: 'export'` and trailing-slash routes; local dashboard images and Geist font files are stored under `public/preview/` and `src/app/preview-fonts/`, with the font's SIL OFL 1.1 notice alongside it.
+
+**Route-scoped assets and build aliases:** CSS and fonts load only for the routes that use them. `src/app/(preview)/layout.tsx` renders `PreviewShell` (`src/components/preview/PreviewShell.tsx`: `preview.css` + Geist/Geist Mono), which the demo app shell reuses so the preview CSS stays a single shared chunk; production preview pages also emit responsive preload links for `dashboard-desktop.webp`/`dashboard-mobile.webp`, and `Hero.tsx` renders a plain `<picture>`/`<img fetchPriority="high">` instead of `next/image`. `(auth)/layout.tsx` and `ProdAppShell` preload only Inter; the root layout keeps Inter with `preload: false` as the 404/body fallback. `next.config.js` aliases `rtb-preview-dashboard` (real `DashboardPreview` in demo, a null stub in production) and `rtb-app-shell` (`DemoAppShell` or `ProdAppShell`) at build time, and suffixes the webpack cache version with the build mode so sequential production and demo builds never reuse each other's chunks. The unused `htm` runtime was removed after `PreviewRuntime.tsx` replaced the `htm`-templated JSX.
+
+**Frontend status & freeze:** The official frontend baseline is commit `f791fb0` on `feat/frontend-redesign` (PR #26, open draft, base `main` `53a5528`). Do not redesign the frontend or change its visual identity; keep demo and actual mode separation (`NEXT_PUBLIC_DEMO_MODE`, demo never calls `/api/v1`); run the frontend regression suites after any API contract change; integrate demo-only features into the actual API only after the backend supports them safely; and do not sacrifice accessibility, performance, or interaction quality. Full handover, commands, limitations and provenance: [docs/serah-terima-frontend.md](docs/serah-terima-frontend.md).
 
 **Design pattern:** Feature-based colocation. Each page imports domain-specific hooks and components. State split: Zustand (client auth) vs TanStack Query (server cache).
 
@@ -160,7 +166,7 @@ Docker Compose is the intended deployment unit; Coolify is a future target, not 
 5. `/health` queries the database and returns 503 when the schema is unavailable
 
 **Frontend startup sequence:**
-1. Next.js hydrates root layout (Inter font, QueryClientProvider, auth check)
+1. Next.js hydrates root layout (QueryClientProvider, auth check); route-scoped shells apply Inter (app/auth) or Geist (preview/demo) fonts and CSS
 2. Zustand store initializes (checks for existing JWT)
 3. If no valid JWT → redirect to `/login`
 4. If valid JWT → render Dashboard, fire TanStack Query fetches

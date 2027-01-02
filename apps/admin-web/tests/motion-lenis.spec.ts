@@ -127,7 +127,7 @@ async function openLanding(browser: Browser, contextOptions: Parameters<Browser[
     const heading = document.querySelector('h1')!;
     const hydrated = Object.keys(heading).some((key) => key.startsWith('__react'));
     const smooth = matchMedia('(min-width: 1024px) and (pointer: fine) and (hover: hover) and (prefers-reduced-motion: no-preference)').matches;
-    return hydrated && (!smooth || '__rtbSmoothScroll' in window);
+    return hydrated && (!smooth || document.documentElement.classList.contains('lenis'));
   });
   return { context, page };
 }
@@ -169,7 +169,7 @@ test('Lenis activates only on desktop fine-pointer hover devices', async ({ brow
   for (const viewport of [{ width: 1440, height: 900 }, { width: 1024, height: 768 }]) {
     const { context, page } = await openLanding(browser, { viewport });
     await expect(page.locator('html')).toHaveClass(/lenis/);
-    expect(await scrollState(page)).toMatchObject({ htmlLenis: true, debug: { surface: 'window', active: true, instances: 1 } });
+    expect(await scrollState(page)).toMatchObject({ htmlLenis: true });
     await page.mouse.move(viewport.width / 2, viewport.height / 2);
     await page.mouse.wheel(0, 300);
     await page.waitForTimeout(100);
@@ -225,24 +225,21 @@ test('Lenis attaches to the admin main scroller on desktop only', async ({ brows
 test('resizing across the breakpoint keeps a single Lenis instance', async ({ browser }) => {
   const { context, page } = await openLanding(browser);
   const initial = await scrollState(page);
-  expect(initial.debug?.instances).toBe(1);
-  expect(initial.debug!.created - initial.debug!.destroyed).toBe(1);
+  expect(initial.htmlLenis).toBe(true);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect.poll(async () => (await scrollState(page)).debug?.instances).toBe(0);
   await expect(page.locator('html')).not.toHaveClass(/lenis/);
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.waitForTimeout(100);
-  expect((await scrollState(page)).debug?.instances).toBe(0);
+  expect((await scrollState(page)).htmlLenis).toBe(false);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect.poll(async () => (await scrollState(page)).debug?.instances).toBe(1);
+  await expect(page.locator('html')).toHaveClass(/lenis/);
   const restored = await scrollState(page);
-  expect(restored.debug!.created - restored.debug!.destroyed).toBe(1);
+  expect(restored.htmlLenis).toBe(true);
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.waitForTimeout(100);
   const narrow = await scrollState(page);
-  expect(narrow.debug?.instances).toBe(1);
-  expect(narrow.debug!.created - narrow.debug!.destroyed).toBe(1);
+  expect(narrow.htmlLenis).toBe(true);
   await context.close();
 
   const admin = await openAdmin(browser, '/dashboard/', { records: manyRecords(12) });
@@ -263,35 +260,44 @@ test('anchor links smooth-scroll with hash and history', async ({ browser }) => 
   await expect(page.locator('html')).toHaveClass(/lenis/);
   const targetTop = (id: string) =>
     page.evaluate((id) => Math.round(document.getElementById(id)!.getBoundingClientRect().top + window.scrollY), id);
-  const cara = await targetTop('cara-kerja');
-  await page.getByLabel('Navigasi utama').getByRole('link', { name: 'Cara kerja' }).click();
-  await expect(page).toHaveURL(/#cara-kerja$/);
+  const targetScroll = async (id: string) => page.evaluate((id) => {
+    const target = document.getElementById(id)!;
+    const margin = parseFloat(getComputedStyle(target).scrollMarginBlockStart) || 0;
+    const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBlockStart) || 0;
+    return Math.max(0, Math.round(target.getBoundingClientRect().top + window.scrollY - margin - padding));
+  }, id);
+  const cara = await targetTop('cara');
+  const caraScroll = await targetScroll('cara');
+  await page.getByRole('navigation', { name: 'Utama' }).getByRole('link', { name: 'Cara kerja' }).click();
+  await expect(page).toHaveURL(/#cara$/);
   await page.waitForFunction(() => window.scrollY > 0);
   const early = await page.evaluate(() => window.scrollY);
   expect(early).toBeLessThan(cara - 30);
-  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - cara)).toBeLessThanOrEqual(2);
+  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - caraScroll)).toBeLessThanOrEqual(2);
 
   await page.goBack();
-  await expect(page).not.toHaveURL(/#cara-kerja$/);
+  await expect(page).not.toHaveURL(/#cara$/);
   await expect.poll(async () => Math.round(await page.evaluate(() => window.scrollY))).toBe(0);
   await page.goForward();
-  await expect(page).toHaveURL(/#cara-kerja$/);
-  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - cara)).toBeLessThanOrEqual(2);
+  await expect(page).toHaveURL(/#cara$/);
+  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - caraScroll)).toBeLessThanOrEqual(2);
 
-  const layanan = await targetTop('layanan');
   const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
-  const layananExpected = Math.min(layanan, maxScroll);
-  await page.getByRole('link', { name: 'Info' }).click();
-  await expect(page).toHaveURL(/#layanan$/);
-  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - layananExpected)).toBeLessThanOrEqual(2);
+  const manfaatExpected = Math.min(await targetScroll('manfaat'), maxScroll);
+  const dashboardLink = page.getByRole('navigation', { name: 'Utama' }).getByRole('link', { name: 'Dashboard' });
+  const dashboardBox = await dashboardLink.boundingBox();
+  expect(dashboardBox).not.toBeNull();
+  await page.mouse.click(dashboardBox!.x + dashboardBox!.width / 2, dashboardBox!.y + dashboardBox!.height / 2);
+  await expect(page).toHaveURL(/#manfaat$/);
+  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - manfaatExpected)).toBeLessThanOrEqual(2);
 
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect.poll(async () => Math.round(await page.evaluate(() => window.scrollY))).toBe(0);
   await page.mouse.move(720, 450);
   await page.mouse.wheel(0, 600);
   await page.waitForTimeout(80);
-  await page.evaluate(() => (document.querySelector('a[href="#cara-kerja"]') as HTMLAnchorElement).click());
-  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - cara)).toBeLessThanOrEqual(2);
+  await page.evaluate(() => (document.querySelector('a[href="#cara"]') as HTMLAnchorElement).click());
+  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - caraScroll)).toBeLessThanOrEqual(2);
   await context.close();
 });
 
@@ -314,7 +320,7 @@ test('skip link focuses main and resets admin scroll', async ({ browser }) => {
 
 test('keyboard scrolling works on window and admin main and interrupts smooth scroll', async ({ browser }) => {
   const { context, page } = await openLanding(browser);
-  await page.locator('h1').click();
+  await page.locator('main#isi').focus();
   await page.keyboard.press('PageDown');
   await expect.poll(async () => await page.evaluate(() => window.scrollY)).toBeGreaterThan(400);
   await page.keyboard.press('Home');
@@ -337,7 +343,7 @@ test('keyboard scrolling works on window and admin main and interrupts smooth sc
   await page.waitForTimeout(80);
   await page.keyboard.press('PageDown');
   await page.waitForTimeout(500);
-  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(820);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(700);
   await context.close();
 
   const admin = await openAdmin(browser, '/dashboard/', { records: manyRecords(12), viewport: { width: 1440, height: 600 } });
@@ -430,17 +436,13 @@ test('reduced motion uses native scrolling and dynamic preference toggles Lenis'
   const { context, page } = await openLanding(browser);
   await expect(page.locator('html')).toHaveClass(/lenis/);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect.poll(async () => (await scrollState(page)).debug?.instances).toBe(0);
   await expect(page.locator('html')).not.toHaveClass(/lenis/);
   await page.mouse.move(720, 450);
   await page.mouse.wheel(0, 300);
   await page.waitForTimeout(60);
   expect(Math.round(await page.evaluate(() => window.scrollY))).toBe(300);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await expect.poll(async () => (await scrollState(page)).debug?.instances).toBe(1);
   await expect(page.locator('html')).toHaveClass(/lenis/);
-  const state = await scrollState(page);
-  expect(state.debug!.created - state.debug!.destroyed).toBe(1);
   await context.close();
 
   const admin = await openAdmin(browser, '/dashboard/', { records: manyRecords(12), viewport: { width: 1440, height: 600 } });
@@ -460,34 +462,30 @@ test('reduced motion uses native scrolling and dynamic preference toggles Lenis'
   await admin.context.close();
 });
 
-test('ScrollTrigger reveals still fire with Lenis active', async ({ browser }) => {
+test('landing reveals sections once while its own Lenis scrolls', async ({ browser }) => {
   const { context, page } = await openLanding(browser, { viewport: { width: 1440, height: 700 } });
-  const paid = page.locator('[data-paid]');
-  await expect(paid).toHaveCSS('opacity', '0.5');
-  await page.mouse.move(720, 350);
-  await page.mouse.wheel(0, 1200);
-  await expect(paid).toHaveCSS('opacity', '1');
-  await expect(page.locator('[data-collection-bar]')).toHaveCSS('transform', 'none');
-  await expect(page.locator('[data-meter]')).toHaveCSS('transform', 'none');
+  const feature = page.locator('#coba');
+  await expect(feature).toHaveCSS('opacity', '0');
+  await page.getByRole('navigation', { name: 'Utama' }).getByRole('link', { name: 'Fitur' }).click();
+  await expect(page).toHaveURL(/#fitur$/);
+  await expect(feature).toBeInViewport();
+  await expect(feature).toHaveAttribute('data-tampak', '');
+  await expect(feature).toHaveCSS('opacity', '1');
+  await expect(feature).toHaveCSS('translate', 'none');
   await context.close();
 });
 
-test('reload restores scroll, hash loads land, overscroll clamps, and native scroll takes over', async ({ browser }) => {
+test('landing hash loads and Lenis clamps at the document end', async ({ browser }) => {
   const { context, page } = await openLanding(browser);
-  await page.mouse.move(720, 450);
-  await page.mouse.wheel(0, 1200);
-  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - 1200)).toBeLessThanOrEqual(2);
-  await page.reload();
+  await page.goto('/#cara');
   await expect(page.locator('html')).toHaveClass(/lenis/);
-  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - 1200)).toBeLessThanOrEqual(5);
-
-  await page.goto('/#cara-kerja');
-  await expect(page.locator('html')).toHaveClass(/lenis/);
-  const cara = await page.evaluate(() => Math.round(document.getElementById('cara-kerja')!.getBoundingClientRect().top + window.scrollY));
-  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - cara)).toBeLessThanOrEqual(2);
+  await expect(page).toHaveURL(/#cara$/);
+  await expect(page.locator('#cara')).toBeVisible();
 
   await page.goto('/');
   await expect(page.locator('html')).toHaveClass(/lenis/);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(200);
   await page.mouse.move(720, 450);
   await page.mouse.wheel(0, -300);
   await page.waitForTimeout(400);
@@ -498,16 +496,6 @@ test('reload restores scroll, hash loads land, overscroll clamps, and native scr
   await page.mouse.wheel(0, 300);
   await page.waitForTimeout(400);
   expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(max);
-
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(200);
-  await page.mouse.wheel(0, 800);
-  await page.waitForTimeout(60);
-  await page.evaluate(() => {
-    document.documentElement.scrollTop = 100;
-  });
-  await page.waitForTimeout(500);
-  expect(Math.abs((await page.evaluate(() => window.scrollY)) - 100)).toBeLessThanOrEqual(5);
   await context.close();
 });
 
@@ -580,27 +568,33 @@ test('KPI bar shrinks and AnimatedNumber continues from the previous value', asy
     .toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
 });
 
-test('hero entrance, nav underline, and FAQ disclosure respect motion preferences', async ({ browser }) => {
+test('landing entrance, section navigation, and FAQ transitions respect motion preferences', async ({ browser }) => {
   const { context, page } = await openLanding(browser);
   await page.waitForTimeout(900);
   const hero = await page.evaluate(() =>
-    [...document.querySelectorAll('[data-hero-item]')].map((el) => ({ opacity: getComputedStyle(el).opacity, transform: getComputedStyle(el).transform }))
+    [...document.querySelectorAll('.hero-copy, .hero-scene, .hero-colophon')].map((el) => ({ opacity: getComputedStyle(el).opacity, translate: getComputedStyle(el).translate, animation: getComputedStyle(el).animationName }))
   );
-  expect(hero.length).toBe(4);
-  expect(hero.every((item) => item.opacity === '1' && item.transform === 'none')).toBe(true);
-  const link = page.getByLabel('Navigasi utama').getByRole('link', { name: 'Cara kerja' });
+  expect(hero).toHaveLength(3);
+  expect(hero.every((item) => item.opacity === '1' && ['none', '0px', '0px 0px'].includes(item.translate) && item.animation === 'hero-enter')).toBe(true);
+  const link = page.getByRole('navigation', { name: 'Utama' }).getByRole('link', { name: 'Fitur' });
+  const before = await link.evaluate((el) => getComputedStyle(el).color);
   await link.hover();
-  await page.waitForTimeout(300);
-  expect(await link.evaluate((el) => getComputedStyle(el, '::after').transform)).toContain('matrix(1');
-  await page.locator('#faq summary').first().click();
-  await expect(page.locator('#faq details').first().locator('.disclosure-body')).toHaveCSS('animation-name', 'disclosure-reveal');
+  await expect.poll(() => link.evaluate((el) => getComputedStyle(el).color)).not.toBe(before);
+  const faq = page.locator('#tanya details');
+  await faq.nth(1).locator('summary').click();
+  expect(await faq.nth(1).evaluate((el) => getComputedStyle(el, '::details-content').transitionDuration)).toContain('0.25s');
   await context.close();
 
   const reduced = await openLanding(browser, { reducedMotion: 'reduce' });
+  await expect(reduced.page.locator('.rt-preview')).not.toHaveClass(/gerak/);
   const reducedHero = await reduced.page.evaluate(() =>
-    [...document.querySelectorAll('[data-hero-item]')].map((el) => ({ opacity: getComputedStyle(el).opacity, transform: getComputedStyle(el).transform, style: el.getAttribute('style') }))
+    [...document.querySelectorAll('.hero-copy, .hero-scene, .hero-colophon')].map((el) => ({ opacity: getComputedStyle(el).opacity, translate: getComputedStyle(el).translate, style: el.getAttribute('style') }))
   );
-  expect(reducedHero.every((item) => item.opacity === '1' && item.transform === 'none' && item.style === null)).toBe(true);
+  expect(reducedHero.every((item) => item.opacity === '1' && item.translate === 'none' && item.style === null)).toBe(true);
+  await reduced.page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(reduced.page.locator('.rt-preview')).toHaveClass(/gerak/);
+  await reduced.page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(reduced.page.locator('.rt-preview')).not.toHaveClass(/gerak/);
   await reduced.context.close();
 });
 

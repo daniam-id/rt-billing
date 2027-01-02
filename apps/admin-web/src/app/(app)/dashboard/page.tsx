@@ -10,8 +10,14 @@ import { GettingStarted } from '@/components/GettingStarted';
 import { Alert, Button, PageHeader } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { QueryStatus } from '@/components/QueryStatus';
+import { DashboardPreview } from 'rtb-preview-dashboard';
 
 export default function DashboardPage() {
+  if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') return <DashboardPreview />;
+  return <DashboardContent />;
+}
+
+function DashboardContent() {
   const [period, setPeriod] = useState('');
   const [periodReady, setPeriodReady] = useState(false);
   useEffect(() => {
@@ -105,7 +111,7 @@ export default function DashboardPage() {
 
       <GettingStarted />
 
-      <section aria-label="Ringkasan pembayaran" className="space-y-3">
+      <section className="space-y-3">
         <QueryStatus
           label="KPI"
           query={dashboard}
