@@ -63,19 +63,6 @@ function errorCodeOf(err: unknown): string | undefined {
   return typeof code === 'string' && code.length > 0 ? code : undefined;
 }
 
-function sanitizeLogMessage(message: string): string {
-  let singleLine = '';
-  for (const char of message) {
-    const code = char.codePointAt(0) ?? 0;
-    if (code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029) {
-      singleLine += `\\u${code.toString(16).padStart(4, '0')}`;
-    } else {
-      singleLine += char;
-    }
-  }
-  return singleLine.length > 300 ? `${singleLine.slice(0, 300)}...` : singleLine;
-}
-
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction): void {
   const requestId = requestIdOf(res);
@@ -155,7 +142,6 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
   console.error('[unhandled]', {
     name: err instanceof Error ? err.name : 'UnknownError',
     ...(code ? { code } : {}),
-    message: sanitizeLogMessage(err instanceof Error ? err.message : 'Unknown error'),
     requestId,
   });
   res.status(500).json({ ok: false, error: 'Terjadi kesalahan pada server. Coba lagi' });
