@@ -1,10 +1,11 @@
 # Tracker Remediasi Backend RT-Billing — 62 Temuan Audit
 
 - **Tanggal:** 2 Januari 2027 (WIB)
-- **Dasar keputusan:** [backend-remediation-final.md](backend-remediation-final.md) — D-01..D-26, disetujui pemilik 2 Januari 2027.
+- **Dasar keputusan:** [backend-remediation-final.md](backend-remediation-final.md) — D-01..D-26 dan T-01..T-06, disetujui pemilik 2 Januari 2027.
 - **Basis audit:** `origin/main` = `53a5528559581a106a021286959d3bcec46d6e6c`; laporan audit privat 1 Januari 2027; register 62 temuan (P0 1, P1 9, P2 22, P3 30).
 - **Cakupan:** seluruh 62 ID audit asli dipertahankan: F0, T1–T7, N1–N4, R1, R2, dan NEW-01..NEW-49 (NEW-34 digabung ke T6 sehingga tidak menjadi baris terpisah).
 - **Status:** R0 selesai (gate R0 PASS, RTBI-57/RTBI-58). R1 selesai dan terverifikasi independen pada `remediasi/r1` @ `1468caed3a389e89ac4ea274a38c9e30c4957308` (47 commit di atas `53a5528`; draft PR #29; CI `verify` lulus; laporan review/verifikasi privat). R2–R5 direncanakan dan belum diimplementasikan; produksi tetap NO-GO.
+- **Status integrasi R1.5 (2 Januari 2027):** lima PR sumber (#29, #26, #25, #27, #28) diintegrasikan lokal pada `integration/r1.5-baseline`; belum di-push/di-merge ke main/di-deploy; verifikasi independen Wave C pending. Status historis 62 baris di bawah tidak diubah; status integrasi dicatat terpisah pada bagian "Status integrasi R1.5" dan bukti di [r1.5-integration-record.md](r1.5-integration-record.md).
 - **Penomoran R1:** mengikuti brief pemilik 2 Januari 2027 (R1.1–R1.9); penomoran R1A lama tidak dipakai lagi. Item kontrak pembayaran/versi keadaan (T5, R1, R2, NEW-13, NEW-45) dan Rp0 (T6) berada di R2.
 - **Bukti baseline** merujuk laporan audit privat dan ID uji verifikasi; rincian eksploitasi/PoC tidak dimasukkan ke dokumen repo.
 
@@ -87,6 +88,33 @@ Ringkasan status: OPEN 1, IN PROGRESS 1, FIXED (terverifikasi) 18, DEFERRED 40, 
 | NEW-48 | P3 | Perubahan email/pendaftaran yang belum terverifikasi mengirim email ke alamat sembarang dengan nama RT yang dikendalikan pengguna. | laporan audit privat; uji verifikasi A2-SEC03-MAILPII (FAIL), A2-SEC03-MORGAN (FAIL) | D-26, D-08 | R1 (R1.6 throttle per penerima) / R5 (shared store) | Shared store multi-instance (R5); kuota per penerima per proses. | Throttle per penerima atau alur verifikasi lebih dulu; batas laju bersama untuk register/forgot/email-change; tes. | FIXED (terverifikasi) | remediasi/r1 @ 1468caed (57d896b1, 7172b9c4, c307e583, 808f82b1, 49a9e1d9): throttle per penerima 3/jam di register/forgot/email-change/notices dengan log `[mail] suppressed` tanpa PII, hard-cap 10.000, tes mail-throttle/logging; cakupan R1.6 selesai, shared store R5; PR #29; verifikasi independen R1 PASS; laporan privat. |
 | NEW-49 | P2 | Produksi dengan `REGISTRATION_OPEN=false` dan SMTP tidak disetel membuang email reset/ubah email secara diam-diam (202 + token, tanpa email). | laporan audit privat; uji verifikasi A2-F05 (FAIL) | D-26 | R1 (R1.5) | — | Produksi mewajibkan SMTP+MAIL_FROM atau mode tanpa-email eksplisit dengan peringatan startup; tidak mengklaim email terkirim bila tidak dikirim; tes. | FIXED (terverifikasi) | remediasi/r1 @ 1468caed (7b2c156e, f08fbc39, a05ffdb9, 1468caed): mode tanpa-email eksplisit (peringatan startup, 503 sebelum token/mutasi, transport menolak di produksi; preview non-produksi untuk e2e), tes mail-mode; PR #29; verifikasi independen R1 PASS; laporan privat. |
 
+## Status integrasi R1.5
+
+Status historis pada tabel di atas dipertahankan apa adanya. Status integrasi berikut mencatat posisi setiap temuan pada branch `integration/r1.5-baseline` per 2 Januari 2027; bukti lengkap ada di [r1.5-integration-record.md](r1.5-integration-record.md). Tidak ada temuan yang ditandai dirilis.
+
+| Status integrasi | Arti | Jumlah | ID |
+|---|---|---|---|
+| Terintegrasi ke `integration/r1.5-baseline` (FIXED (terverifikasi)) | Perbaikan R0/R1 dari branch sumber sudah ada di pohon integrasi; diregresikan executor R1.5 (API 154/154, probe keamanan 166/166, probe kontrak 109/109, uji API nyata); menunggu verifikasi independen baseline gabungan (Wave C); belum di-merge/di-deploy | 18 | T1, T2, T7, N4, NEW-01, NEW-16, NEW-17, NEW-18, NEW-19, NEW-20, NEW-25, NEW-26, NEW-33, NEW-36, NEW-43, NEW-44, NEW-48, NEW-49 |
+| Terintegrasi ke `integration/r1.5-baseline` (IN PROGRESS) | Tes regresi R1 ada di branch sumber dan terintegrasi; suite kontrak/e2e/CI permanen belum lengkap; T-06 mewajibkan tes kontrak API permanen pada R2; menunggu verifikasi independen Wave C; belum dirilis | 1 | NEW-24 |
+| Belum diimplementasikan — OPEN | F0 (P0) tetap OPEN untuk R2; PR #23 tidak diintegrasikan (D-04); tidak ada klaim integritas pembayaran pada R1.5; belum dirilis | 1 | F0 |
+| Belum diimplementasikan — DEFERRED / BLOCKED | Direncanakan R2–R5 atau terblokir tanpa data/keputusan; tidak ada implementasi pada branch integrasi; belum dirilis | 42 | DEFERRED: T3, T4, T5, T6, N1, N2, N3, R1, R2, NEW-02, NEW-03, NEW-04, NEW-05, NEW-06, NEW-07, NEW-08, NEW-09, NEW-10, NEW-11, NEW-12, NEW-13, NEW-15, NEW-21, NEW-22, NEW-23, NEW-27, NEW-28, NEW-29, NEW-30, NEW-31, NEW-32, NEW-35, NEW-37, NEW-38, NEW-39, NEW-40, NEW-41, NEW-42, NEW-45, NEW-46; BLOCKED: NEW-14, NEW-47 |
+
+Ringkasan status integrasi: 19 terintegrasi ke `integration/r1.5-baseline` (18 FIXED (terverifikasi) + 1 IN PROGRESS), 43 belum diimplementasikan (1 OPEN, 40 DEFERRED, 2 BLOCKED), 0 dirilis — total 62 baris.
+
+## Temuan integrasi R1.5 (R15-xx)
+
+Temuan baru dari integrasi dan pengujian R1.5 memakai namespace terpisah `R15-xx` dan tidak mengubah status historis 62 temuan di atas.
+
+| ID | Severity | Temuan | Penanganan | Status |
+|---|---|---|---|---|
+| R15-01 | info | S-02: `AGENTS.md` dan `technical_overview.md` masih memuat subset env pra-R1 (placeholder `JWT_SECRET`, `CORS_ORIGIN`/`TRUST_PROXY` belum dijelaskan, mode tanpa-email, WAL + single connection, route tulis admin-only). | Disinkronkan minimal dengan `OPERATIONS.md` dan dokumen R1; tidak ada perubahan kode. | Selesai (dokumentasi) |
+| R15-02 | info | S-01: `docs/serah-terima-frontend.md` (frozen, #26) masih menyebut PR #25 head `a55038b` dengan dua pertanyaan terbuka dan PR #27 head `f7823f6`; sudah digantikan #25 `6853b0f`, #27 `248c700`, #28 `aa72f22`, dan T-01..T-06. | Tidak diedit karena frozen; rujukan pengganti dicatat di integration record dan entri R1.5 `PROGRESS.md`. | Diterima (frozen) |
+| R15-03 | info | Koreksi ketertelusuran (RTBI-64): "101 frontend unit" adalah suite Playwright lama main-tree pada CI PR #29, bukan frontend beku (3 unit + 109 main + 31 preview + 2 e2e); head final PR #28 `aa72f22` (gate R0 mencakup `606b5fb`/`d0e72bb`); `verification.json` top-level `summary_counts` basi vs `final_delta_reverification` (API 154, probe 194, Python 4, e2e 2); penamaan kanonik "Modern Product-Led SaaS"; pointer bukti FE-10 RTBI-55. | Dicatat di integration record; suite frontend beku dijalankan ulang dan dilaporkan pada R1.5. | Selesai (dokumentasi) |
+| R15-04 | info | Podman acceptance BLOCKED (Podman tidak tersedia di perangkat); WebKit, SMTP nyata, dan data produksi NOT TESTED. | Tidak diklaim lulus; dicatat sebagai batasan lingkungan; tetap tugas R5/verifikasi independen. | Diterima (lingkungan) |
+| R15-05 | info | Event halaman Playwright/Chromium tidak menampilkan request preflight CORS `OPTIONS` (`preflightCount` 0 pada rekaman jaringan browser). | Diverifikasi terpisah di level API: `OPTIONS` dengan `Origin: http://127.0.0.1:3412` menjawab 204 + `Access-Control-Allow-Origin` pada API A dan API B; semua respons API browser membawa ACAO dan `X-Request-Id`; tidak ada error CORS di console. | Diterima (keterbatasan observasi) |
+| R15-06 | info | Perbandingan visual 147 tangkapan (7 viewport, build baseline `8206dcb` vs integrasi): 140 identik; 7 berbeda 2–18 piksel dengan delta kanal maksimum 1/255 (derau anti-aliasing/rasterisasi). | Ditriase sebagai anti-aliasing saja (tangkapan ulang build yang sama menghasilkan kelas derau yang sama; crop bukti di scratch); tanpa masking; tidak ada perbedaan desain. | Diterima (anti-aliasing) |
+| R15-07 | info | F0 (P0) tetap OPEN: uji pembayaran R1.5 hanya kompatibilitas kontrak/baseline R2; `expectedAmount`, PaymentEvent, versi keadaan, void, cicilan, kuitansi tetap DEFERRED. | Tidak ada endpoint baru; tidak ada klaim integritas pembayaran; dicatat sebagai batasan historis dan konsekuensi R2 (T-06). | Diterima (batasan F0) |
+
 ## Catatan
 
 - R1A + R1 selesai dan terverifikasi independen pada `remediasi/r1` @ `1468caed` (47 commit di atas `53a5528`; draft PR #29; CI `verify` lulus: API 154/154 + e2e onboarding 2/2; typecheck/lint/build/Python 4/4; Reviewer RTBI-60 dan Verifier RTBI-61 PASS; laporan privat). Item R1 yang terverifikasi berstatus FIXED (terverifikasi): NEW-01, T1, T2, T7, NEW-36, N4, NEW-16, NEW-20, NEW-49, NEW-48, NEW-26, NEW-17, NEW-18, NEW-33, NEW-19, NEW-25.
@@ -96,3 +124,5 @@ Ringkasan status: OPEN 1, IN PROGRESS 1, FIXED (terverifikasi) 18, DEFERRED 40, 
 - Status FIXED (terverifikasi) berarti perbaikan sudah diverifikasi independen pada sesi R0–R1 (laporan privat); belum berarti di-merge atau di-deploy. R2–R5 tidak ditandai FIXED dan tetap DEFERRED/BLOCKED; F0 (P0) tetap OPEN fase R2; NEW-24 tetap IN PROGRESS (banyak tes HTTP regresi ditambahkan; suite kontrak repo/e2e/CI R5).
 - NEW-14 dan NEW-47 berstatus BLOCKED karena audit data historis memerlukan salinan data produksi berizin (R0.4: BLOCKED/NOT TESTED); prosedur baca-saja ada di `OPERATIONS.md`.
 - Keputusan D-01..D-26 lengkap ada di [backend-remediation-final.md](backend-remediation-final.md); penomoran R1 mengikuti brief pemilik 2 Januari 2027 (R1.1–R1.9).
+- T-01..T-06 disetujui 2 Januari 2027 dan tercatat di [backend-remediation-final.md](backend-remediation-final.md); T-06 mewajibkan tes kontrak API permanen pada R2 dan menggantikan penjadwalan R5 untuk kontrak pembayaran pada D-22.
+- Status integrasi R1.5 dan temuan R15-01..R15-07 dicatat pada bagian di atas; bukti di [r1.5-integration-record.md](r1.5-integration-record.md). Tidak ada temuan yang ditandai dirilis; status FIXED (terverifikasi) tetap merujuk verifikasi independen R0–R1 pada branch sumber.
