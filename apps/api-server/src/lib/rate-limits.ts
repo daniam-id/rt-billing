@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { rateLimit, ipKeyGenerator, type RateLimitRequestHandler } from 'express-rate-limit';
 import type { Request, Response } from 'express';
 import { fail } from '../types';
@@ -19,14 +20,19 @@ export interface RateLimiters {
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
 const ONE_HOUR = 60 * 60 * 1000;
 const DEFAULTS: RateLimits = { login: 10, loginAccount: 20, mail: 5, password: 20 };
+const MAX_LOGIN_USERNAME_LENGTH = 254;
 
 function limitHandler(_req: Request, res: Response): void {
   res.status(429).json(fail('Terlalu banyak percobaan. Coba lagi nanti.'));
 }
 
-function loginAccountKey(req: Request): string {
-  const username = typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '';
-  if (username.length > 0) return `account:${username}`;
+export function loginAccountKey(req: Request): string {
+  const username = typeof req.body?.username === 'string'
+    ? req.body.username.trim().toLowerCase().slice(0, MAX_LOGIN_USERNAME_LENGTH)
+    : '';
+  if (username.length > 0) {
+    return `account:${createHash('sha256').update(username).digest('hex')}`;
+  }
   return ipKeyGenerator(req.ip ?? '');
 }
 

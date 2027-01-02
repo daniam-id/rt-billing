@@ -3,6 +3,7 @@ import { normalizeEmail } from './identity';
 export interface MailThrottleOptions {
   limit?: number;
   windowMs?: number;
+  maxRecipients?: number;
   now?: () => number;
 }
 
@@ -18,13 +19,19 @@ const MAX_TRACKED_RECIPIENTS = 10000;
 export function createMailThrottle(options: MailThrottleOptions = {}): MailThrottle {
   const limit = options.limit ?? DEFAULT_LIMIT;
   const windowMs = options.windowMs ?? ONE_HOUR_MS;
+  const maxRecipients = Math.max(1, options.maxRecipients ?? MAX_TRACKED_RECIPIENTS);
   const now = options.now ?? Date.now;
   const attempts = new Map<string, number[]>();
 
-  function prune(timestamp: number): void {
-    if (attempts.size <= MAX_TRACKED_RECIPIENTS) return;
+  function setAttempts(key: string, timestamps: number[]): void {
+    attempts.delete(key);
+    attempts.set(key, timestamps);
+  }
+
+  function pruneExpired(timestamp: number): void {
+    const cutoff = timestamp - windowMs;
     for (const [key, timestamps] of attempts) {
-      if (timestamps.every((entry) => entry <= timestamp - windowMs)) attempts.delete(key);
+      if (timestamps.every((entry) => entry <= cutoff)) attempts.delete(key);
     }
   }
 
@@ -33,14 +40,21 @@ export function createMailThrottle(options: MailThrottleOptions = {}): MailThrot
       const key = normalizeEmail(recipient);
       const timestamp = now();
       const cutoff = timestamp - windowMs;
-      const recent = (attempts.get(key) ?? []).filter((entry) => entry > cutoff);
+      const existing = attempts.get(key);
+      const recent = (existing ?? []).filter((entry) => entry > cutoff);
       if (recent.length >= limit) {
-        attempts.set(key, recent);
+        setAttempts(key, recent);
         return false;
       }
+      if (!existing && attempts.size >= maxRecipients) {
+        pruneExpired(timestamp);
+        if (attempts.size >= maxRecipients) {
+          const oldest = attempts.keys().next().value;
+          if (oldest !== undefined) attempts.delete(oldest);
+        }
+      }
       recent.push(timestamp);
-      attempts.set(key, recent);
-      prune(timestamp);
+      setAttempts(key, recent);
       return true;
     },
     reset(): void {

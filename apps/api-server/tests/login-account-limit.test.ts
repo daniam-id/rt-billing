@@ -4,6 +4,7 @@ import path from 'node:path';
 import { after, before, test } from 'node:test';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { Request } from 'express';
 import bcrypt from 'bcryptjs';
 import { testDatabase } from './database';
 
@@ -119,4 +120,47 @@ test('distributed IP failures trigger the per-account limit while each per-IP bu
   const ipBlocked = await attempt('other-10', '10.9.9.9');
   assert.equal(ipBlocked.status, 429);
   assert.deepEqual(await ipBlocked.json(), rateLimitError);
+});
+
+test('login account key hashes normalized usernames into a bounded key', async () => {
+  const { loginAccountKey } = await import('../src/lib/rate-limits');
+  const req = (body: unknown, ip = '10.0.0.1') => ({ body, ip }) as unknown as Request;
+  const huge = 'A'.repeat(500_000);
+  const hugeKey = loginAccountKey(req({ username: huge }));
+  assert.ok(hugeKey.startsWith('account:'), hugeKey);
+  assert.equal(hugeKey.length, 'account:'.length + 64);
+  assert.equal(loginAccountKey(req({ username: ` ${huge} ` }, '10.0.0.2')), hugeKey);
+  assert.equal(
+    loginAccountKey(req({ username: `${'a'.repeat(254)}-one` })),
+    loginAccountKey(req({ username: `${'a'.repeat(254)}-two` }))
+  );
+  const userKey = loginAccountKey(req({ username: 'login-user' }));
+  assert.equal(userKey.length, 'account:'.length + 64);
+  assert.notEqual(userKey, loginAccountKey(req({ username: 'login-other' })));
+  assert.equal(loginAccountKey(req({ username: '   ' }, '10.0.0.7')), loginAccountKey(req({}, '10.0.0.7')));
+});
+
+test('oversized usernames are throttled under the bounded account key', async () => {
+  const { createApp } = await import('../src/app');
+  const server: Server = createApp({
+    rateLimits: { login: 1000, loginAccount: 2, mail: 1000, password: 1000 },
+  }).listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => server.once('listening', resolve));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
+  const attempt = (username: string) => fetch(`${base}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password: 'wrong-password-123' }),
+  });
+  try {
+    const prefix = 'x'.repeat(300);
+    assert.equal((await attempt(`${prefix}-one`)).status, 400);
+    assert.equal((await attempt(`${prefix}-two`)).status, 400);
+    const blocked = await attempt(`${prefix}-three`);
+    assert.equal(blocked.status, 429);
+    assert.deepEqual(await blocked.json(), rateLimitError);
+    assert.equal((await attempt(`${'y'.repeat(300)}-one`)).status, 400, 'different oversized prefix is a different bucket');
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
 });

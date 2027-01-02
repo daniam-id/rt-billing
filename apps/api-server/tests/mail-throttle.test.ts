@@ -117,6 +117,30 @@ test('mail throttle enforces a sliding window per normalized recipient', () => {
   assert.equal(throttle.tryConsume('sama@contoh.id'), true);
 });
 
+test('mail throttle hard-caps tracked recipients and evicts expired then least recent entries', () => {
+  let current = 1_000_000;
+  const throttle = createMailThrottle({ limit: 2, windowMs: 1000, maxRecipients: 2, now: () => current });
+  assert.equal(throttle.tryConsume('a@contoh.id'), true);
+  current += 10;
+  assert.equal(throttle.tryConsume('b@contoh.id'), true);
+  current += 10;
+  assert.equal(throttle.tryConsume('c@contoh.id'), true);
+  assert.equal(throttle.tryConsume('b@contoh.id'), true);
+  assert.equal(throttle.tryConsume('b@contoh.id'), false, 'tracked recipient is still limited');
+  assert.equal(throttle.tryConsume('a@contoh.id'), true, 'least recent recipient is evicted when full');
+  assert.equal(throttle.tryConsume('b@contoh.id'), false, 'active recipient stays tracked');
+  assert.equal(throttle.tryConsume('c@contoh.id'), true, 'evicted recipient gets a fresh quota');
+
+  let now = 2_000_000;
+  const expiry = createMailThrottle({ limit: 1, windowMs: 1000, maxRecipients: 2, now: () => now });
+  assert.equal(expiry.tryConsume('lama@contoh.id'), true);
+  now += 900;
+  assert.equal(expiry.tryConsume('baru@contoh.id'), true);
+  now += 200;
+  assert.equal(expiry.tryConsume('ketiga@contoh.id'), true);
+  assert.equal(expiry.tryConsume('baru@contoh.id'), false, 'active recipient survives pruning expired entries');
+});
+
 test('forgot-password caps mail per recipient, stops token churn and keeps uniform 202', async () => {
   const email = 'throttle-a@contoh.id';
   const user = await prisma.user.findUniqueOrThrow({ where: { username: email } });
