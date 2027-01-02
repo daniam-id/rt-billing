@@ -29,7 +29,8 @@ const JWT_UNIT_MS: Record<string, number> = {
   y: 31_557_600_000,
 };
 const MIN_JWT_EXPIRES_IN_MS = 1000;
-const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+const LOOPBACK_HOSTNAMES = new Set(['localhost', '::1']);
+const UNSPECIFIED_HOSTNAMES = new Set(['::']);
 
 function isValidJwtExpiresIn(value: string): boolean {
   if (/^\d+$/.test(value)) {
@@ -62,8 +63,26 @@ function parseOrigin(value: string): ParsedOrigin | null {
   return { protocol: url.protocol, hostname: url.hostname.toLowerCase(), origin: url.origin };
 }
 
+function normalizeHostname(hostname: string): string {
+  const trimmed = hostname.toLowerCase().replace(/\.+$/, '');
+  return trimmed.startsWith('[') && trimmed.endsWith(']') ? trimmed.slice(1, -1) : trimmed;
+}
+
+function isIpv4Host(hostname: string, firstOctet: number): boolean {
+  const parts = hostname.split('.');
+  return parts.length === 4 &&
+    parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255) &&
+    Number(parts[0]) === firstOctet;
+}
+
 function isLoopbackHost(hostname: string): boolean {
-  return LOOPBACK_HOSTS.has(hostname);
+  const normalized = normalizeHostname(hostname);
+  return LOOPBACK_HOSTNAMES.has(normalized) || isIpv4Host(normalized, 127);
+}
+
+function isUnspecifiedHost(hostname: string): boolean {
+  const normalized = normalizeHostname(hostname);
+  return UNSPECIFIED_HOSTNAMES.has(normalized) || isIpv4Host(normalized, 0);
 }
 
 function normalizeCorsOrigins(raw: string | undefined, production: boolean): { value: string; error?: string } {
@@ -103,7 +122,7 @@ function normalizeProductionWebUrl(raw: string | undefined): { value: string; er
   const source = raw?.trim();
   if (!source) return { value: '', error: 'WEB_URL is required in production as an explicit https URL' };
   const parsed = parseOrigin(source);
-  if (!parsed || parsed.protocol !== 'https:' || isLoopbackHost(parsed.hostname)) {
+  if (!parsed || parsed.protocol !== 'https:' || isLoopbackHost(parsed.hostname) || isUnspecifiedHost(parsed.hostname)) {
     return { value: '', error: 'WEB_URL must be an explicit https URL in production' };
   }
   return { value: parsed.origin };

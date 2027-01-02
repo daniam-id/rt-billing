@@ -277,3 +277,58 @@ test('production rejects weak secrets, invalid WEB_URL, invalid CORS_ORIGIN and 
     'SMTP_URL must start with smtp:// or smtps://'
   );
 });
+
+test('acceptance production environment parses as valid no-mail configuration', () => {
+  const result = spawnSync(process.execPath, ['--import', 'tsx', '-e', script], {
+    cwd: apiRoot,
+    env: {
+      PATH: process.env.PATH,
+      NODE_ENV: 'production',
+      DATABASE_URL: 'file:/data/rtbilling.db',
+      JWT_SECRET: '0123456789abcdef'.repeat(4),
+      CORS_ORIGIN: 'http://127.0.0.1:3450',
+      WEB_URL: 'https://acceptance.invalid',
+      TRUST_PROXY: '0',
+      REGISTRATION_OPEN: 'false',
+      SMTP_URL: '',
+      MAIL_FROM: '',
+    },
+    encoding: 'utf8',
+  });
+  const parsed = parsedOutput(result);
+  assert.equal(parsed.WEB_URL, 'https://acceptance.invalid');
+  assert.equal(parsed.CORS_ORIGIN, 'http://127.0.0.1:3450');
+  assert.equal(parsed.JWT_EXPIRES_IN, '24h');
+  assert.equal(parsed.TRUST_PROXY, 0);
+  assert.equal(parsed.REGISTRATION_OPEN, false);
+});
+
+test('production rejects trailing-dot loopback and unspecified WEB_URL hosts', () => {
+  for (const webUrl of [
+    'https://localhost.',
+    'https://127.0.0.1.',
+    'https://127.0.0.2',
+    'https://127.255.255.254',
+    'https://0.0.0.0',
+    'https://0.1.2.3',
+    'https://[::]',
+    'https://[::]:3000',
+    'https://[::1]:3000',
+  ]) {
+    assertInvalid(
+      runEnv({ ...validProduction, WEB_URL: webUrl }),
+      'WEB_URL',
+      'WEB_URL must be an explicit https URL in production'
+    );
+  }
+  for (const loopback of ['http://localhost.:3000', 'http://127.0.0.2:3000', 'http://[::1]:3000']) {
+    assert.equal(parsedOutput(runEnv({ ...validProduction, CORS_ORIGIN: loopback })).CORS_ORIGIN, loopback);
+  }
+  for (const badOrigin of ['http://0.0.0.0:3000', 'http://[::]:3000']) {
+    assertInvalid(
+      runEnv({ ...validProduction, CORS_ORIGIN: badOrigin }),
+      'CORS_ORIGIN',
+      'CORS_ORIGIN must use https origins in production; only explicit loopback http origins are allowed locally'
+    );
+  }
+});

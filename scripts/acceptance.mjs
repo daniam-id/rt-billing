@@ -57,9 +57,10 @@ with sqlite3.connect('file:'+sys.argv[1]+'?mode=ro',uri=True) as db:
  print(json.dumps({t:db.execute('SELECT * FROM "'+t+'" ORDER BY id').fetchall() for t in ['Rt','User','PasswordToken','Household','BillType','BillRecord','_prisma_migrations']},sort_keys=True))`, source]);
 }
 function startApi(name, volume, image) {
+  // WEB_URL only appears in email links; production rejects loopback WEB_URL and acceptance sends no email.
   podman('run', '-d', '--name', name, '-p', `127.0.0.1:${apiPort}:3001`, '-v', `${volume}:/data`,
     '-e', 'DATABASE_URL=file:/data/rtbilling.db', '-e', `JWT_SECRET=${secret}`, '-e', `CORS_ORIGIN=${webOrigin}`,
-    '-e', `WEB_URL=https://127.0.0.1:${webPort}`, '-e', 'TRUST_PROXY=0', image);
+    '-e', 'WEB_URL=https://acceptance.invalid', '-e', 'TRUST_PROXY=0', image);
   containers.add(name);
 }
 try {
