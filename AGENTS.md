@@ -13,7 +13,7 @@ Monorepo neighborhood billing admin dashboard (npm workspaces). Express REST API
 
 ## Frontend baseline & freeze (f791fb0)
 
-- **Official baseline:** commit `f791fb0` on `feat/frontend-redesign` (PR #26, open draft, base `main` `53a5528`). Frontend development is frozen for the current scope; full handover in [docs/serah-terima-frontend.md](docs/serah-terima-frontend.md).
+- **Official baseline:** commit `f791fb0` on `feat/frontend-redesign` (PR #26 closed superseded by PR #30; base `main` `53a5528`). Frontend development is frozen for the current scope; full handover in [docs/serah-terima-frontend.md](docs/serah-terima-frontend.md).
 - **Do not redesign the frontend** or change its visual identity without the owner's approval.
 - **Keep demo/actual mode separation:** `NEXT_PUBLIC_DEMO_MODE` selects the build; demo mode never calls `/api/v1` and stores data only in browser `localStorage`.
 - **Run the frontend regression suites after any API contract change** (`npm test`, preview Playwright, typecheck, lint, both builds).
@@ -23,8 +23,8 @@ Monorepo neighborhood billing admin dashboard (npm workspaces). Express REST API
 ## Remediation status (R0–R5)
 
 - Keputusan final D-01..D-26 + T-01..T-06 dan tracker 62 temuan adalah sumber kanonik; produksi tetap NO-GO dan F0 (P0) tetap OPEN untuk R2.
-- R1 selesai dan terverifikasi independen pada `remediasi/r1` @ `1468caed` (draft PR #29).
-- R1.5 diintegrasikan pada `integration/r1.5-baseline` (lima PR sumber: #29, #26, #25, #27, #28); verifikasi independen Wave C PASS (Reviewer RTBI-66, Verifier RTBI-67, Frontend & Visual Verifier RTBI-68); branch di-push ke origin; draft PR ke main ditangani Captain; belum di-merge ke main/di-deploy; bukti di [docs/decisions/r1.5-integration-record.md](docs/decisions/r1.5-integration-record.md).
+- R1 selesai dan terverifikasi independen pada `remediasi/r1` @ `1468caed` (PR #29 ditutup superseded oleh PR #30).
+- R1.5 diintegrasikan pada `integration/r1.5-baseline` (lima PR sumber: #29, #26, #25, #27, #28) dan di-squash-merge ke `main` `60a29d64` melalui PR #30 (2027-01-02T15:43:06Z; alasan: ruleset `required_linear_history`); verifikasi independen Wave C PASS (Reviewer RTBI-66, Verifier RTBI-67, Frontend & Visual Verifier RTBI-68); CI pasca-merge #73 lulus; PR sumber ditutup superseded (branch dipertahankan); tanpa deploy; bukti di [docs/decisions/r1.5-integration-record.md](docs/decisions/r1.5-integration-record.md).
 - R2–R5 belum diimplementasikan; tes kontrak API permanen wajib menyertai perubahan kontrak R2 (T-06).
 
 ## Tech Stack
