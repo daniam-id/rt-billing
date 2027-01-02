@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
+import type { AddressInfo } from 'node:net';
 import net from 'node:net';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
+import type { Request, Response, NextFunction } from 'express';
+import bcrypt from 'bcryptjs';
+import { Prisma } from '@prisma/client';
 import { testDatabase } from './database';
 
 const dispose = testDatabase();
@@ -146,7 +150,245 @@ test('production morgan access logs escape Unicode line separators and quotes in
     assert.ok(requestLines.some((line) => line.includes('audit-agent\\"forged-entry')), stdout);
     const segments = stdout.split(/\r?\n|\u0085|\u2028|\u2029/).filter((line) => line.includes('forged-entry'));
     assert.equal(segments.length, 2, 'forged header must not split into extra log records');
+    for (const line of requestLines) {
+      assert.match(
+        line,
+        /requestId=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/,
+        `access log line must include requestId: ${line}`
+      );
+    }
+    assert.ok(!stdout.includes('synthetic-production-signing-key-123456'), 'JWT secret must not be logged');
+    assert.ok(!stderr.includes('synthetic-production-signing-key-123456'), 'JWT secret must not be logged');
   } finally {
     if (child.exitCode === null) child.kill('SIGKILL');
+  }
+});
+
+test('request flows, mail logs and error handlers never log credentials, tokens or PII', async () => {
+  const { prisma } = await import('../src/lib/prisma');
+  const { createApp } = await import('../src/app');
+  const { env } = await import('../src/config/env');
+  const { errorHandler } = await import('../src/middleware/errorHandler');
+  const { configureMailThrottle, resetMailThrottle } = await import('../src/lib/mail-throttle');
+
+  const secrets = {
+    password: 'Sensitive-Password-123!',
+    wrongPassword: 'Wrong-Password-999!',
+    email: 'rahasia-pengguna@contoh.id',
+    phone: '081299998888',
+    name: 'Nama Rahasia Warga',
+    address: 'Jl. Rahasia No. 9',
+    token: 'TOKEN-SECRET-VALUE-XYZ',
+    jwtSecret: process.env.JWT_SECRET!,
+    smtpUrl: 'smtp://smtp-user:smtp-pass@mail.example.test:587',
+    authorization: '',
+  };
+
+  await prisma.rt.create({ data: { id: 'rt-log', name: 'RT Log' } });
+  const hash = await bcrypt.hash(secrets.password, 12);
+  await prisma.user.createMany({
+    data: [
+      {
+        id: 'log-admin', rtId: 'rt-log', username: 'log-admin@contoh.id',
+        fullName: 'Admin Log', passwordHash: hash,
+      },
+      {
+        id: 'log-forgot', rtId: 'rt-log', username: secrets.email,
+        fullName: 'Admin Rahasia', passwordHash: hash,
+      },
+      {
+        id: 'log-suppress', rtId: 'rt-log', username: 'suppress-log@contoh.id',
+        fullName: 'Admin Suppress', passwordHash: hash,
+      },
+    ],
+  });
+
+  const originalEnvOpen = env.REGISTRATION_OPEN;
+  env.REGISTRATION_OPEN = true;
+  const sentMails: Array<{ to: string; subject: string; text: string }> = [];
+  setMailTransport((mail) => {
+    sentMails.push(mail);
+    return Promise.resolve();
+  });
+  resetMailThrottle();
+  const server = createApp({ rateLimits: { login: 1000, mail: 1000, password: 1000 } }).listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => server.once('listening', resolve));
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const api = (route: string, method = 'GET', body?: unknown, bearer?: string) =>
+    fetch(`${origin}/api/v1${route}`, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+
+  try {
+    const login = await api('/auth/login', 'POST', {
+      username: 'log-admin@contoh.id', password: secrets.password,
+    });
+    assert.equal(login.status, 200);
+    const jwt = ((await login.json()) as { data: { token: string } }).data.token;
+    secrets.authorization = `Bearer ${jwt}`;
+
+    const { logs: flowLogs } = await captureLogs(async () => {
+      assert.equal(
+        (await api('/auth/login', 'POST', { username: secrets.email, password: secrets.wrongPassword })).status,
+        401
+      );
+      assert.equal((await api('/auth/forgot-password', 'POST', { email: secrets.email })).status, 202);
+      assert.equal((await api('/auth/register', 'POST', {
+        name: secrets.name, rtName: 'RT Log Baru', email: 'daftar-log@contoh.id', whatsapp: secrets.phone,
+      })).status, 202);
+      assert.equal(
+        (await api('/auth/set-password', 'POST', { token: secrets.token, password: secrets.password })).status,
+        400
+      );
+      assert.equal((await api('/households', 'POST', {
+        houseNumber: 'LOG-01', headOfFamily: secrets.name, phone: secrets.phone, address: secrets.address,
+      }, jwt)).status, 201);
+      assert.equal((await api('/account/email', 'POST', {
+        newEmail: 'ganti-log@contoh.id', password: secrets.wrongPassword,
+      }, jwt)).status, 400);
+    });
+    const flowText = flowLogs.join('\n');
+    assert.equal(flowLogs.length, 0, `normal request flows must not log: ${flowText}`);
+    for (const sensitive of [
+      secrets.password, secrets.wrongPassword, secrets.email, secrets.phone, secrets.name,
+      secrets.address, secrets.token, secrets.jwtSecret, secrets.authorization,
+    ]) {
+      assert.ok(!flowText.includes(sensitive), `flow logs leaked ${sensitive.slice(0, 12)}: ${flowText}`);
+    }
+
+    const mailFailure = await captureLogs(async () => {
+      setMailTransport(() => {
+        throw Object.assign(
+          new Error(`SMTP rejected ${secrets.email} with ${secrets.authorization} and ${secrets.smtpUrl}`),
+          { code: 'EAUTH' }
+        );
+      });
+      sendMail({
+        to: secrets.email,
+        subject: `Subjek ${secrets.name}`,
+        text: `token ${secrets.token}`,
+        purpose: 'password',
+        userId: 'log-user-id',
+      });
+      await new Promise((resolve) => setImmediate(resolve));
+    });
+    const failureLog = mailFailure.logs.join('\n');
+    assert.ok(failureLog.includes('[mail] failed'), failureLog);
+    assert.ok(failureLog.includes('EAUTH'), failureLog);
+    assert.ok(failureLog.includes('log-user-id'), failureLog);
+    assert.ok(failureLog.includes('password'), failureLog);
+    for (const sensitive of [
+      secrets.email, secrets.name, secrets.token, secrets.jwtSecret, secrets.authorization,
+      secrets.smtpUrl, 'SMTP rejected', 'Subjek',
+    ]) {
+      assert.ok(!failureLog.includes(sensitive), `mail failure log leaked ${sensitive.slice(0, 12)}: ${failureLog}`);
+    }
+
+    setMailTransport((mail) => {
+      sentMails.push(mail);
+      return Promise.resolve();
+    });
+    resetMailThrottle();
+    configureMailThrottle({ limit: 1 });
+    const suppressed = await captureLogs(async () => {
+      assert.equal((await api('/auth/forgot-password', 'POST', { email: 'suppress-log@contoh.id' })).status, 202);
+      assert.equal((await api('/auth/forgot-password', 'POST', { email: 'suppress-log@contoh.id' })).status, 202);
+    });
+    const suppressedLog = suppressed.logs.join('\n');
+    assert.ok(suppressedLog.includes('[mail] suppressed'), suppressedLog);
+    assert.ok(suppressedLog.includes('recipient-limit'), suppressedLog);
+    assert.ok(suppressedLog.includes('password'), suppressedLog);
+    assert.ok(!suppressedLog.includes('suppress-log@contoh.id'), suppressedLog);
+    assert.ok(!suppressedLog.includes('RT Log'), suppressedLog);
+    resetMailThrottle();
+
+    const invoke = async (error: unknown, requestId: string) => {
+      const response = {
+        statusCode: 0,
+        body: undefined as unknown,
+        locals: { requestId },
+        status(code: number) { this.statusCode = code; return this; },
+        json(body: unknown) { this.body = body; return this; },
+      };
+      const { logs } = await captureLogs(async () => {
+        errorHandler(
+          error,
+          {
+            method: 'POST',
+            path: '/api/v1/households',
+            headers: { authorization: secrets.authorization, cookie: 'session=secret-cookie' },
+            body: { password: secrets.password, phone: secrets.phone, address: secrets.address },
+          } as unknown as Request,
+          response as unknown as Response,
+          (() => undefined) as NextFunction
+        );
+      });
+      return { status: response.statusCode, body: response.body as Record<string, unknown>, logs };
+    };
+
+    const prisma503 = await invoke(
+      new Prisma.PrismaClientKnownRequestError(
+        `raw ${secrets.password} ${secrets.email} ${secrets.token} ${secrets.smtpUrl}`,
+        {
+          code: 'P2021',
+          clientVersion: '5.22.0',
+          meta: { query: `SELECT ${secrets.authorization}`, password: secrets.password },
+        }
+      ),
+      'req-503'
+    );
+    assert.equal(prisma503.status, 503);
+    assert.deepEqual(prisma503.body, {
+      ok: false, error: 'Layanan database sedang tidak tersedia. Coba lagi sebentar lagi',
+    });
+    const log503 = prisma503.logs.join('\n');
+    assert.ok(log503.includes('[database-unavailable]'), log503);
+    assert.ok(log503.includes('PrismaClientKnownRequestError'), log503);
+    assert.ok(log503.includes('P2021'), log503);
+    assert.ok(log503.includes('req-503'), log503);
+
+    const generic500 = await invoke(
+      new Error([
+        'boom', secrets.password, secrets.email, secrets.phone, secrets.name,
+        secrets.address, secrets.token, secrets.authorization, secrets.jwtSecret, secrets.smtpUrl,
+      ].join(' ')),
+      'req-500'
+    );
+    assert.equal(generic500.status, 500);
+    assert.deepEqual(generic500.body, { ok: false, error: 'Terjadi kesalahan pada server. Coba lagi' });
+    const log500 = generic500.logs.join('\n');
+    assert.ok(log500.includes('[unhandled]'), log500);
+    assert.ok(log500.includes('Error'), log500);
+    assert.ok(log500.includes('req-500'), log500);
+
+    const rejected400 = await invoke(
+      Object.assign(new SyntaxError(`Unexpected token in ${secrets.password}`), {
+        status: 400, statusCode: 400, expose: true, type: 'entity.parse.failed',
+      }),
+      'req-400'
+    );
+    assert.equal(rejected400.status, 400);
+    const log400 = rejected400.logs.join('\n');
+    assert.ok(log400.includes('[request-rejected]'), log400);
+    assert.ok(log400.includes('SyntaxError'), log400);
+    assert.ok(log400.includes('entity.parse.failed'), log400);
+    assert.ok(log400.includes('req-400'), log400);
+
+    for (const text of [log503, log500, log400]) {
+      for (const sensitive of [
+        secrets.password, secrets.email, secrets.phone, secrets.name, secrets.address,
+        secrets.token, secrets.authorization, secrets.jwtSecret, secrets.smtpUrl, 'secret-cookie',
+      ]) {
+        assert.ok(!text.includes(sensitive), `error log leaked ${sensitive.slice(0, 12)}: ${text}`);
+      }
+    }
+  } finally {
+    env.REGISTRATION_OPEN = originalEnvOpen;
+    resetMailThrottle();
+    server.closeAllConnections();
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await prisma.$disconnect();
   }
 });

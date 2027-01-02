@@ -228,8 +228,9 @@ test('error handler logs stay sanitized and include request id for every error c
   assert.deepEqual(genericResult.body, { ok: false, error: 'Terjadi kesalahan pada server. Coba lagi' });
   const genericLog = genericResult.logs.join('\n');
   assert.ok(genericLog.includes('[unhandled]'), genericLog);
-  assert.ok(genericLog.includes('unexpected internal failure'), genericLog);
+  assert.ok(genericLog.includes('Error'), genericLog);
   assert.ok(genericLog.includes('test-request-id'), genericLog);
+  assert.ok(!genericLog.includes('unexpected internal failure'), genericLog);
   assert.ok(!JSON.stringify(genericResult.body).includes('unexpected internal failure'));
 });
 
@@ -363,8 +364,8 @@ test('database contention and unavailable Prisma codes map to 503 without leakin
   }
 });
 
-test('generic unexpected errors log a bounded single-line message with name, code and request id', () => {
-  const error = Object.assign(new Error(`boom\nforged line ${'x'.repeat(400)}`), { code: 'EBOOM' });
+test('generic unexpected errors log name, code and request id without the raw message', () => {
+  const error = Object.assign(new Error('unexpected internal failure'), { code: 'EBOOM' });
   const result = invokeErrorHandler(error, 'req-generic');
   assert.equal(result.status, 500);
   assert.deepEqual(result.body, { ok: false, error: 'Terjadi kesalahan pada server. Coba lagi' });
@@ -373,13 +374,8 @@ test('generic unexpected errors log a bounded single-line message with name, cod
   assert.ok(log.includes('Error'), log);
   assert.ok(log.includes('EBOOM'), log);
   assert.ok(log.includes('req-generic'), log);
-  assert.ok(log.includes('boom'), log);
-  assert.ok(log.includes('u000a'), 'newline must be escaped in the logged message');
-  assert.ok(!log.includes('\u000a'), 'raw newline must not appear in the log');
-  assert.ok(log.includes('...'), 'long messages must be truncated');
-  assert.ok(!log.includes('x'.repeat(350)), 'log should be bounded');
-  assert.ok(log.length < 400, `log should be bounded: ${log.length}`);
+  assert.ok(!log.includes('unexpected internal failure'), log);
   assert.equal(result.logs.length, 1, 'unexpected error must produce one log line');
   assert.equal(result.logs[0].split('\n').length, 1, 'log must stay on one line');
-  assert.ok(!JSON.stringify(result.body).includes('boom'));
+  assert.ok(!JSON.stringify(result.body).includes('unexpected internal failure'));
 });
