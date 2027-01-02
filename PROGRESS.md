@@ -431,18 +431,21 @@ After `npm install` and `docker compose up --build`, run:
 - Tes `motion-lenis.spec.ts:218` dan `:468` stabil. Penyebabnya helper `openLanding`: `h1` adalah HTML statis, jadi tes menggulir sebelum hidrasi. Helper kini menunggu hidrasi; asersi dan kode produk tidak berubah.
 - `scripts/audit-rates.py` mendaftar tarif dan tagihan yang mungkin terdampak bug `55.000`, hanya-baca. Prosedur ada di `OPERATIONS.md`. Belum dijalankan pada data produksi.
 
-## Handover backend dan freeze frontend · 2026-12-31
+## Handover backend dan freeze frontend · 2026-12-31 (dikoreksi 2 Januari 2027)
 
 Catatan ini menjadi titik masuk sesi berikutnya. Sesi handover ini hanya menyinkronkan branch dan dokumentasi; tidak mengubah kode backend, menjalankan migrasi, atau melakukan deployment.
+
+> **Koreksi 2 Januari 2027.** Bagian ini diperbarui mengikuti keputusan final pemilik D-01..D-26 tanggal 2 Januari 2027 (WIB). Dokumen kanonik: `docs/decisions/backend-remediation-final.md`; tracker 62 temuan audit: `docs/decisions/backend-remediation-tracker.md` (branch `docs/backend-remediation-r0`, draft PR; belum di-merge). Klaim usang dari versi 31 Desember 2026 ditandai di bawah dan tidak berlaku lagi.
 
 ### Status repository
 
 - Provider aktif tetap SQLite melalui Prisma 5. PostgreSQL/Coolify masih arah masa depan, bukan konfigurasi aktif.
 - `origin/main` berada di `53a5528` (PR #24). Branch `main` lokal tertinggal dan memiliki perubahan frontend lokal; jangan menyamakan atau menimpa worktree itu tanpa audit terpisah.
-- Visual frontend dibekukan pada `feat/frontend-redesign` commit `cb9f8c6`, draft PR #26. Jangan mengubah desain atau dashboard selama sesi backend.
+- Visual frontend dibekukan pada `feat/frontend-redesign`: baseline aplikasi `f791fb0`, head branch `8206dcb` (satu commit dokumen di atas baseline), draft PR #26. Commit `cb9f8c6` yang disebut versi sebelumnya adalah commit lama sebelum stabilisasi dan optimasi performa, bukan acuan freeze. Jangan mengubah desain atau dashboard selama sesi backend (D-18).
 - `feat/p0-ui-indonesia` berada di `e4f896a` dan sudah tersedia di GitHub. Perubahan P0 menjadi bagian dari jalur kerja PR #23.
-- `feat/p1-officer-workflow` berada di `997ca4c`; PR #23 masih terbuka sebagai draft. Tidak ada merge atau rilis.
-- `docs/payment-rules` berada di `a55038b`; PR #25 masih terbuka sebagai draft dan hanya berisi rancangan aturan.
+- `feat/p1-officer-workflow` berada di `997ca4c`; PR #23 masih terbuka sebagai draft. Keputusan D-04: revisi dan pisahkan PR #23 menjadi backend dan fondasi data, integrasi API nonvisual, serta fitur visual baru yang memerlukan persetujuan terpisah; jangan merge PR #23 dalam bentuk saat ini.
+- `docs/payment-rules` (PR #25) direvisi 2 Januari 2027 dengan commit `6853b0f` di atas `a55038b`; tetap draft dan hanya berisi rancangan aturan yang sudah diselaraskan dengan keputusan final 2 Januari 2027. Status implementasi: rencana, belum diimplementasikan.
+- `docs/backend-remediation-r0` memuat dokumen kanonik keputusan final dan tracker remediasi 62 temuan; draft PR, belum di-merge.
 - `docs/receipts-design` (`1f3d723`) sudah digabung melalui PR #24.
 
 ### Pekerjaan dan verifikasi backend
@@ -451,19 +454,29 @@ Catatan ini menjadi titik masuk sesi berikutnya. Sesi handover ini hanya menyink
 - Deskripsi PR #23 mencatat `npm test`, typecheck, dan lint lulus. Acceptance Podman tercatat lulus pada `d893b3e`; perubahan kecil setelah revisi itu belum diuji ulang dengan acceptance penuh.
 - PR #23 belum siap rilis. Deskripsi PR mencatat pengujian perangkat fisik, Safari, Firefox, dan pembaca layar belum dilakukan.
 - Tidak ada migrasi atau deployment yang dijalankan dalam sesi ini. PR #23 tetap draft dan tidak boleh dirilis sebelum persetujuan migrasi serta pemeriksaan tarif historis selesai.
+- Branch lokal `remediasi/r1a` @ `910ac05` (belum di-push, belum di-merge) memuat sebagian remediasi R1: NEW-01, T1, T2, T7, NEW-17, NEW-18, NEW-20, N4, NEW-36, serta NEW-16, NEW-24, dan NEW-25 sebagian. R1 belum selesai dan belum diverifikasi pada sesi R0–R1 ini.
 
 ### Aturan bisnis yang tercatat
 
-- PR #23 mempertahankan catatan pembayaran dan mengharuskan tindakan pembayaran menggunakan nominal yang masih dilihat pengurus.
-- PR #25 mengusulkan koreksi untuk periode yang sudah ditutup dicatat pada periode berjalan, memisahkan tanggal diterima dari waktu pencatatan, serta mendukung cicilan per tagihan dengan syarat konsistensi dan pemulihan yang jelas.
-- Saldo kas dan pengeluaran adalah visi jangka panjang, di luar P2/P3.
-- Dua pertanyaan PR #25 masih terbuka: definisi kapan periode ditutup dan perlakuan tagihan Rp0. Jangan menetapkan aturan baru sebelum pemilik produk memutuskan.
+- PR #23 mempertahankan catatan pembayaran dan mengharuskan tindakan pembayaran menggunakan nominal yang masih dilihat pengurus. Kontrak `expectedAmount` memerlukan port hook frontend beku tanpa perubahan visual (persetujuan pemilik; D-18, D-22).
+- Aturan final PR #25 disetujui pemilik pada 2 Januari 2027 (D-01), menggantikan klaim 30 Desember 2026: nomor kuitansi berurutan berkelanjutan per RT; satu kuitansi untuk beberapa tagihan dan tunggakan lintas periode; alokasi jelas per tagihan; pembatalan append-only tanpa memakai ulang nomor; koreksi periode tertutup dicatat pada periode terbuka tanpa mengubah laporan historis (D-02); tanggal terima terpisah dari waktu pencatatan; cicilan diperbolehkan; Tutup Buku manual dengan persetujuan dua akun Admin–Ketua RT (D-03, D-14); tagihan Rp0 bukan Lunas dan tidak menghasilkan pembayaran/kuitansi (D-07); saldo kas dan pengeluaran ditunda jangka panjang (D-16).
+- Matriks akses final tiga peran (Admin, Bendahara, Ketua RT) dan aturan keamanan multi-peran ada di D-03 dan D-21; satu akun satu RT pada MVP, multi-peran dalam RT yang sama diperbolehkan.
+- Pertanyaan yang sebelumnya terbuka (peran Tutup Buku, perlakuan tagihan Rp0, dan delapan pertanyaan akses) telah diputuskan pada 2 Januari 2027 (D-01, D-03, D-07, D-14, D-21). Catatan "dua pertanyaan PR #25 masih terbuka" pada versi 31 Desember 2026 sudah usang.
+- Semua aturan di atas masih rencana (R2–R4) dan belum diimplementasikan; jangan menyebutnya sebagai fitur yang tersedia.
 
 ### Penghalang rilis dan prioritas berikutnya
 
-1. Minta keputusan pemilik sebelum migrasi PR #23; deployment API menjalankan migrasi saat start.
+1. Keputusan pemilik sudah tercatat (D-01..D-26); PR #23 direvisi dan dipisah sesuai D-04, tidak di-merge apa adanya. Migrasi tetap membutuhkan persetujuan pemilik dan prosedur rollback/restore.
 2. Selesaikan pemeriksaan tarif historis dengan prosedur baca-saja yang sudah didokumentasikan. Pemeriksaan itu belum dijalankan pada data produksi.
-3. Tutup keputusan bisnis yang masih terbuka di PR #25.
+3. Keputusan bisnis PR #25 sudah ditutup 2 Januari 2027 dan dokumen PR #25 sudah direvisi; tidak ada lagi pertanyaan terbuka PR #25.
 4. Jalankan ulang acceptance pada head PR final dan lengkapi pemeriksaan perangkat/browser serta aksesibilitas sebelum keputusan rilis.
+5. Lanjutkan R1 (blocker rilis tanpa migrasi) dan selesaikan R0–R1 sesuai batas otorisasi; status per temuan ada di tracker.
 
-Laporan audit keamanan dan integritas finansial tetap lokal di `/home/dnm/programme/rt-billing-design/audit-backend/` (`laporan.md`, `LAPORAN-AKHIR.md`, beserta log dan bahan verifikasi). Jangan menyalin isi atau rincian temuan ke repository publik; lokasi ini dicantumkan agar sesi lokal berikutnya dapat melanjutkan audit.
+Laporan audit dan bukti verifikasi disimpan privat di luar repository dan tidak dipublikasikan ke repo; rincian eksploitasi/PoC tidak dimasukkan ke dokumen repo. Ringkasan netral dan status per temuan ada di `docs/decisions/backend-remediation-tracker.md`, dengan dasar keputusan di `docs/decisions/backend-remediation-final.md` (branch `docs/backend-remediation-r0`, draft PR).
+
+### Klaim versi 31 Desember 2026 yang digantikan (2 Januari 2027)
+
+- Freeze frontend `cb9f8c6` → digantikan baseline `f791fb0` dan head handover `8206dcb` (PR #26 draft).
+- "PR #25 masih berisi rancangan dan dua pertanyaan masih terbuka" → PR #25 direvisi 2 Januari 2027 (`6853b0f`); semua pertanyaan telah diputuskan (D-01, D-03, D-07, D-14, D-21).
+- "Jangan menetapkan aturan baru sebelum pemilik produk memutuskan" → keputusan final sudah ditetapkan 2 Januari 2027 (D-01..D-26).
+- Path lokal laporan audit di mesin pengembang dihapus dari dokumen repo; diganti rujukan ke dokumen kanonik dan tracker di repo.
