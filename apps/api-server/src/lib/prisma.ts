@@ -17,3 +17,17 @@ export const prisma = new PrismaClient({
   log: [],
   datasourceUrl: sqliteUrlWithSingleConnection(env.DATABASE_URL),
 });
+
+type JournalModeClient = Pick<PrismaClient, '$queryRawUnsafe'>;
+
+export async function ensureSqliteJournalMode(
+  databaseUrl: string = env.DATABASE_URL,
+  client: JournalModeClient = prisma
+): Promise<void> {
+  if (!databaseUrl.startsWith('file:')) return;
+  const rows = await client.$queryRawUnsafe<Array<{ journal_mode?: unknown }>>('PRAGMA journal_mode=WAL');
+  const mode = Array.isArray(rows) ? rows[0]?.journal_mode : undefined;
+  if (typeof mode !== 'string' || mode.toLowerCase() !== 'wal') {
+    throw new Error('SQLite WAL journal mode is not enabled');
+  }
+}
