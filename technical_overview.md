@@ -1,6 +1,6 @@
 # Technical Overview — RT-Billing Admin Dashboard
 
-> Keputusan final dan batas remediasi: [docs/decisions/backend-remediation-final.md](docs/decisions/backend-remediation-final.md) (D-01..D-26 + T-01..T-06); status 62 temuan audit: [docs/decisions/backend-remediation-tracker.md](docs/decisions/backend-remediation-tracker.md); catatan integrasi R1.5: [docs/decisions/r1.5-integration-record.md](docs/decisions/r1.5-integration-record.md). R1 selesai dan terverifikasi pada `remediasi/r1` @ `1468caed`; R1.5 diintegrasikan lokal pada `integration/r1.5-baseline` (belum di-merge ke main/di-deploy; verifikasi independen Wave C pending); keputusan R2–R5 belum diimplementasikan; produksi tetap NO-GO.
+> Keputusan final dan batas remediasi: [docs/decisions/backend-remediation-final.md](docs/decisions/backend-remediation-final.md) (D-01..D-26 + T-01..T-06); status 62 temuan audit: [docs/decisions/backend-remediation-tracker.md](docs/decisions/backend-remediation-tracker.md); catatan integrasi R1.5: [docs/decisions/r1.5-integration-record.md](docs/decisions/r1.5-integration-record.md). R1 selesai dan terverifikasi pada `remediasi/r1` @ `1468caed`; R1.5 diintegrasikan pada `integration/r1.5-baseline`; verifikasi independen Wave C PASS (Reviewer RTBI-66, Verifier RTBI-67, Frontend & Visual Verifier RTBI-68); branch di-push ke origin; draft PR ke main ditangani Captain; belum di-merge ke main/di-deploy; keputusan R2–R5 belum diimplementasikan; produksi tetap NO-GO.
 
 ## 1. Core Components
 
@@ -166,7 +166,7 @@ Docker Compose is the intended deployment unit; Coolify is a future target, not 
 **API Server startup sequence:**
 1. Container startup applies the three tracked migrations without seeding, then loads and validates env vars via Zod (`config/env.ts`): production requires `JWT_SECRET` ≥32 non-placeholder chars, valid `JWT_EXPIRES_IN` ≥1s, explicit `https://` non-loopback `WEB_URL`, explicit `CORS_ORIGIN` without wildcard, explicit `TRUST_PROXY` 0..10; `REGISTRATION_OPEN=true` additionally requires `SMTP_URL`, `MAIL_FROM`, and an `https://` `WEB_URL`; invalid config exits 1 with field names/messages only
 2. Initialize Prisma Client with `connection_limit=1` and verify `PRAGMA journal_mode=WAL` before listening (fail fast with sanitized error); in production without `SMTP_URL`, log one `[mail] disabled: SMTP_URL not set; email-dependent features are disabled` warning
-3. Mount middleware stack: request ID + sanitized logging → CORS → JSON parser → public auth routes → Auth guard (DB-backed) → Routes (admin-only writes)
+3. Mount middleware stack (order in `apps/api-server/src/app.ts`): request ID (`X-Request-Id`) → `helmet` → CORS → JSON parser (`limit: '1mb'`) → morgan access log (non-test, with requestId, sanitized) → `/health` → public auth routes (`/api/v1/auth`) → Auth guard (DB-backed, `requireAuth`) → Routes (admin-only writes) → 404 handler → error handler
 4. Bind to `PORT` (3001)
 5. `/health` queries the database and returns 503 when the schema is unavailable
 

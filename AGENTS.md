@@ -24,7 +24,7 @@ Monorepo neighborhood billing admin dashboard (npm workspaces). Express REST API
 
 - Keputusan final D-01..D-26 + T-01..T-06 dan tracker 62 temuan adalah sumber kanonik; produksi tetap NO-GO dan F0 (P0) tetap OPEN untuk R2.
 - R1 selesai dan terverifikasi independen pada `remediasi/r1` @ `1468caed` (draft PR #29).
-- R1.5 diintegrasikan lokal pada `integration/r1.5-baseline` (lima PR sumber: #29, #26, #25, #27, #28); belum di-push/di-merge ke main/di-deploy; verifikasi independen Wave C pending; bukti di [docs/decisions/r1.5-integration-record.md](docs/decisions/r1.5-integration-record.md).
+- R1.5 diintegrasikan pada `integration/r1.5-baseline` (lima PR sumber: #29, #26, #25, #27, #28); verifikasi independen Wave C PASS (Reviewer RTBI-66, Verifier RTBI-67, Frontend & Visual Verifier RTBI-68); branch di-push ke origin; draft PR ke main ditangani Captain; belum di-merge ke main/di-deploy; bukti di [docs/decisions/r1.5-integration-record.md](docs/decisions/r1.5-integration-record.md).
 - R2–R5 belum diimplementasikan; tes kontrak API permanen wajib menyertai perubahan kontrak R2 (T-06).
 
 ## Tech Stack
@@ -154,7 +154,7 @@ npm run lint
 npm run build
 npm -w @rt-billing/admin-web run test:e2e  # Real API + temp SQLite + console mail on :3412/:3413
 npm -w @rt-billing/admin-web run test:unit  # Frozen frontend unit tests (3)
-npm -w @rt-billing/admin-web exec playwright test --config playwright.preview.config.ts  # Frozen preview Playwright (31)
+npm -w @rt-billing/admin-web exec -- playwright test --config playwright.preview.config.ts  # Frozen preview Playwright (31)
 npm run test:acceptance  # Disposable Podman artifacts + real API/browser/SQLite recovery
 ```
 
@@ -185,6 +185,6 @@ Frozen frontend suites: unit 3, main Playwright 109 (port 3411), preview Playwri
 | GET | `/api/v1/dashboard?period=YYYY-MM` | ✅ | KPI aggregation |
 | GET | `/api/v1/dashboard/periods` | ✅ | List periods with records |
 
-All write routes (households, bill-types, billing, RT rename; 10 routes total) require an admin session; non-admin accounts receive 403 and IDs from another RT return 404. `POST /api/v1/account/email` is self-service for any authenticated user. Email-dependent routes return 503 in explicit no-mail mode. Error responses use `{ ok: false, error, details? }` with `X-Request-Id`; rate limits return 429 (login 10 failed/15m per IP + 20 failed/15m per account; mail 5/h per IP; password 20/15m per IP; per-recipient email throttle 3/h).
+All write routes (households, bill-types, billing, RT rename; 10 routes total) require an admin session; non-admin accounts receive 403 and IDs from another RT return 404. `POST /api/v1/account/email` is self-service for any authenticated user. Email-dependent routes return 503 in explicit no-mail mode. Error responses use `{ ok: false, error, details? }` with `X-Request-Id`. Rate limits return 429 for login (10 failed/15m per IP + 20 failed/15m per account), mail (5/h per IP), and password (20/15m per IP). The per-recipient email throttle (3/h) is separate: over-limit requests return a uniform 202 with delivery suppressed (`[mail] suppressed`), never 429 and never claiming the email was sent.
 
 Read [OPERATIONS.md](OPERATIONS.md) for synthetic setup, production config, no-mail mode, WAL/single connection, build-time API origin, readiness, backup/restore and compatible artifact rollback. Never seed implicitly, remove ledger volumes, or change the datasource provider by editing only a URL.
