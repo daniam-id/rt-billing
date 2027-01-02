@@ -12,6 +12,7 @@ const inter = localFont({
   weight: '100 900',
   variable: '--font-inter',
   display: 'swap',
+  preload: false,
 });
 
 export const metadata: Metadata = {

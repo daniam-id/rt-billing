@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Alert, Button, Input, PageHeader, Spinner } from '@/components/ui';
 import { useRenameRt, useRequestEmailChange, useRt } from '@/hooks/useRt';
 import { getErrorMessage, isDemo } from '@/lib/axios';
+import { isValidEmail } from '@/lib/validation';
 
 export default function PengaturanPage() {
   const rt = useRt();
@@ -117,8 +118,16 @@ function EmailChangeForm({ currentEmail }: { currentEmail: string }) {
     e.preventDefault();
     setMessage(null);
     setError(null);
+    if (!newEmail.trim() || !password) {
+      setError('Email baru dan password sekarang wajib diisi');
+      return;
+    }
+    if (!isValidEmail(newEmail)) {
+      setError('Format email tidak valid');
+      return;
+    }
     requestChange.mutate(
-      { newEmail, password },
+      { newEmail: newEmail.trim(), password },
       {
         onSuccess: (result) => {
           setMessage(result.message || 'Jika email baru dapat digunakan, kami telah mengirim link verifikasi ke email tersebut.');

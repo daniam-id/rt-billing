@@ -39,6 +39,16 @@
 | 2026-12-27 | Public readiness | Revised the A-07 ledger story and responsive GSAP, registration-aware actions, Indonesian admin labels, payment review, static export metadata and origin validation on feat/public-readiness-ui. See verification notes below. |
 | 2026-12-27 | Payment test flake | Waited for the failed status check (`Pemeriksaan gagal`) to settle before clearing `recordsError` in admin.spec.ts "response lost after save"; 20/20 repeats, full suite (web 87 + 2 e2e, API 85, backup 2), typecheck, lint and build (15 static pages) pass. |
 | 2026-12-27 | Landing finishing | Mobile preview shows one Lunas, one Belum dibayar and one Tunggakan bill first; story arrows clear the next step title; registration CTA falls back to Masuk while status is pending or failing, shows Daftar RT only when open, and uses honest retry copy. Public tests extended; full suite (web 96 + 2 e2e, API 85, backup 2, python 2), typecheck, lint and build (15 static pages) pass. |
+| 2026-12-30 | Docs | Approved payment rules: cross-period corrections, received date, instalments; cash balance recorded as long-term vision only |
+| 2026-12-30 | Docs | Draft role-based access (Admin, Bendahara, Ketua RT) in docs/hak-akses.md; design only, no backend or migration |
+| 2026-12-31 | Docs | Access rules: eight open questions with options, recommendation and consequences in docs/hak-akses.md; awaiting owner decision |
+| 2026-12-31 | Docs | Access rules: per-question decision line and account deactivation requirement; design only |
+| 2027-01-01 | Optimasi performa frontend | RTBI-41 pada `feat/frontend-redesign` (PR #26): chunk pratinjau dipisah dari produksi, CSS/font per rute, gambar hero responsif, `PreviewRuntime` bermigrasi ke TSX tanpa `htm`, aset tak terpakai dihapus. Transfer produksi turun 11–34% (landing) dan 25–29% (login/dashboard), demo 15%; Lighthouse median naik/turun sesuai rute; 31 pratinjau + 109 produksi + 2 e2e + 86 API + 3 unit + 4 Python lulus; Firefox 64 tes lulus. |
+| 2027-01-01 | Pembekuan frontend | RTBI-43: baseline resmi `f791fb0` (PR #26 draft) disetujui pemilik dan dibekukan; dokumen serah terima `docs/serah-terima-frontend.md` ditambahkan; `AGENTS.md`, `technical_overview.md`, dan `PROGRESS.md` diperbarui (docs-only). |
+| 2027-01-02 | Docs (R0) | PR #25 docs revised per final owner decisions D-01..D-26 (2 Jan 2027): access matrix D-03 and resolved questions in docs/hak-akses.md, payment/receipt rules D-01/D-02/D-07/D-14/D-15 in docs/rancangan-kuitansi.md, cash balance deferred in docs/visi-saldo-kas.md; canonical doc docs/decisions/backend-remediation-final.md; planned, not implemented |
+| 2027-01-02 | R0 Docs | Final decisions D-01..D-26 recorded (2 Jan 2027); 62-finding tracker added; PR #25 docs revised and PR #27 corrected; R1 pending |
+| 2027-01-02 | R1 Backend | R1.1–R1.9 selesai dan terverifikasi pada `remediasi/r1` @ `1468caed` (draft PR #29); R0/R1 gate PASS; produksi tetap NO-GO; R2 berikutnya |
+| 2027-01-02 | R1.5 Integration | Lima PR sumber (#29, #26, #25, #27, #28) diintegrasikan ke `integration/r1.5-baseline`; T-01..T-06, integration record, status integrasi tracker, sinkronisasi AGENTS/technical_overview, entri R1.5; regresi penuh, API nyata, visual/a11y, keamanan, benchmark, audit dependensi lulus; verifikasi independen Wave C PASS (RTBI-66/67/68); perbaikan R66-01..R66-09; branch di-push ke origin; draft PR ditangani Captain; belum di-merge/di-deploy |
 
 ---
 
@@ -430,3 +440,357 @@ After `npm install` and `docker compose up --build`, run:
 - Halaman 404 berbahasa Indonesia; nginx kini menyajikan `404.html`.
 - Tes `motion-lenis.spec.ts:218` dan `:468` stabil. Penyebabnya helper `openLanding`: `h1` adalah HTML statis, jadi tes menggulir sebelum hidrasi. Helper kini menunggu hidrasi; asersi dan kode produk tidak berubah.
 - `scripts/audit-rates.py` mendaftar tarif dan tagihan yang mungkin terdampak bug `55.000`, hanya-baca. Prosedur ada di `OPERATIONS.md`. Belum dijalankan pada data produksi.
+
+## 2026-12-31 — Handover frontend preview
+
+- Worktree integrasi `/home/dnm/programme/rt-billing-redesign`, branch `feat/frontend-redesign`, dibuat dari `origin/main` pada `53a5528559581a106a021286959d3bcec46d6e6c`. Hasil di-commit lokal setelah verifikasi; tidak ada push, merge, migrasi, perubahan backend, atau deployment. PR #23 dan #25 tidak disentuh.
+- Snapshot sumber ada di `/home/dnm/programme/rt-billing-snapshots/rt-billing-frontend-preview-2026-12-31`. Sumber `/home/dnm/programme/rt-billing-design/aplikasi` tidak punya metadata `.git`, jadi riwayat Git tidak tersedia. Snapshot mencakup aplikasi, `civic-ledger/data.js`, `civic-ledger/logic.js`, `sistem/dokumen.js`, `metode-uji.md` bila tersedia, serta SHA-256. Verifikasi hash lulus dan perbandingan berkas mengonfirmasi sumber asli masih sama.
+- Worktree utama `/home/dnm/programme/rt-billing` tidak diubah. 18 entri lokal yang sudah ada tetap utuh:
+  - Modified (12): `PROGRESS.md`, `apps/admin-web/src/app/(app)/dashboard/page.tsx`, `apps/admin-web/src/components/HouseholdTable.tsx`, `apps/admin-web/src/components/KPIGrid.tsx`, `apps/admin-web/src/components/MeterEditor.tsx`, `apps/admin-web/src/components/PeriodSelector.tsx`, `apps/admin-web/src/components/Sidebar.tsx`, `apps/admin-web/src/components/TransactionTable.tsx`, `apps/admin-web/src/components/landing/HeroSection.tsx`, `apps/admin-web/src/components/landing/PreviewSection.tsx`, `apps/admin-web/src/styles/globals.css`, `apps/admin-web/tsconfig.tsbuildinfo`.
+  - Untracked (6): `.opencode/`, `.tmpchk/`, `apps/admin-web/tests/browser.ts`, `apps/admin-web/tests/viewport-overflow.spec.ts`, `docs/`, `scripts/polish-gallery.mjs`. Isi direktori untracked tersebut tidak dibuka atau disalin.
+- Landing dan dashboard preview memakai React melalui `PreviewEntry` dan `PreviewRuntime`; route tetap static-export compatible dan HTML landing ikut diprerender. `demoAdapter.ts` memakai ledger yang sama dengan preview. `NEXT_PUBLIC_DEMO_MODE=true` membuka dashboard sintetis; build aktual tetap memakai shell autentikasi dan dashboard API yang tersedia. Data demo hanya tersimpan di `localStorage`; tidak ada dummy data masuk API atau SQLite. Implementasi finansial aktual tidak ditambahkan.
+- Komponen landing lama yang tidak lagi dipakai dan `demoDb.ts` di branch ini dihapus supaya tidak ada dua implementasi permanen. Preact tidak dibawa; React dan Lenis yang sudah ada dipakai ulang. `htm` ditambahkan untuk mempertahankan struktur tampilan React dari preview. UI runtime tetap berada di `PreviewRuntime.jsx` dan styling preview di `preview.css` agar bentuk dan interaksi tidak berubah; integrasi route, adapter, konfigurasi dan tes menggunakan TypeScript. Isi internal `PreviewRuntime.jsx` belum tercakup oleh `tsc` karena berupa JavaScript, dan styling preview masih scoped CSS alih-alih utility Tailwind.
+- Aset: dua gambar dashboard merupakan tangkapan UI RT Billing dengan data sintetis; ikon berbentuk SVG inline. Font Geist dan Geist Mono menyertakan lisensi SIL OFL 1.1 serta atribusi Vercel/basement.studio di `src/app/preview-fonts/OFL.txt`. Tidak ada aset gambar pihak ketiga lain yang dipindahkan.
+- Bukti visual sebelum/sesudah ada di `docs/audit/2026-12-31-frontend-redesign/visual-before/` dan `visual-after/` (landing/dashboard, desktop/mobile). Dimensi: dashboard 1440×1061 dan 390×2395 sama; landing desktop 1440×7564 sama; landing mobile 390×9288 sebelum dan 390×9232 sesudah. Dengan ambang beda kanal >16 pada area yang tumpang tindih, piksel berbeda masing-masing 0,05%, 0,07%, 0,01%, dan 0,03%. Perbedaan yang tampak hanya tinggi landing mobile 56 px; bagian bawah screenshot lama memiliki bidang terang setelah footer yang tidak ada di hasil port.
+- Verifikasi akhir: `test:unit` 3/3; Playwright utama 86/86; Playwright preview demo 6/6; typecheck lulus; lint lulus tanpa warning; build mode demo dan aktual lulus sebagai static export, masing-masing menghasilkan 15 rute. Suite mencakup ukuran 320–1440 px, navigasi, keyboard, FAQ, reduced motion, dashboard, pembayaran, meter, dan isolasi API/demo. E2E onboarding API tidak dijalankan karena `globalSetup` menjalankan `prisma migrate deploy`, yang dilarang dalam handover ini.
+- URL dev demo lokal: `http://127.0.0.1:3412/`. Server ini hanya untuk pemeriksaan lokal. Pekerjaan berikutnya setelah persetujuan: penyempurnaan landing ke arah **Premium Editorial Fintech SaaS**; belum dikerjakan dalam porting.
+
+## 2026-12-31 — Landing Page Visual Overhaul
+
+- Dikerjakan lokal di branch `feat/frontend-redesign`. Arah: **Premium Editorial Fintech SaaS** untuk bendahara RT, ENERGY 3 / RHYTHM 4 / MOTION 2. Komposisi sekarang memakai hero editorial berwarna forest, ilustrasi gang perumahan Indonesia, tangkapan dashboard aktual berlapis, denah satu rumah per petak, cerita catatan harian, showcase alur demo, dan CTA penutup. Tidak ada statistik atau testimoni pemasaran.
+- Aset orisinal dibuat dengan image generation setelah izin pemilik; WebP 1440×960 berada di `apps/admin-web/public/preview/lingkungan-rt.webp` (sekitar 458 KB). Tidak ada aset pihak ketiga baru. Logo, dashboard, dan ledger demo yang sudah ada tetap digunakan.
+- Perubahan UI hanya di landing dan fixture/selector tes yang mengikuti copy baru. Dashboard tidak diubah. Semua contoh pembayaran, kuitansi, meter, laporan dan denah tetap demo; build aktual tetap mengarahkan CTA ke `/login/`. Landing tidak membuat request `/api/v1/` atau menulis localStorage saat pemeriksaan pembayaran.
+- Motion dibatasi pada entrance hero, reveal saat scroll, hover produk dan transisi FAQ. Lenis hanya berjalan pada desktop dengan pointer halus dan tanpa reduced-motion; mobile dan reduced-motion tetap memakai scroll native. Static export tetap aktif.
+- Screenshot landing sebelum/sesudah ada di `docs/audit/2026-12-31-frontend-redesign/landing-overhaul/{before,after}/landing-{desktop,mobile}.png` dan `landing-{desktop,mobile}-hero.png`; viewport sempit 320 px ada di `after/landing-narrow*.png`. Pada area screenshot yang tumpang tindih, 59.1% piksel desktop dan 63.7% mobile berubah di atas ambang 16/channel. Dashboard before/after juga dicapture: 1440×1061 dan 390×2395 keduanya identik, pixel difference 0.000%.
+- Verifikasi: typecheck, lint, unit 3/3, preview Playwright 8/8, halaman publik mode aktual 10/10, motion/Lenis 16/16. Production build demo dan aktual masing-masing menghasilkan 15/15 static pages. Responsive 320–1440 px lulus; pengujian tambahan pada root font 200% tidak menemukan overflow. Keyboard, landmark, nama kontrol, FAQ, menu mobile, CTA, demo pembayaran, meter, filter denah, reduced-motion, dan isolasi API/demo diperiksa.
+- Kontras lulus AA setelah koreksi muted dan label clay: paper/forest 11.91:1, clay/forest 6.40:1, tombol putih/biru 6.16:1, caption/paper 4.74:1, label seksi/clay 4.84:1, footer/forest-deep 7.77:1. axe-core menjalankan WCAG 2.0/2.1/2.2 A/AA di desktop dan mobile: 32 checks, 0 violations. Tidak ada perbedaan visual atau fungsi yang diketahui belum selesai.
+- Peringatan build yang tersisa hanya database Browserslist lokal yang berumur enam bulan; build tetap sukses. Pemeriksaan screen reader native belum dijalankan. URL preview lokal: `http://127.0.0.1:3412/`. Tidak ada push, merge, migrasi, perubahan backend atau deployment.
+
+### Antislop Delivery Gate
+
+#### Hard gates
+
+- R-02 PASS — teks landing dan tes hasil scan tanpa em dash.
+- R-03 PASS — lebar 320–1440 px dan root font 200% diuji tanpa overflow.
+- R-17 PASS — angka hanya muncul sebagai contoh demo yang diberi label data rekaan/sintetis.
+- R-18 PASS — tidak ada testimoni pelanggan.
+- R-23 PASS — ilustrasi dibuat setelah pemilik secara eksplisit mengizinkan image generation.
+- R-24 PASS — anchor, CTA, tautan section, dan rute demo diperiksa pada Playwright.
+- R-25 PASS — axe-core WCAG 2.0/2.1/2.2 A/AA memberi 0 violations di desktop/mobile; rasio utama tercatat di atas.
+- R-26 PASS — navigasi, menu, FAQ, pembayaran, meter, filter denah, petak, dan CTA berfungsi dalam tes atau pemeriksaan interaktif.
+- R-27 PASS — landing statis tidak menunggu API; validasi demo dan empty/error state produk tetap tersedia pada adapter/app.
+- R-28 PASS — enam FAQ khusus alur demo, pembayaran, dan pencatatan RT.
+- R-32 PASS — keyboard Tab/Enter/Escape dan indikator fokus terlihat diuji.
+- R-33 PASS — perubahan ditulis langsung di source; tidak ada script patch CSS.
+- R-34 PASS — tidak ada toggle tema yang tidak teruji; tema terang tetap mengikuti bahasa ledger RT Billing.
+- R-35 PASS — build dijalankan dan click-through mencakup menu desktop/mobile, enam FAQ, CTA, pembayaran, meter, semua filter denah, petak demo, dashboard, dan kontrol keyboard; tidak ada page error.
+- R-36 PASS — tidak ada klaim keamanan, kepatuhan, kinerja, atau pelanggan.
+- R-37 PASS — Design Read dan dials diumumkan sebelum implementasi.
+- R-38 PASS — copy menandai alur/angka sebagai contoh demo; tidak ada klaim produk atau tautan hantu.
+- R-39 PASS — axe, landmark, nama kontrol, focus ring, alt gambar, reduced motion, dan reflow 200% diperiksa; pemeriksaan screen reader native belum dijalankan.
+- R-40 PASS — gambar punya dimensi, hero memakai `fetchPriority="high"`, export menyertakan aset, dan tidak ada metrik kinerja yang diklaim.
+
+#### Purpose gates
+
+- R-01 PASS — tidak ada gradient/glow; bidang forest membentuk fokus hero dan CTA.
+- R-04 PASS — ikon inline rumah, alur, dan status punya fungsi langsung; tidak ada paket ikon dekoratif.
+- R-06 PASS — Georgia memberi suara editorial pada judul, Geist menjaga baca UI, dan Geist Mono hanya menandai nomor/ledger.
+- R-07 PASS — motif petak berasal dari denah rumah RT dan mengulang konsep satu petak per rumah.
+- R-08 PASS — panah hanya pada beberapa CTA/tautan untuk menunjukkan perpindahan.
+- R-09 PASS — tidak ada badge kapsul pemasaran; label kecil berfungsi sebagai indeks seksi dan catatan.
+- R-10 PASS — tidak ada glassmorphism.
+- R-12 PASS — tidak ada shadow sesuai aturan proyek; kedalaman dibentuk dengan garis dan bidang.
+- R-13 PASS — tidak ada glow.
+- R-14 PASS — hero, showcase, denah, daftar pertanyaan, dan alur memiliki komposisi yang berbeda sesuai isi.
+- R-19 PASS — entrance, reveal, hover, dan FAQ transition membimbing perhatian serta berhenti untuk reduced motion.
+- R-22 PASS — ilustrasi menampilkan gang dan petak perumahan Indonesia yang berkaitan langsung dengan produk.
+
+#### Liveliness
+
+- Dials PASS — ENERGY 3 / RHYTHM 4 / MOTION 2 dinyatakan sebelum implementasi.
+- Konsistensi PASS — komposisi beralih dari hero dua kolom ke showcase bertumpuk, denah sage, bidang pertanyaan, showcase alur, FAQ, dan CTA.
+- Focal point PASS — judul/ilustrasi memimpin hero; dashboard dan denah menjadi fokus bagian produk.
+- Whitespace PASS — jarak seksi mengikuti pergantian bab dan keterbacaan konten.
+- Accent PASS — biru dibatasi untuk aksi; clay/coral menandai perhatian pada permukaan editorial.
+- Motif PASS — grid denah serta suara Georgia mengulang gagasan satu petak, satu rumah.
+- Design Read PASS — arah premium editorial untuk SaaS bendahara RT ditetapkan sebelum image generation.
+
+#### Craftsmanship and quality locks
+
+- C-1 PASS — warna, komposisi, font, ritme, dan ilustrasi punya alasan yang dicatat di bagian di atas.
+- C-2 PASS — kontrol yang diuji punya aksi atau href nyata.
+- C-3 PASS — tiap seksi menjawab kebutuhan pencatatan dan penelusuran demo RT.
+- C-4 PASS — desktop/mobile, zoom, keyboard, reduced motion, demo/aktual, dan state validasi diuji.
+- C-5 PASS — klaim pemasaran, statistik pengguna, dan testimoni tidak ditambahkan.
+- R-05 PASS — struktur tidak mengikuti grid kartu generik; variasi mengikuti narasi RT.
+- R-11 PASS — radius beragam antara kontrol, frame dashboard, dan bidang editorial.
+- R-15 PASS — CTA spesifik seperti `Coba demo`, `Lihat dashboard`, dan `Buka rumah 5 di demo`.
+- R-16 PASS — copy menjelaskan alur nyata tanpa buzzword pemasaran.
+- R-20 PASS — ikon rumah, denah petak, gang ilustrasi, dan warna ledger membentuk identitas RT Billing.
+- R-21 PASS — tema terang seperti kertas dan buku kas menjaga kesinambungan dengan dashboard dan konteks administrasi.
+- R-29 PASS — warna inti forest/sage/clay memakai netral kertas; biru menjadi aksen aksi, warna status hanya dipakai untuk status.
+- R-30 PASS — komposisi dibuat untuk RT Billing dan tidak menyalin referensi SaaS.
+- R-31 PASS — alasan keputusan utama tercatat pada Purpose gates dan uraian desain di atas.
+
+## Benchmark hero Modern Product-Led SaaS
+
+Pemilik menolak arah editorial pada 0111a4a. Rute demo lokal `/benchmark/` memakai fondasi 1db7dd7, Geist, biru dashboard, ilustrasi SVG petak rumah dan dashboard demo langsung dalam iframe. Kontrol tampilan membuka Ringkasan, Tagihan dan Kuitansi. Data demo berbagi penyimpanan browser dengan dashboard. Landing utama tetap seperti 0111a4a hingga pemilik menyetujui arah hero.
+
+## Modern Product-Led SaaS untuk seluruh landing
+
+Arah hero disetujui. Hasil akhir menunggu tinjauan pemilik. Rute /benchmark/ dan / memakai halaman yang sama. Geist dan biru mengikuti dashboard. SVG rumah menghubungkan status ke dashboard, SVG kuitansi menutup alur pembayaran. Contoh di bawah dashboard menggunakan ledger di memori agar perubahan pada demo tidak menghabiskan contoh meter atau tagihan.
+
+Build produksi aktual dan demo berhasil mengekspor 16 halaman per mode. Pemeriksaan Chrome pada ekspor demo mencakup lebar 320, 390, 768, 1024 dan 1440 px, perpindahan tampilan, menu, FAQ, meter, denah, draf, CTA rumah 5 dan reduced motion. Axe tidak melaporkan pelanggaran pada halaman induk desktop dan mobile dalam pemeriksaan otomatis. Screenshot dashboard sama dengan acuan pada kedua ukuran. Bukti di docs/audit/2026-12-31-frontend-redesign/product-led/.
+
+## Polesan landing setelah 9b07a00
+
+Bingkai demo menampilkan tautan ke tampilan aktif di desktop. Tab pertama menuju Lompat ke isi, dan Lewati dashboard interaktif menuju denah. Panel meter dan laporan sejajar, langkah kerja memakai ikon produk dan susunan vertikal pada ponsel, footer memisahkan tautan halaman dan demo.
+
+Build produksi mode demo lulus (16 halaman statis). Chrome pada /benchmark/ mencakup navigasi, menu sentuh, perpindahan tampilan, draf, meter, filter denah, FAQ, keyboard, Lenis, reduced motion dan CTA. Lebar 320–1440 px tidak meluber. Screenshot di docs/audit/2026-12-31-frontend-redesign/product-led/ dan subfolder polish/. Dashboard desktop dan mobile identik dengan acuan.
+
+Temuan terpisah pada dashboard demo saat membuka /dashboard/#/tagihan/h5 langsung. React melaporkan ketidakcocokan hidrasi karena rute hash berbeda dari HTML ringkasan statis, kemudian dialog rumah 5 terbuka. Kode dashboard tidak diubah.
+
+## Stabilisasi frontend 2026-12-31 (RTBI-39)
+
+Audit dan stabilisasi frontend pada branch `feat/frontend-redesign` (PR #26) tanpa mengubah backend, Prisma, SQLite, atau aturan bisnis. Identitas Modern Product-Led SaaS, struktur landing, dan dashboard tetap.
+
+### Perbaikan utama
+
+- Landing produksi: tautan gambar produk mendapat `aria-label` dan gambar dekoratif memakai `alt=""`, menghapus kontrol tanpa nama pada `public.spec.ts`.
+- `PreviewRuntime.jsx`: handler anchor Lenis kini memakai `lenis.reset()`, `scrollTo`, `pushState`, rekonsiliasi scroll native, serta `popstate`/`hashchange`; fokus target ber-`tabindex` dipertahankan sehingga tautan lompat tetap memindahkan fokus. Hydrasi rute hash dashboard demo tidak lagi memicu ketidakcocokan (state awal kosong lalu `useIsoLayoutEffect`), command palette tidak lagi mengembalikan Promise `scrollIntoView`, dan Modal memfokuskan field pertama dengan benar.
+- Aksesibilitas: `.top` menjadi `<header>`, lima tabel dibungkus region `.tabel-wrap` yang dapat digulir dan difokuskan, label landmark ganda pada dashboard dihapus, dan peringatan key React dari fragmen multi-root `htm` dibersihkan.
+- Responsif dan reflow: tombol, baris, kepala halaman, alat tabel, field, dan aksi kaki dialog boleh menyusut dan membungkus; tabel mendapat wadah gulir horizontal; gambar produk mobile memesan rasio. Overflow 1024/1280 px dan reflow 200% pada 320 px hilang.
+- Mode demo: `DemoRoute` mengarahkan `/households`, `/invoices`, `/ledger`, dan `/pengaturan` ke tampilan dashboard demo yang sesuai. `SmoothScroll` tidak lagi membuat Lenis ganda di `/benchmark/`.
+- Validasi: login, daftar, lupa password, dan ganti email memakai pesan Indonesia yang konsisten lewat `isValidEmail` sebelum memanggil API.
+- Playwright pratinjau: opsi `reducedMotion` dipindah ke `contextOptions` agar emulasi gerak berkurang benar-benar aktif.
+
+### Tes dan verifikasi
+
+- Tes baru: `apps/admin-web/tests/stabilization.spec.ts` (20 tes) dan `apps/admin-web/tests/preview/stabilization.spec.ts` (20 tes) mencakup axe WCAG 2.2 AA, lebar 320 sampai 1440 px, reflow 200%, tautan lompat, Lenis tunggal, validasi formulir, command palette, kuitansi, warga, iuran, tutup buku, simulasi gangguan, data kosong/besar, dan pengalihan rute demo.
+- `npm run typecheck`: lulus. `npm run lint`: lulus tanpa peringatan.
+- `npm test`: lulus. Unit admin-web 3/3, Playwright utama 106 lulus, onboarding e2e 2 lulus, API 86 lulus, Python 4 lulus.
+- Playwright pratinjau: 28 lulus.
+- Build produksi dan demo: keduanya mengekspor 16 halaman statis. First Load JS `/` 144 kB (produksi) dan 143 kB (demo); `/dashboard` 264 kB (produksi) dan 260 kB (demo); bersama 87,3 kB.
+- Audit sebelum/sesudah: produksi 0 pelanggaran axe, 0 overflow, 0 reflow; demo turun dari 13 halaman dengan pelanggaran axe, 1 overflow, 4 reflow, dan 56 entri error konsol menjadi 0 semuanya. Audit ekspor statis juga 0 axe, 0 overflow, 0 reflow, dan 0 error konsol (kecuali halaman 404 dan fixture API pada harness).
+- Pemeriksaan browser langsung pada ekspor statis lulus untuk menu, FAQ, anchor dan tombol kembali, pembayaran contoh, meter, denah, dialog, command palette, navigasi seluler, dan reduced motion.
+- Render sebelum/sesudah: 31 dari 46 identik; 12 tampilan dashboard demo hanya berbeda karena indikator error overlay Next dev hilang; satu render landing 320 px menunjukkan tombol dashboard kini muat dalam satu baris; dua render login berbeda 5 dan 11 piksel pada anti-aliasing garis kartu.
+
+### Batasan
+
+- `npm run test:acceptance` belum dijalankan karena Podman tidak tersedia di perangkat ini.
+- Pengujian browser hanya Chromium 1260; WebKit tidak tersedia.
+- Backend belum diaudit; belum ada klaim siap produksi. Deploy Vercel tetap membutuhkan `NEXT_PUBLIC_API_URL` HTTPS.
+- Preload ketiga font global dan chunk pratinjau pada dashboard produksi dicatat sebagai peluang optimasi lanjutan, belum diubah agar tidak menimbulkan regresi visual.
+
+### Perbaikan tinjauan RTBI-40
+
+- R-01 (P1): fokus dashboard yang tertanam di iframe tidak lagi merebut fokus halaman induk. `PreviewRuntime` hanya memfokuskan `#judul` saat halaman berdiri sendiri (`window.parent === window`); `Hero` mengingat elemen terakhir yang difokuskan di luar iframe dan mengembalikannya bila iframe mencoba memfokuskan judul, bukan memfokuskan `#atas` lalu blur. Fokus tautan lompat, `#uang`, tombol switcher, dan urutan Tab tetap di landing sampai pengunjung masuk ke iframe.
+- R-02 (P2): `VoidDialog` dan `DateDialog` kini dirender sebagai dialog saudara di luar dialog lembar kuitansi. Escape hanya menutup dialog teratas dan mengembalikan fokus ke tombol pemicu di dalam lembar kuitansi; lembar dan URL kuitansi tetap terbuka.
+- R-05 (P3): email pada daftar dan lupa password, email baru pada pengaturan, serta username login dipangkas sebelum dikirim ke API agar sama dengan nilai yang divalidasi.
+- R-06 (P3): `/benchmark/` ditambahkan ke cakupan axe dan lebar produksi; iframe landing demo dipindai axe pada 390 px dan 1440 px.
+- R-04 (dokumentasi): ringkasan selisih render dikoreksi menjadi 12 dashboard demo, 1 landing 320 px, dan 2 login.
+- Verifikasi ulang: typecheck dan lint lulus; Playwright pratinjau 31 lulus; spesifikasi stabilisasi dan publik produksi 33 lulus; `npm test` lulus (unit 3, Playwright produksi 109, e2e 2, API 86, Python 4); build produksi dan demo masing-masing 16 halaman statis dengan ukuran First Load JS tidak berubah (`/` 144/143 kB, `/dashboard` 264/260 kB, bersama 87,3 kB).
+
+## Optimasi performa frontend & pengerasan rekayasa 2027-01-01 (RTBI-41)
+
+Optimasi frontend-only pada branch `feat/frontend-redesign` (PR #26) tanpa mengubah backend, Prisma, SQLite, aturan bisnis, identitas visual, maupun alur demo/aktual. Baseline visual tetap mengikuti keputusan pemilik pada `5a8e34a`.
+
+### Perubahan utama
+
+- **Chunk pratinjau dipisah dari produksi:** `DashboardPreview.tsx` (asli, demo) dan `DashboardPreviewStub.tsx` (null, produksi) dipilih lewat alias webpack `rtb-preview-dashboard`; `rtb-app-shell` memilih `DemoAppShell` atau `ProdAppShell`. `next.config.js` menambahkan akhiran mode pada `config.cache.version` agar build produksi dan demo berurutan tidak memakai cache webpack satu sama lain. Dashboard produksi tidak lagi memuat `PreviewRuntime`/`PreviewEntry`; logo `PublicCard` memakai `prefetch={false}` sehingga `/login` tidak lagi prefetch chunk landing.
+- **CSS dan font per rute:** rute dikelompokkan menjadi `(preview)` (landing dan `/benchmark/`), `(auth)` (login, daftar, lupa password, buat password), dan `(app)`. `PreviewShell` memiliki `preview.css` + Geist/Geist Mono dan dipakai bersama oleh layout pratinjau dan `DemoAppShell` (satu chunk CSS bersama); `(auth)/layout.tsx` dan `ProdAppShell` hanya memuat Inter; root layout menyimpan Inter dengan `preload: false` sebagai fallback 404. Halaman auth/app memuat 1 font (100.728 → 46.928 B) dan CSS 16.741 → 7.604 B; landing produksi 2 font (100.728 → 53.800 B); demo 6 → 4 font.
+- **Gambar hero responsif:** `Hero.tsx` memakai `<picture>` + `<img fetchPriority="high">` (bukan `next/image`) dan layout pratinjau produksi mengeluarkan preload `<link media>` untuk mobile/desktop. Landing mobile hanya mengunduh `dashboard-mobile.webp` (45.462 B) dan desktop hanya `dashboard-desktop.webp` (124.556 B); kode klien `next/image` hilang (~9 KB gzip).
+- **Migrasi TSX:** `PreviewRuntime.jsx` (template `htm`) ditulis ulang menjadi `PreviewRuntime.tsx` ber-JSX dan bertipe, dengan `src/lib/preview/ledger.d.ts` mendeklarasikan `ledger.js`. Dependensi `htm` dihapus. First Load JS `/` 144 → 136 kB (produksi) dan 143 → 135 kB (demo); `/dashboard` 264 → 215 kB (produksi) dan 260 → 252 kB (demo); bersama tetap 87,3 kB.
+- **Aset tak terpakai:** `public/preview/lingkungan-rt.webp` (458.300 B) dihapus setelah grep seluruh repo hanya menemukan penyebutan riwayat di `PROGRESS.md`; build dan permintaan HTTP mengembalikan 404.
+
+### Hasil ukur sebelum → sesudah (transfer byte gzip, satu run lokal)
+
+| Rute | View | Transfer | JS | CSS | Font | Req | LCP ms | TBT ms |
+|---|---|---|---|---|---|---|---|---|
+| prod landing | desktop | 486.184 → 431.409 (-11,3%) | 243.643 → 234.649 | 16.741 → 17.888 | 3→2 (100.728→53.800) | 21→20 | 196→104 | 0→0 |
+| prod landing | mobile | 531.646 → 352.315 (-33,7%) | 243.643 → 234.649 | 16.741 → 17.888 | 3→2 (100.728→53.800) | 22→20 | 156→108 | 17→0 |
+| prod login | desktop/mobile | 380.238 → 271.883 (-28,5%) | 256.988 → 213.320 | 16.741 → 7.604 | 3→1 (100.728→46.928) | 27→22 | 156→128 / 128→128 | 0→0 |
+| prod daftar | desktop/mobile | 375.900 → 267.476 (-28,8%) | 254.376 → 210.696 | 16.741 → 7.604 | 3→1 | 26→21 | 268→160 / 140→136 | 0→0 |
+| prod dashboard-auth | desktop/mobile | 416.211 → 311.015 (-25,3%) / 397.861 → 292.573 (-26,5%) | 291.002 → 248.651 | 16.741 → 7.604 | 3→1 | 38→35 / 30→27 | 236→252 / 212→228 | 0→0 |
+| demo landing | desktop/mobile | 760.973 → 644.909 (-15,3%) | 518.880 → 494.367 | 33.482 → 35.776 | 6→4 (201.456→107.600) | 44→42 | 180→88 / 76→88 | 16→0 |
+| demo dashboard | desktop/mobile | 394.387 → 333.511 (-15,4%) | 276.402 → 261.307 | 16.741 → 17.888 | 3→2 (100.728→53.800) | 24→23 | 360→364 / 344→352 | 0→0 |
+| demo login | desktop/mobile | 365.859 → 258.132 (-29,4%) | 246.018 → 203.084 | 16.741 → 7.604 | 3→1 | 22→17 | 120→124 / 148→120 | 0→0 |
+
+CSS pratinjau terpecah menjadi dua berkas (+847 B gzip overhead, konten mentah +25 B) dan font demo turun setengah; transfer total tetap turun karena JS dan font lebih kecil. Semua CLS 0.
+
+### Lighthouse (median 3 run, 24 run)
+
+| Halaman | Preset | Perf | LCP ms | TBT ms | SI ms | Byte | Mainthread ms |
+|---|---|---|---|---|---|---|---|
+| prod landing | desktop | 1 → 1 | 244 → 242 | 0 → 0 | 368 → 372 | 495.701 → 441.127 (-11,0%) | 250 → 231 |
+| prod landing | mobile | 1 → 1 | 901 → 902 | 11 → 30 | 1455 → 1108 (-23,8%) | 541.040 → 362.032 (-33,1%) | 984 → 1010 |
+| prod login | desktop | 1 → 1 | 654 → 554 (-15,3%) | 0 → 0 | 360 → 287 (-20,3%) | 381.748 → 273.748 (-28,3%) | 189 → 191 |
+| prod login | mobile | 0,91 → 0,97 | 3451 → 2670 (-22,6%) | 7 → 3 | 1526 → 1212 (-20,6%) | 381.748 → 273.748 (-28,3%) | 727 → 689 |
+| demo landing | desktop | 1 → 1 | 241 → 242 | 0 → 0 | 456 → 427 | 411.024 → 350.167 (-14,8%) | 390 → 384 |
+| demo landing | mobile | 1 → 1 | 901 → 925 | 31 → 68 | 1589 → 1433 (-9,8%) | 411.024 → 350.167 (-14,8%) | 1517 → 1530 |
+| demo dashboard | desktop | 1 → 1 | 699 → 634 (-9,3%) | 0 → 0 | 344 → 334 | 399.998 → 339.221 (-15,2%) | 199 → 195 |
+| demo dashboard | mobile | 0,91 → 0,93 | 3521 → 3175 (-9,8%) | 3 → 4 | 1604 → 1144 (-28,7%) | 399.998 → 339.221 (-15,2%) | 774 → 841 |
+
+Aksesibilitas dan best-practices 1,0 pada semua 24 run; LCP/TBT single-run `measure.mjs` bervariasi (mis. TBT benchmark 0→18 ms) sehingga median Lighthouse dipakai sebagai acuan. Semua 24 run CLS 0.
+
+### Pengerasan dan verifikasi
+
+- Typecheck dan lint lulus tanpa peringatan.
+- Unit admin-web 3/3; API 86/86 setelah `npx prisma generate` (install script Prisma tidak dijalankan `npm ci`); Python 4/4; onboarding e2e 2/2; Playwright produksi 109/109 (Chromium, final); Playwright pratinjau 31/31 (Chromium, final).
+- Firefox 1589: 31/31 tes pratinjau pada ekspor statis demo dan 33/33 tes `stabilization.spec.ts` + `public.spec.ts` pada ekspor statis produksi. WebKit tidak tersedia di perangkat; tidak ada screen reader native.
+- Audit ekspor statis: produksi 12 halaman × 7 lebar (320–1440) + reflow 200% dan axe 390/1440 → 0 pelanggaran axe, 0 overflow, 0 reflow; demo 17 halaman (termasuk iframe landing, seluruh tampilan dashboard, detail, dan halaman auth) → 0 axe, 0 overflow, 0 reflow, 0 permintaan `/api/v1`, 0 error konsol (kecuali halaman 404 yang memang 404). Harness audit produksi mencatat abort prefetch RSC saat navigasi cepat antarviewport; uji muat tunggal dan klik sidebar pada ekspor statis menunjukkan 0 error konsol dan prefetch `index.txt` berhasil.
+- Render: 39/46 identik dengan `renders/RTBI-41/before`; 7 sisanya berbeda 2–24 piksel dengan delta kanal maksimum 1 (anti-aliasing subpiksel). Dibanding `renders/RTBI-39/after`: 38/46 identik, 6 perbedaan rollover tanggal periode (2027-01 vs 2026-12), 2 perbedaan anti-aliasing delta 1.
+- Pemeriksaan browser langsung: prefetch RSC dan navigasi sidebar produksi, landing/benchmark, iframe demo, dialog, command palette, dan pemisahan demo/aktual tetap sesuai.
+
+### Batasan
+
+- `npm run test:acceptance` belum dijalankan karena Podman tidak tersedia.
+- Pengujian lintas browser hanya Chromium 1260 dan Firefox 1589; WebKit tidak terpasang dan pengujian screen reader native tidak dilakukan.
+- Deploy Vercel tetap membutuhkan origin HTTPS `NEXT_PUBLIC_API_URL`/`NEXT_PUBLIC_SITE_URL`; tidak ada deploy, migrasi, atau merge pada pekerjaan ini.
+
+### Tindak lanjut tinjauan (RTBI-42)
+
+- **RTBI-42-01 (P2, diperbaiki):** `src/app/not-found.tsx` memakai `prefetch={false}` pada tautan `href="/"`. Pemeriksaan `href="/"` di halaman aktual menunjukkan `PublicCard` sudah `prefetch={false}` dan tidak ada `<Link href="/">` lain di luar runtime pratinjau demo. Build produksi menyertakan `"prefetch":false` pada payload 404; muat `/tidak-ada/` di ekspor statis: 18 → 15 permintaan, subresource 290.425 → 253.862 B (-36.563 B), JS 234.231 → 199.587 B, tanpa permintaan chunk pratinjau `(preview)/page`, `374-…` (34.233 B), atau `/index.txt?_rsc`. Tautan tetap menavigasi ke `/` dan landing tampil. Ringkasan bundle per rute tidak berubah untuk 13 rute pada kedua mode; build produksi dan demo tetap mengekspor 15 rute di keluaran Next (13 berkas HTML).
+- **RTBI-42-02 (P3, dicatat):** render `app-login-*.png` pada set RTBI-41 memakai fixture token sehingga mengalihkan ke dashboard; baseline RTBI-39 juga sama. Tidak ada perubahan produk; tangkapan auth tanpa token oleh peninjau 8/8 identik. Baseline render berikutnya harus menangkap halaman auth tanpa fixture auth.
+- **RTBI-42-03 (P3, batasan diketahui):** belum ada tes otomatis untuk pemisahan build-mode (produksi `/dashboard` tanpa runtime pratinjau, `/login` tanpa prefetch landing); bukti berasal dari build, laporan bundle, dan pengukuran jaringan. Harness baru tidak dibuat pada tahap ini.
+- **Verifikasi ulang:** typecheck dan lint lulus; build produksi dan demo lulus; `playwright test tests/stabilization.spec.ts tests/public.spec.ts` 33/33 lulus (Chromium 1260, 1,9m).
+
+## 2027-01-01 — Pembekuan frontend & serah terima final (RTBI-43)
+
+- Pemilik menyetujui hasil frontend pada commit `f791fb07e6fa04bae34493df3415df2ff444a141` (`f791fb0`) di branch `feat/frontend-redesign` (PR #26, draft, base `main` `53a5528`) dan menyatakan pengembangan frontend selesai untuk cakupan saat ini (frontend freeze). Baseline visual resmi adalah `f791fb0` dan bukti tangkapan di `docs/audit/2026-12-31-frontend-redesign/`. Tidak ada redesign, fitur baru, atau optimasi lanjutan tanpa persetujuan pemilik.
+- Dokumentasi serah terima (docs-only; tidak ada perubahan kode, konfigurasi, atau tes):
+  - `docs/serah-terima-frontend.md` (baru): status akhir dan pembekuan, rantai commit dan PR terkait, arsitektur serta pemisahan mode demo/aktual, design system dan baseline visual, hasil pengujian dan performa, utang teknis, keterbatasan pengujian, dependensi API dan aturan bisnis, fitur khusus demo, risiko integrasi backend, instruksi menjalankan/membangun/menguji, aturan perlindungan frontend, dan titik awal sesi backend.
+  - `AGENTS.md`: bagian "Frontend baseline & freeze (f791fb0)".
+  - `technical_overview.md`: paragraf "Frontend status & freeze" yang menunjuk dokumen serah terima.
+  - `PROGRESS.md`: bagian ini dan baris timeline.
+- Pemeriksaan sinkronisasi GitHub: semua branch dan PR yang disetujui sudah ada di GitHub; branch eksperimen lokal `afk/2026-12-25*` tetap lokal; ref lokal yang tertinggal (`main`, `feat/multi-rt-registration`) sudah termuat di origin; ref lokal di fedora tertinggal tetapi termuat; tidak ada pekerjaan yang disetujui yang belum di-push. Head `origin/feat/frontend-redesign` sama dengan PR #26 (`f791fb0`). CI `verify` lulus di `f791fb0`; `Vercel` tetap gagal sampai pemilik mengisi `NEXT_PUBLIC_API_URL` HTTPS dan `NEXT_PUBLIC_SITE_URL`.
+- Langkah berikutnya untuk sesi backend: baca PR #27 (`docs/backend-handoff`) dan PR #23/#25, jalankan suite regresi frontend sebelum dan sesudah perubahan kontrak API, lalu ikuti aturan perlindungan frontend di `docs/serah-terima-frontend.md` bagian 12.
+
+## 2027-01-01 — Remediasi backend R1A
+
+- Pemetaan error: body permintaan tidak valid dan database tidak tersedia kini dijawab dengan amplop aman 400/413/415/503; setiap respons membawa `X-Request-Id`.
+- Serialisasi SQLite: Prisma memakai satu koneksi untuk URL `file:`; pembayaran bersamaan (16 dan 64 permintaan) selesai cepat dengan total sesuai.
+- Otorisasi tulis: seluruh route tulis mewajibkan peran admin; ubah email mandiri dan route auth tetap tersedia; tes struktur memastikan tidak ada route tulis tanpa penjaga.
+- Pendaftaran tertunda: mendaftar ulang akun yang belum aktif mempertahankan data pengurus dan RT tersimpan, hanya memutar tautan.
+- Batas input: field warga dan catatan meter dibatasi panjangnya; nama kosong-spasi dan karakter kontrol ditolak; baris lama tetap terbaca.
+- Validasi konfigurasi: pencarian `.env` root diperbaiki, `JWT_EXPIRES_IN` divalidasi saat mulai, dan produksi menolak placeholder `JWT_SECRET` dari `.env.example`.
+- Redaksi log: morgan 1.12.1 meng-escape header log akses; log kegagalan mail tidak memuat penerima, subjek, token, atau pesan error mentah.
+- Patch dependensi: body-parser 1.20.9 dan morgan 1.12.1, lockfile diperbarui.
+- Verifikasi: API 111/111 lulus; typecheck, lint, dan build API serta typecheck dan lint root lulus. Frontend tidak berubah.
+
+## 2027-01-02 — Remediasi backend R1
+
+- SQLite: mode jurnal WAL diaktifkan dan diverifikasi saat startup (gagal sebelum listen bila bukan `wal`) bersama `connection_limit=1`; prosedur backup/restore WAL dicatat di `OPERATIONS.md`.
+- Otorisasi dan isolasi: matriks otorisasi lengkap di `docs/remediation/authorization-matrix.md`; tes inventaris route mencocokkan kebijakan terdokumentasi dan seluruh route tulis berpenjaga admin; tes isolasi lintas-RT mencakup semua endpoint sumber daya dengan 404 yang sama untuk ID RT lain maupun ID tidak ada.
+- Error dan log: pemetaan 400/409/413/415/503/500 diuji untuk konflik dan kontensi database; log error tidak memuat pesan mentah, parameter, atau PII; log akses membawa `requestId`; inventaris di `docs/remediation/logging-audit.md`.
+- Konfigurasi produksi: `JWT_SECRET` minimal 32 karakter bukan placeholder, `WEB_URL` https eksplisit, `CORS_ORIGIN` eksplisit tanpa wildcard, `TRUST_PROXY` eksplisit 0–10; mode tanpa-email eksplisit dengan peringatan startup dan jawaban 503 pada lupa password/ganti email sebelum token dibuat; `docker-compose.yml`, `.env.example`, dan `scripts/acceptance.mjs` disesuaikan.
+- Penyalahgunaan akun dan email: throttle email per penerima 3/jam, pra-validasi token sebelum bcrypt di set-password, dan limiter login per akun 20/15 menit di samping limiter per IP; tradeoff dicatat di `docs/remediation/security-hardening-notes.md`.
+- Validasi input: periode dibatasi 2000–2100 di seluruh endpoint, batas panjang token/id/username/password, dan `overdueCutoff` aman untuk tahun di bawah 100.
+- Dependensi: `npm audit` 26 → 17 temuan (produksi 11 → 7); pembaruan terisolasi untuk tooling ESLint API, express/qs/proxy-addr, semver, dan nodemailer 11.4.1; rincian di `docs/remediation/dependency-audit.md`.
+- Verifikasi: API 142/142 lulus; typecheck, lint, dan build API serta typecheck dan lint root lulus; tes Python 4/4 lulus. Frontend dan skema Prisma tidak berubah.
+
+### Perbaikan temuan review gate R1
+
+- `scripts/acceptance.mjs` memakai `WEB_URL=https://acceptance.invalid` (hanya muncul di tautan email; acceptance tidak mengirim email) dan contoh Compose lokal di `OPERATIONS.md` memakai origin https non-loopback. Validasi produksi menormalkan titik di akhir hostname dan menolak loopback `127.0.0.0/8`, `localhost.`, serta alamat unspecified `0.0.0.0`/`[::]` untuk `WEB_URL`.
+- Prosedur pemulihan manual tanpa SMTP di `OPERATIONS.md`: operator membuat satu baris `PasswordToken` sekali pakai langsung (sha256 dari token acak 32 byte, berlaku 1 jam) dan memberikan tautan `<WEB_URL>/buat-password/#token=...`; `password-link`/`set-password` tetap bekerja tanpa SMTP, sedangkan `forgot-password`/`account/email` tetap 503. Instruksi Ganti email dikualifikasi hanya saat SMTP aktif.
+- Throttle email dibatasi 10.000 penerima (prune entri kedaluwarsa lalu eviksi penerima paling lama tidak dicoba); kunci limiter login per akun menjadi sha256 dari username ternormalisasi maksimal 254 karakter. Tradeoff pembakaran kuota penerima oleh penyerang distributed-IP dan batas memori single-process dicatat di `docs/remediation/security-hardening-notes.md`.
+- Pemetaan kontensi `P2010` SQLite mencakup kode hasil BUSY/LOCKED utama 5/6 beserta varian extended (261, 262, 517, 518, 773); tes child-process memastikan startup gagal (database rusak, tidak dapat dibuka, read-only) keluar dengan kode 1 tanpa membocorkan path database atau secret. Lampiran audit dependensi lengkap (99 advisory, 17 paket) ditambahkan di `docs/remediation/dependency-audit.md`.
+- Pratinjau email konsol non-produksi kembali dicetak pada `development` dan `test` (sebelumnya hanya `development`) agar fixture e2e onboarding lokal yang menjalankan API dengan `NODE_ENV=test` dapat membaca tautan; produksi tanpa SMTP tetap menolak dengan `MAIL_DISABLED` dan tidak mencetak isi email. Dokumentasi logging, operasi, dan hardening disesuaikan.
+- Verifikasi: API 154/154 lulus; typecheck, lint, dan build API serta typecheck dan lint root lulus; tes Python 4/4 lulus; e2e onboarding admin-web 2/2 lulus (Chromium terpasang via `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`); startup produksi `dist/index.js` dengan env acceptance (WEB_URL https non-loopback, CORS loopback http, TRUST_PROXY 0, tanpa SMTP) melayani `/health` 200 dengan satu peringatan no-mail. Frontend dan skema Prisma tidak berubah.
+
+## 2027-01-02 — Revisi dokumen PR #25 (R0)
+
+- Dokumen PR #25 direvisi mengikuti keputusan final pemilik 2 Januari 2027 (D-01..D-26). Dokumen kanonik: `docs/decisions/backend-remediation-final.md` dan tracker `docs/decisions/backend-remediation-tracker.md` (branch `docs/backend-remediation-r0`, draft PR; belum di-merge).
+- `docs/hak-akses.md`: matriks izin final D-03 (Admin/Bendahara/Ketua RT), ketentuan tambahan, aturan Tutup Buku dua akun, aturan keamanan multi-peran, dan jawaban atas delapan pertanyaan sebelumnya (Tutup Buku disetujui dua akun; pemberi peran Admin dan Ketua RT tanpa self-grant dengan pengaman Admin terakhir; void sendiri beralasan dan beraudit; satu RT per akun pada MVP dengan multi-peran; data Ketua RT tanpa telepon; tarif oleh Admin/Bendahara dengan riwayat; Admin lama tetap Admin).
+- `docs/rancangan-kuitansi.md`: klaim persetujuan 30 Desember 2026 diganti persetujuan 2 Januari 2027 (D-01); keputusan 1–10 diselaraskan dengan D-01/D-02/D-07/D-14/D-15; butir terbuka (peran Tutup Buku, salah tutup buku) diselesaikan; status rencana R2–R4, belum diimplementasikan.
+- `docs/visi-saldo-kas.md`: ditunda jangka panjang sesuai D-01.10 dan D-16.
+- Tidak ada perubahan kode, skema, migrasi, atau frontend. PR #25 tetap draft.
+
+## Handover backend dan freeze frontend · 2026-12-31 (dikoreksi 2 Januari 2027)
+
+Catatan ini menjadi titik masuk sesi berikutnya. Sesi handover ini hanya menyinkronkan branch dan dokumentasi; tidak mengubah kode backend, menjalankan migrasi, atau melakukan deployment.
+
+> **Koreksi 2 Januari 2027.** Bagian ini diperbarui mengikuti keputusan final pemilik D-01..D-26 tanggal 2 Januari 2027 (WIB). Dokumen kanonik: `docs/decisions/backend-remediation-final.md`; tracker 62 temuan audit: `docs/decisions/backend-remediation-tracker.md` (branch `docs/backend-remediation-r0`, draft PR; belum di-merge). Klaim usang dari versi 31 Desember 2026 ditandai di bawah dan tidak berlaku lagi.
+
+### Status repository
+
+- Provider aktif tetap SQLite melalui Prisma 5. PostgreSQL/Coolify masih arah masa depan, bukan konfigurasi aktif.
+- `origin/main` berada di `53a5528` (PR #24). Branch `main` lokal tertinggal dan memiliki perubahan frontend lokal; jangan menyamakan atau menimpa worktree itu tanpa audit terpisah.
+- Visual frontend dibekukan pada `feat/frontend-redesign`: baseline aplikasi `f791fb0`, head branch `8206dcb` (satu commit dokumen di atas baseline), draft PR #26. Commit `cb9f8c6` yang disebut versi sebelumnya adalah commit lama sebelum stabilisasi dan optimasi performa, bukan acuan freeze. Jangan mengubah desain atau dashboard selama sesi backend (D-18).
+- `feat/p0-ui-indonesia` berada di `e4f896a` dan sudah tersedia di GitHub. Perubahan P0 menjadi bagian dari jalur kerja PR #23.
+- `feat/p1-officer-workflow` berada di `997ca4c`; PR #23 masih terbuka sebagai draft. Keputusan D-04: revisi dan pisahkan PR #23 menjadi backend dan fondasi data, integrasi API nonvisual, serta fitur visual baru yang memerlukan persetujuan terpisah; jangan merge PR #23 dalam bentuk saat ini.
+- `docs/payment-rules` (PR #25) direvisi 2 Januari 2027 dengan commit `6853b0f` di atas `a55038b`; tetap draft dan hanya berisi rancangan aturan yang sudah diselaraskan dengan keputusan final 2 Januari 2027. Status implementasi: rencana, belum diimplementasikan.
+- `docs/backend-remediation-r0` memuat dokumen kanonik keputusan final dan tracker remediasi 62 temuan; draft PR, belum di-merge.
+- `docs/receipts-design` (`1f3d723`) sudah digabung melalui PR #24.
+
+### Pekerjaan dan verifikasi backend
+
+- PR #23 menggabungkan alur kerja pengurus P1, pembatalan pembayaran yang tercatat, pemeriksaan perubahan dari layar basi, serta perbaikan alur meter dan daftar tagihan. Rincian implementasi ada di PR; ringkasan ini tidak menggantikan review kode.
+- Deskripsi PR #23 mencatat `npm test`, typecheck, dan lint lulus. Acceptance Podman tercatat lulus pada `d893b3e`; perubahan kecil setelah revisi itu belum diuji ulang dengan acceptance penuh.
+- PR #23 belum siap rilis. Deskripsi PR mencatat pengujian perangkat fisik, Safari, Firefox, dan pembaca layar belum dilakukan.
+- Tidak ada migrasi atau deployment yang dijalankan dalam sesi ini. PR #23 tetap draft dan tidak boleh dirilis sebelum persetujuan migrasi serta pemeriksaan tarif historis selesai.
+- Branch lokal `remediasi/r1a` @ `910ac05` (belum di-push, belum di-merge) memuat sebagian remediasi R1: NEW-01, T1, T2, T7, NEW-17, NEW-18, NEW-20, N4, NEW-36, serta NEW-16, NEW-24, dan NEW-25 sebagian. R1 belum selesai dan belum diverifikasi pada sesi R0–R1 ini.
+
+### Aturan bisnis yang tercatat
+
+- PR #23 mempertahankan catatan pembayaran dan mengharuskan tindakan pembayaran menggunakan nominal yang masih dilihat pengurus. Kontrak `expectedAmount` memerlukan port hook frontend beku tanpa perubahan visual (persetujuan pemilik; D-18, D-22).
+- Aturan final PR #25 disetujui pemilik pada 2 Januari 2027 (D-01), menggantikan klaim 30 Desember 2026: nomor kuitansi berurutan berkelanjutan per RT; satu kuitansi untuk beberapa tagihan dan tunggakan lintas periode; alokasi jelas per tagihan; pembatalan append-only tanpa memakai ulang nomor; koreksi periode tertutup dicatat pada periode terbuka tanpa mengubah laporan historis (D-02); tanggal terima terpisah dari waktu pencatatan; cicilan diperbolehkan; Tutup Buku manual dengan persetujuan dua akun Admin–Ketua RT (D-03, D-14); tagihan Rp0 bukan Lunas dan tidak menghasilkan pembayaran/kuitansi (D-07); saldo kas dan pengeluaran ditunda jangka panjang (D-16).
+- Matriks akses final tiga peran (Admin, Bendahara, Ketua RT) dan aturan keamanan multi-peran ada di D-03 dan D-21; satu akun satu RT pada MVP, multi-peran dalam RT yang sama diperbolehkan.
+- Pertanyaan yang sebelumnya terbuka (peran Tutup Buku, perlakuan tagihan Rp0, dan delapan pertanyaan akses) telah diputuskan pada 2 Januari 2027 (D-01, D-03, D-07, D-14, D-21). Catatan "dua pertanyaan PR #25 masih terbuka" pada versi 31 Desember 2026 sudah usang.
+- Semua aturan di atas masih rencana (R2–R4) dan belum diimplementasikan; jangan menyebutnya sebagai fitur yang tersedia.
+
+### Penghalang rilis dan prioritas berikutnya
+
+1. Keputusan pemilik sudah tercatat (D-01..D-26); PR #23 direvisi dan dipisah sesuai D-04, tidak di-merge apa adanya. Migrasi tetap membutuhkan persetujuan pemilik dan prosedur rollback/restore.
+2. Selesaikan pemeriksaan tarif historis dengan prosedur baca-saja yang sudah didokumentasikan. Pemeriksaan itu belum dijalankan pada data produksi.
+3. Keputusan bisnis PR #25 sudah ditutup 2 Januari 2027 dan dokumen PR #25 sudah direvisi; tidak ada lagi pertanyaan terbuka PR #25.
+4. Jalankan ulang acceptance pada head PR final dan lengkapi pemeriksaan perangkat/browser serta aksesibilitas sebelum keputusan rilis.
+5. Lanjutkan R1 (blocker rilis tanpa migrasi) dan selesaikan R0–R1 sesuai batas otorisasi; status per temuan ada di tracker.
+
+Laporan audit dan bukti verifikasi disimpan privat di luar repository dan tidak dipublikasikan ke repo; rincian eksploitasi/PoC tidak dimasukkan ke dokumen repo. Ringkasan netral dan status per temuan ada di `docs/decisions/backend-remediation-tracker.md`, dengan dasar keputusan di `docs/decisions/backend-remediation-final.md` (branch `docs/backend-remediation-r0`, draft PR).
+
+### Klaim versi 31 Desember 2026 yang digantikan (2 Januari 2027)
+
+- Freeze frontend `cb9f8c6` → digantikan baseline `f791fb0` dan head handover `8206dcb` (PR #26 draft).
+- "PR #25 masih berisi rancangan dan dua pertanyaan masih terbuka" → PR #25 direvisi 2 Januari 2027 (`6853b0f`); semua pertanyaan telah diputuskan (D-01, D-03, D-07, D-14, D-21).
+- "Jangan menetapkan aturan baru sebelum pemilik produk memutuskan" → keputusan final sudah ditetapkan 2 Januari 2027 (D-01..D-26).
+- Path lokal laporan audit di mesin pengembang dihapus dari dokumen repo; diganti rujukan ke dokumen kanonik dan tracker di repo.
+
+## 2027-01-02 — R0 dokumentasi keputusan final dan tracker remediasi
+
+- Register keputusan final `docs/decisions/backend-remediation-final.md` mencatat D-01..D-26 yang disetujui pemilik 2 Januari 2027 (WIB), termasuk sepuluh aturan bisnis PR #25, matriks akses tiga peran, aturan Tutup Buku dua akun, aturan keamanan multi-peran, daftar dokumen yang digantikan, roadmap R0–R5, serta batas otorisasi R0–R1. Status R2–R5 direncanakan dan belum diimplementasikan; R1 berjalan di branch remediasi dan belum di-merge.
+- Tracker `docs/decisions/backend-remediation-tracker.md` memetakan seluruh 62 temuan audit (F0, T1–T7, N1–N4, R1, R2, NEW-01..NEW-49 tanpa NEW-34) dengan keputusan terkait, fase, dependency, acceptance criteria, status, dan bukti verifikasi. Item R1A di branch lokal `remediasi/r1a` @ `910ac05` berstatus IN PROGRESS (belum di-merge/diverifikasi sesi ini); F0 OPEN (R2); R2–R5 DEFERRED; NEW-14/NEW-47 BLOCKED tanpa salinan data produksi berizin.
+- PR #25 direvisi 2 Januari 2027 (commit `6853b0f` di atas `a55038b`): `docs/hak-akses.md` memakai matriks D-03 dan menjawab delapan pertanyaan; `docs/rancangan-kuitansi.md` memakai persetujuan 2 Januari 2027 (D-01) dan menyelaraskan keputusan 1–10 dengan D-01/D-02/D-07/D-14/D-15; `docs/visi-saldo-kas.md` ditunda jangka panjang (D-01.10/D-16). PR #25 tetap draft.
+- PR #27 dikoreksi (commit `248c700` di atas `f7823f6`): freeze frontend `f791fb0`/`8206dcb`, status PR #25 dan keputusan 2 Januari 2027, path lokal dihapus, rujukan ke dokumen kanonik dan tracker. PR #27 tetap draft.
+- Tidak ada perubahan kode backend, skema, migrasi, atau frontend pada R0. R1 belum dimulai pada sesi ini; batas otorisasi R0–R1 tercatat di dokumen kanonik.
+
+### Tindak lanjut gate R0 (2 Januari 2027)
+
+- Penomoran R1 diselaraskan dengan brief pemilik 2 Januari 2027 (R1.1–R1.9) pada `docs/decisions/backend-remediation-final.md` dan tracker; penomoran R1A lama dihapus. Item kontrak pembayaran/versi keadaan (T5, R1, R2, NEW-13, NEW-45) dan Rp0 (T6) berada di R2; NEW-33, NEW-26, NEW-48 berstatus OPEN di R1.
+- Status D-05 (benchmark R1.2 selesai, bukti RTBI-56; keputusan teknis `connection_limit=1` + WAL; implementasi di `remediasi/r1` berjalan), D-25 (batas tahun R1.8 berjalan), D-26 (sebagian di `remediasi/r1a`, sisa di R1.5 `remediasi/r1`), D-08 dan D-19 diselaraskan menjadi "Disetujui (keputusan)" sampai implementasi R1 terverifikasi; ringkasan status 26 keputusan: 9 Disetujui / 16 Direncanakan / 1 Selesai menunggu verifikasi / 0 Terverifikasi.
+- Deskripsi PR #25 dan PR #27 diperbarui (metadata saja; tidak ada perubahan branch); semua PR tetap draft. Tidak ada perubahan kode, skema, migrasi, atau frontend.
+
+## 2027-01-02 — R1 selesai dan terverifikasi
+
+- Branch `remediasi/r1` @ `1468caed3a389e89ac4ea274a38c9e30c4957308` (47 commit di atas `origin/main` `53a5528`: 14 R1A + 26 R1 + 6 gate fix + 1 e2e mail-preview fix; linear, 0 merge; draft PR #29). `apps/admin-web/**` dan `apps/api-server/prisma/**` byte-identical dengan `53a5528` (tanpa perubahan skema, migrasi, atau frontend).
+- R1.1–R1.9 selesai: body-parser 1.20.9 (NEW-01); SQLite `connection_limit=1` + `PRAGMA journal_mode=WAL` (T1/D-05; benchmark RTBI-56; backup via `scripts/sqlite-backup.py`, restore volume baru); otorisasi deny-by-default + isolasi tenant + inventaris endpoint (T2); pemetaan galat standar 400/409/413/415/503/500 (T7, NEW-36); validasi konfigurasi produksi + mode tanpa-email eksplisit (NEW-16, NEW-49, NEW-20); perlindungan penyalahgunaan registrasi/akun + email (N4, NEW-48, NEW-26); audit & redaksi log (NEW-17); batas tahun periode 2000–2100 dan batas input (NEW-18, NEW-33); pemeliharaan dependensi (NEW-19, NEW-25: audit 26→17 total / 11→7 prod).
+- Verifikasi: API 154/154 lulus, e2e onboarding 2/2, API typecheck/lint/build dan root typecheck/lint lulus, Python 4/4; Reviewer independen RTBI-60 dan Verifier independen RTBI-61 PASS (laporan privat). CI PR #29: `verify` lulus; `Vercel` gagal karena konfigurasi proyek lingkungan yang sudah diketahui (origin HTTPS belum diisi), bukan cacat kode.
+- Tracker `docs/decisions/backend-remediation-tracker.md` diperbarui: 18 temuan FIXED (terverifikasi) (16 temuan R1 + NEW-43/NEW-44 dokumen R0), NEW-24 IN PROGRESS, F0 OPEN (R2), 40 DEFERRED, 2 BLOCKED. Register `docs/decisions/backend-remediation-final.md`: D-05, D-08, D-17, D-19, D-25, D-26 berstatus Terverifikasi; D-04, D-16, D-18, D-20 Disetujui (keputusan); 16 Direncanakan; 0 Selesai menunggu verifikasi.
+- `npm run test:acceptance` tetap BLOCKED (Podman tidak ada); SMTP nyata, WebKit, dan data produksi NOT TESTED. Produksi tetap NO-GO; F0 (P0) terbuka untuk R2; R2–R5 belum diimplementasikan. Berikutnya: R2 (Financial & Data Foundation).
+
+## 2027-01-02 — R1.5 integrasi & konsolidasi baseline (RTBI-65)
+
+- Integrasi lokal lima PR sumber ke branch `integration/r1.5-baseline` (dari `origin/main` `53a5528`) dengan `git merge --no-ff`: PR #29 `remediasi/r1` @ `1468caed` → `56bc7929`; PR #26 `feat/frontend-redesign` @ `8206dcb` → `5eaea190`; PR #25 `docs/payment-rules` @ `6853b0f` → `25591d2a`; PR #27 `docs/backend-handoff` @ `248c700` → `831611ea`; PR #28 `docs/backend-remediation-r0` @ `aa72f22` → `109e68ac`. Pada Wave B tidak ada push, PR baru, merge ke main, atau deploy.
+- Konflik: hanya `PROGRESS.md` (4 merge, 6 hunk: append ekor pada #26/#25/#27/#28 dan tabel timeline pada #25/#28), diselesaikan sebagai gabungan kronologis; 0 baris nonblank tambahan dari branch sumber yang hilang; 0 penanda konflik. `AGENTS.md` dan `technical_overview.md` auto-merge (konten #26 dan #28 terverifikasi).
+- Domain byte-identity: `apps/admin-web` = `8206dcb` (tree `917c21d7234e26c9fd8f016b7bbf1ec4e82fbd2b`); backend/konfigurasi/lockfile/OPERATIONS.md/scripts = `1468caed`; `apps/api-server/prisma` = `53a5528`; dokumen pembayaran = `6853b0f`; tracker dan register keputusan = `aa72f22` + penambahan T-01..T-06/status integrasi; `docs/serah-terima-frontend.md` tidak diubah (S-01 dicatat di integration record).
+- Dokumen: `docs/decisions/backend-remediation-final.md` menambahkan T-01..T-06 (32 keputusan: 5 Disetujui, 17 Direncanakan, 1 Selesai menunggu verifikasi, 9 Terverifikasi), roadmap R1.5, rincian R1.5, batas otorisasi R1.5; `docs/decisions/r1.5-integration-record.md` dibuat; `docs/decisions/backend-remediation-tracker.md` menambahkan status integrasi (19 terintegrasi ke `integration/r1.5-baseline`, 43 belum diimplementasikan, 0 dirilis; 62 baris dan status historis tetap; F0 tetap OPEN) dan temuan R15-01..R15-07; `AGENTS.md` dan `technical_overview.md` disinkronkan dengan konfigurasi produksi R1 (S-02).
+- Regresi: `npm ci` 0 (lockfile tidak berubah); Prisma generate; API 154/154; API typecheck/lint/build; root typecheck/lint; Python 4/4; frontend beku unit 3/3, Playwright utama 109/109, preview 31/31, e2e onboarding 2/2; build produksi dan demo 16/16 rute; Podman acceptance BLOCKED (tidak ada Podman) / NOT TESTED; WebKit, SMTP nyata, data produksi NOT TESTED.
+- API nyata: API produksi tanpa-email (DB A) alur browser 12/12; API test console-mail (DB B) alur browser 7/7 + probe API 5/5; throttle login 429 3/3; probe kontrak 24 endpoint 109/109 (status 200/201/202/204/400/401/403/404/409/413/415/429/503/500, `X-Request-Id`); mode demo 3/3 (17 tampilan, 0 `/api/v1`); preflight OPTIONS 204 + ACAO terverifikasi; CORS/console bersih. F0 tetap OPEN: uji pembayaran hanya kompatibilitas kontrak/baseline R2, tanpa klaim integritas pembayaran; `expectedAmount`/PaymentEvent/versi keadaan/void/cicilan/kuitansi tetap DEFERRED; tidak ada endpoint baru.
+- Visual/responsif/a11y: axe WCAG 2.2 AA 0 pelanggaran pada 12 rute produksi (390/1440) dan 17 tampilan demo; overflow 7 lebar + zoom 200% 0 kegagalan; spot check keyboard/focus/reduced-motion lulus; perbandingan baseline `8206dcb` vs integrasi 147 tangkapan (7 viewport, fixture tetap): 140 identik, 7 berbeda ≤18 piksel dengan delta kanal maksimum 1 (derau anti-aliasing; dibuktikan tangkapan ulang build sama), tanpa masking.
+- Keamanan: 166/166 probe regresi R1 lulus pada pohon integrasi (r12 10, r13 63, r14 12, r15 26, r16 12, r17 6, r18 18, final 8, delta 11); tidak ada perubahan kode keamanan.
+- Benchmark SQLite: 45/45 run (9 beban × 5) lulus correctness; SLO operasional 40/40, stress write-64 5/5 tanpa hang (p95 243,07 ms; health 148,89 ms; maks 275,16 ms), 0 baris contention; load host 0,91 saat mulai dan 2,05–2,35 selama run (median per beban 2,14–2,24); SLO tidak dilonggarkan; bukan pengganti benchmark hardware target R5.
+- Dependensi: lockfile dan `apps/api-server/package.json` identik `1468caed`; audit 17 total / 7 prod (99 advisori), tanpa downgrade; REC-01..REC-06 terdokumentasi dan tidak diimplementasikan di R1.5 (PR terpisah; upgrade mayor ditunda sesuai T-04).
+- Verifikasi independen Wave C **PASS** pada `integration/r1.5-baseline` @ `992959b4`: Reviewer RTBI-66 (47 cek: 39 PASS, 7 PASS_WITH_NOTE, 1 FAIL non-blocking; 0 P0/P1, 1 P2 non-blocking R66-01, 8 P3); Verifier RTBI-67 (270 record: 261 PASS, 0 FAIL, 1 BLOCKED Podman, 8 NOT TESTED; Git/docs 49/49, API 154/154, typecheck/lint/build, Python 4/4, unit 3/3, build prod/demo 16/16, audit 17/7, keamanan 166/166 + cek runtime WAL/`connection_limit=1`, benchmark 45/45 + SLO 40/40 + stress 5/5, real-API 44/44, kontrak 112/112 + `X-Request-Id` 114/114, smoke prod 11/11 + demo 6/6); Frontend & Visual Verifier RTBI-68 (PASS tanpa P0–P3; tree `917c21d7…` identik; suite 3/3, 109/109, 31/31, 2/2; build 16/16; real-API A 12/12, B 7/7, probe 6/6, C 3/3; demo 4/4; visual 203 pasang/sisi: 190/203 identik, 13 pasang hanya derau AA delta ≤1 2–41 px, 0 px delta >1, crop review, tanpa masking; axe 0; overflow 0; reflow 0; kontras 0 gagal; spot check 9/9).
+- Wave D/E (dokumentasi saja di atas `992959b4`): memperbaiki temuan review R66-01..R66-09 — R66-01 perintah preview Playwright di `AGENTS.md` menjadi `npm -w @rt-billing/admin-web exec -- playwright test --config playwright.preview.config.ts` (terverifikasi `--list`: 31 tes di 2 file); R66-02 throttle per penerima email 3/jam dipisah dari batas 429 (202 seragam + suppressed); R66-03 klaim `X-Request-Id` audit a11y dikoreksi (bukti: kontrak 92/92, real-api `missingRequestIdCount: 0`, verifier 114/114); R66-04 klarifikasi 24 endpoint = 23 endpoint API inventaris frontend + `/health`, `GET /households/:id` di luar matriks (dicakup tes unit + probe P-03; wajib masuk T-06); R66-05 rentang load benchmark 0,91 saat mulai, 2,05–2,35 selama run (median 2,14–2,24), verifier 1,08–2,10, R1 C8 7,89–8,31; R66-06 wording recapture AA; R66-07 urutan middleware diselaraskan dengan `app.ts`; R66-08 ref lokal `main` stale diterima sebagai catatan; R66-09 ambang piksel triase manual dicatat. `r1.5-integration-record.md` §11 diisi hasil Wave C; `backend-remediation-final.md` T-05 menjadi **Terverifikasi** (32 keputusan: 5 Disetujui, 17 Direncanakan, 0 Selesai, 10 Terverifikasi); tracker: 19 terintegrasi dan terverifikasi pada baseline gabungan, 43 belum diimplementasikan, 0 dirilis (62 baris tetap; F0 OPEN); `AGENTS.md`/`technical_overview.md` status R1.5 diperbarui.
+- Push + draft PR: `integration/r1.5-baseline` di-push ke origin (`git push -u origin integration/r1.5-baseline`; remote SHA = HEAD lokal, diverifikasi `git ls-remote origin refs/heads/integration/r1.5-baseline`); executor tidak membuka PR, tidak merge ke main, dan tidak deploy; draft PR ke main ditangani Captain.
+- Batasan: F0 (P0) tetap OPEN; Podman acceptance BLOCKED; WebKit, SMTP nyata, dan data produksi NOT TESTED; Vercel/CI pada branch yang di-push belum menjadi bukti R1.5; produksi tetap NO-GO; R2–R5 belum diimplementasikan; laporan executor di luar repo.

@@ -26,6 +26,7 @@ class BackupTests(unittest.TestCase):
                     INSERT INTO BillRecord VALUES ('pending', 'synthetic', 100.25, 'Pending', NULL);
                 ''')
                 connection.execute("INSERT INTO Household VALUES ('uncommitted')")
+                self.assertTrue(Path(f"{source}-wal").exists(), "live WAL sidecar should exist beside the source")
                 result = subprocess.run([sys.executable, str(SCRIPT), str(source), str(destination)], capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 with sqlite3.connect(destination) as restored:
@@ -36,6 +37,8 @@ class BackupTests(unittest.TestCase):
                     ])
                     self.assertEqual(restored.execute("PRAGMA integrity_check").fetchall(), [('ok',)])
                     self.assertEqual(restored.execute("PRAGMA foreign_key_check").fetchall(), [])
+                    journal_mode = restored.execute("PRAGMA journal_mode").fetchone()[0]
+                    self.assertIn(journal_mode, ("wal", "delete"))
                 connection.rollback()
 
     def test_missing_source_and_existing_destination_are_not_modified(self):

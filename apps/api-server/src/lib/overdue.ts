@@ -5,6 +5,8 @@ export function overdueCutoff(periodMonth: string): Date | null {
   if (!match) return null;
   const year = Number(match[1]);
   const month = Number(match[2]);
+  // Date.UTC maps years 0-99 to 1900-1999; reject them instead of shifting the cutoff.
+  if (year < 100) return null;
   const nextYear = month === 12 ? year + 1 : year;
   const nextMonth = month === 12 ? 1 : month + 1;
   // Due through 23:59:59 WIB on the 10th; Overdue from 00:00 WIB on the 11th (UTC+7).

@@ -5,19 +5,34 @@ import { ledgerTransaction } from '../lib/ledger-transaction';
 import { meterAmount, money } from '../lib/money';
 import { effectivePaymentStat } from '../lib/overdue';
 
-export const periodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Periode harus berformat TTTT-BB, misalnya 2026-06');
+const PERIOD_MESSAGE = 'Periode harus berformat TTTT-BB antara tahun 2000 dan 2100, misalnya 2026-06';
+export const periodSchema = z.string().regex(/^(20\d{2}|2100)-(0[1-9]|1[0-2])$/, PERIOD_MESSAGE);
 const meterValue = z.number().int().min(0).max(2147483647);
+function hasMeterNotesControlCharacter(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if ((code < 0x20 || (code >= 0x7f && code <= 0x9f)) && code !== 0x09 && code !== 0x0a) return true;
+  }
+  return false;
+}
+
+const meterNotesSchema = z
+  .string()
+  .max(500, 'Catatan maksimal 500 karakter')
+  .refine((value) => !hasMeterNotesControlCharacter(value), 'Catatan tidak boleh berisi karakter kontrol')
+  .nullable()
+  .optional();
 export const meterSchema = z.object({
   initialMeter: meterValue,
   finalMeter: meterValue,
-  notes: z.string().optional().nullable(),
+  notes: meterNotesSchema,
 }).strict().refine((input) => input.finalMeter >= input.initialMeter, {
   message: 'Meter akhir tidak boleh kurang dari meter awal', path: ['finalMeter'],
 });
 
 export function assertPeriod(period: unknown): asserts period is string {
   if (!periodSchema.safeParse(period).success) {
-    throw new HttpError(400, 'Periode harus berformat TTTT-BB, misalnya 2026-06');
+    throw new HttpError(400, PERIOD_MESSAGE);
   }
 }
 

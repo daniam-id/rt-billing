@@ -19,7 +19,33 @@ DEMO_SEED=true DEMO_SEED_PASSWORD='synthetic-password-min-12-chars' npx prisma d
 
 Seed creates synthetic households (SYN-*), `demo-admin`, and default bill types only when explicitly opted in outside production. Choose a private demo password; no shared default password is installed. Replaying seed never overwrites edited users, households or tariffs. Startup only runs migrations, never seed. Production account provisioning is a separate authorized operation.
 
-For local self-registration, set `REGISTRATION_OPEN=true` and `WEB_URL=http://localhost:3000`, and leave `SMTP_URL` unset so the API prints the password link to its console. `REGISTRATION_OPEN` defaults to `false`.
+For local self-registration, set `REGISTRATION_OPEN=true` and `WEB_URL=http://localhost:3000`, and leave `SMTP_URL` unset so the API prints the password link to its console (non-production only: `development` and `test`). `REGISTRATION_OPEN` defaults to `false`.
+
+## Production configuration (D-26)
+
+The API validates its configuration at startup and refuses to start with invalid values. Production (`NODE_ENV=production`) requires all of the following explicitly:
+
+| Variable | Production requirement |
+|---|---|
+| `DATABASE_URL` | `file:` path on the persistent volume, for example `file:/data/rtbilling.db` |
+| `JWT_SECRET` | Private signing key of at least 32 characters; the `.env.example` placeholder is rejected |
+| `JWT_EXPIRES_IN` | Duration of at least 1 second (`24h`, `15m`, bare seconds, etc.) |
+| `WEB_URL` | Explicit public `https://` origin used in email links; `http://`, loopback hosts (including trailing-dot forms and `127.0.0.0/8`), unspecified addresses (`0.0.0.0`, `[::]`), credentials, paths, query, and fragments are rejected |
+| `CORS_ORIGIN` | Explicit comma-separated origin list; each entry must be an origin without credentials/paths/query/fragments. Wildcards are always rejected. Non-loopback origins must use `https://`. Explicit loopback `http://localhost`, `http://127.0.0.1` (or another `127.0.0.0/8` address), or `http://[::1]` is allowed only for local container/acceptance runs; unspecified addresses such as `0.0.0.0` or `[::]` are not treated as loopback. |
+| `TRUST_PROXY` | Explicit integer from 0 to 10: `0` for a direct connection, `1` behind one host reverse proxy (more hops only when that many proxies are actually trusted) |
+| `REGISTRATION_OPEN` | Defaults to `false`. Setting `true` additionally requires `SMTP_URL`, `MAIL_FROM`, and an `https://` `WEB_URL`. |
+| `SMTP_URL` / `MAIL_FROM` | Optional. If `SMTP_URL` is set, `MAIL_FROM` is required and `SMTP_URL` must start with `smtp://` or `smtps://`. |
+
+`docker-compose.yml` requires `JWT_SECRET`, `WEB_URL`, and `CORS_ORIGIN` to be exported and passes `TRUST_PROXY` through (default `0`). Set `TRUST_PROXY=1` when the API sits behind one host reverse proxy. `NEXT_PUBLIC_API_URL` is a build-time web variable; changing runtime web environment variables does not rewrite the static export.
+
+**Explicit no-mail mode.** In production without `SMTP_URL`, startup logs one warning: `[mail] disabled: SMTP_URL not set; email-dependent features are disabled`. In this mode:
+
+- `POST /api/v1/auth/forgot-password` and `POST /api/v1/account/email` answer `503` with `Layanan email belum dikonfigurasi. Hubungi pengurus RT.` before creating or changing any token, password, or account state.
+- `POST /api/v1/auth/register` remains gated by `REGISTRATION_OPEN`, which cannot be enabled in production without SMTP.
+- `POST /api/v1/auth/password-link` and `POST /api/v1/auth/set-password` keep working for tokens that already exist.
+- The mail transport throws instead of silently succeeding, and the API never claims an email was sent when email is disabled. Non-production without SMTP prints the mail text to the console in `development` and `test` (the onboarding e2e fixture runs with `NODE_ENV=test` and reads the preview from the API log); `production` never prints mail text and rejects with `MAIL_DISABLED`.
+
+**Account recovery procedure.** With SMTP configured, use **Lupa password** (a 1-hour link for an active account, 24 hours for a pending registration) or **Ganti email** in Pengaturan RT (current password required; the old address is notified). Without SMTP, email recovery is unavailable by design (`forgot-password` and `account/email` answer 503); use the manual operator procedure under "Multi-RT upgrade and account recovery" below, including its no-SMTP token step, and record the out-of-band identity check. In-app admin recovery (account management and role administration) requires schema and API changes and is deferred to R3; do not claim an email was sent when no-mail mode is active.
 
 ## Multi-RT upgrade and account recovery (2026-12-25)
 
@@ -30,18 +56,18 @@ New environment variables:
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `REGISTRATION_OPEN` | `false` | Allow public self-registration; only `true`/`false` |
-| `WEB_URL` | `http://localhost:3000` | Public web origin used in email links; trailing slashes stripped |
-| `SMTP_URL` | unset | SMTP connection URL; when unset, non-production prints mail text to the API console |
+| `WEB_URL` | `http://localhost:3000` (non-production) | Public web origin used in email links; production requires an explicit `https://` origin (see Production configuration) |
+| `SMTP_URL` | unset | SMTP connection URL; when unset, non-production (`development`/`test`) prints mail text to the API console and production runs in explicit no-mail mode |
 | `MAIL_FROM` | unset | Sender address for SMTP mail |
-| `TRUST_PROXY` | `0` | Express `trust proxy` hop count for per-IP rate limits behind a reverse proxy |
+| `TRUST_PROXY` | `0` (non-production) | Express `trust proxy` hop count (0..10) for per-IP rate limits behind a reverse proxy; production requires it explicitly |
 
-In production, `REGISTRATION_OPEN=true` refuses to start unless `SMTP_URL`, `MAIL_FROM`, and an explicit `https://` `WEB_URL` are set. Keep `REGISTRATION_OPEN=false` until public launch is authorized. Login, registration, forgot-password, password-link/set-password, and email-change requests are rate-limited per IP. The limiter store is in memory: counters reset on restart and are per process, so run a single API instance or move to a shared store before scaling out.
+Production validation is described under "Production configuration (D-26)" above. Keep `REGISTRATION_OPEN=false` until public launch is authorized. Login is rate-limited per IP and per normalized account identifier; registration, forgot-password, and email-change requests are rate-limited per IP, and outbound mail is throttled per normalized recipient across all mail types. The limiter and mail-throttle stores are in memory: counters reset on restart and are per process, so run a single API instance or move to a shared store before scaling out.
 
 **One-time re-login.** JWTs now carry `sessionVersion`, and `requireAuth` loads the user and `rtId` from the database on every request. Tokens issued before this version have no matching `sessionVersion` and are rejected. Every user must log in once after the upgrade; no data is lost.
 
 **Rollback.** The new schema is not backward compatible with the previous API. To roll back, stop the API, restore a consistent backup taken before the migration (see below) into a fresh volume/path, and start the previously recorded compatible API image with the matching web artifact. Do not drop columns or edit the datasource provider to force an old image onto the new schema.
 
-**Old accounts without email.** Legacy accounts keep their username and password and can still log in. Password recovery by email is unavailable until the account has an email address; the manager can add one through Pengaturan RT → Ganti email (current password required). Until then, use the manual procedure below if the password is lost.
+**Old accounts without email.** Legacy accounts keep their username and password and can still log in. Password recovery by email is unavailable until the account has an email address. With SMTP configured, the manager can add one through Pengaturan RT → Ganti email (current password required); without SMTP, Ganti email answers 503 and the operator sets the verified email in the manual recovery step below. Until then, use the manual procedure below if the password is lost.
 
 **Manual recovery when email and password are both lost.** The application cannot prove ownership of an RT without either factor, so an operator must verify the owner out of band and record the evidence (identity check, RT address, request channel, date, operator) before changing anything.
 
@@ -63,16 +89,39 @@ COMMIT;
 SQL
 ```
 
-5. Start the API and verify `/health`.
-6. Ask the owner to use **Lupa password** with the new email. The account is active (`passwordHash` is non-null), so the link lasts 1 hour; setting the new password bumps `sessionVersion` again and ends any remaining sessions.
+5. With SMTP configured, start the API and verify `/health`, then ask the owner to use **Lupa password** with the new email. The account is active (`passwordHash` is non-null), so the link lasts 1 hour; setting the new password bumps `sessionVersion` again and ends any remaining sessions.
+6. Without SMTP (production no-mail mode), email endpoints answer 503, so while the API is still stopped create one single-use password link directly. Generate a random 32-byte token and its sha256 hex hash, then replace the account's `PasswordToken` rows with a `password` token that expires in 1 hour. Run this from `apps/api-server` with `DATABASE_URL` set to the database:
+
+```sh
+TOKEN="$(node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))")"
+TOKEN_HASH="$(node -e "console.log(require('node:crypto').createHash('sha256').update(process.argv[1]).digest('hex'))" "$TOKEN")"
+USER_ID='<user-id>' TOKEN_HASH="$TOKEN_HASH" node -e "
+const { PrismaClient } = require('@prisma/client');
+const prisma = new PrismaClient();
+const now = new Date();
+prisma.\$transaction([
+  prisma.passwordToken.deleteMany({ where: { userId: process.env.USER_ID } }),
+  prisma.passwordToken.create({ data: {
+    userId: process.env.USER_ID, purpose: 'password', tokenHash: process.env.TOKEN_HASH,
+    newEmail: null, expiresAt: new Date(now.getTime() + 60 * 60 * 1000),
+  } }),
+]).then(() => prisma.\$disconnect()).catch(async (error) => {
+  console.error(error.name); await prisma.\$disconnect(); process.exit(1);
+});
+"
+```
+
+7. Record the token hash and issuance in the evidence (not the raw token), start the API and verify `/health`, then give the owner the link out of band (in person or through the approved channel): `<WEB_URL>/buat-password/#token=<token>`, where `<WEB_URL>` is the production `WEB_URL` origin. `POST /api/v1/auth/password-link` and `POST /api/v1/auth/set-password` work without SMTP; the token is single-use, expires after 1 hour, and setting the password bumps `sessionVersion` and ends remaining sessions. Record the delivery in the evidence and discard the raw token once used or expired.
 
 Never set `passwordHash` to `NULL`: a null hash marks the account as not yet activated, so a public registration with that email could replace the manager name, RT name, and WhatsApp number. `'!'` is not a valid bcrypt hash, so login stays impossible until the owner resets the password.
 
 ## Container artifacts
 
 ```sh
-export JWT_SECRET='<private-signing-key-at-least-16-characters>'
-export CORS_ORIGIN='http://localhost:3000'
+export JWT_SECRET='<private-signing-key-at-least-32-characters>'
+export CORS_ORIGIN='http://localhost:3000'  # explicit loopback http for local Compose only
+export WEB_URL='https://billing.example'    # non-loopback https placeholder for local Compose; use the real public https origin in production
+export TRUST_PROXY=0                        # 1 behind one host reverse proxy
 export NEXT_PUBLIC_API_URL='http://localhost:3001'
 export ALLOW_LOCAL_API=true  # local Compose only
 docker compose build
@@ -80,6 +129,8 @@ docker compose up -d
 curl --fail http://localhost:3001/health
 curl --fail http://localhost:3000/login/
 ```
+
+The API container runs with `NODE_ENV=production`, so it enforces the production configuration rules above. For local Compose, `WEB_URL` must still be an explicit non-loopback `https://` origin: production rejects loopback and unspecified hosts even with `https://`, and `WEB_URL` only appears in email links (local containers run in no-mail mode by default). `CORS_ORIGIN` may be an explicit loopback `http://` origin. Without `SMTP_URL` the container runs in explicit no-mail mode and prints the `[mail] disabled` startup warning; email endpoints answer 503.
 
 Use a task-specific `docker compose -p <name>` when sharing a host. Default ports bind loopback; change API_PORT/WEB_PORT to unused ports and update both origins accordingly. Never reuse an occupied port. The web target serves export through nginx on container port 80, mapped to WEB_PORT. NEXT_PUBLIC_API_URL must be the API origin reachable by the browser, not a Docker service hostname. It is embedded during build; changing runtime web environment variables does not rewrite static JS. The image forces NEXT_PUBLIC_DEMO_MODE=false. CORS_ORIGIN must match the web origin exactly. `/health` returns 503 when the database schema cannot be queried, and exposes no database details. `docker compose down` keeps data; `down -v` destroys it and is not routine shutdown.
 
@@ -189,11 +240,19 @@ For actual container/browser/SQLite acceptance, install the Python `playwright==
 
 To reuse verified artifacts, set `ACCEPTANCE_API_IMAGE` and `ACCEPTANCE_WEB_IMAGE` to immutable image IDs and `ACCEPTANCE_API_PORT` to the free loopback port embedded in the web build. Set `ACCEPTANCE_ROLLBACK_API_IMAGE` to a separately recorded compatible API image for a version-switch exercise. When omitted, the report explicitly records `distinctArtifacts: false`: restarting the same image proves recovery, not a version switch. The API image includes its TypeScript configuration for the explicit non-production `npm run prisma:seed` command. Restore uses root only inside the disposable rootless container to read the private backup and sets the restored file owner to `node`; normal API execution stays unprivileged.
 
+## SQLite WAL journal mode and single connection (D-05)
+
+The adopted SQLite configuration for the single API instance is Prisma `connection_limit=1` with WAL journal mode. Prisma always appends `connection_limit=1` to `file:` URLs. On startup the API runs `PRAGMA journal_mode=WAL` for `file:` database URLs and verifies the returned mode is `wal`; if the database cannot enter WAL mode the process logs a sanitized startup error and exits before listening. Non-`file:` URLs are left untouched. The step is idempotent: an existing WAL database stays WAL.
+
+WAL persists in the database file header. While the API is running, SQLite keeps sidecar files `<db>-wal` and `<db>-shm` beside the database in the same persistent volume. Keep the whole volume together; do not delete, move, or copy the sidecars independently, and do not place the database on network storage. After a clean shutdown the sidecars may disappear or remain; committed transactions are always in the database or its WAL.
+
+Backups must use `python3 scripts/sqlite-backup.py SOURCE_DB NEW_BACKUP_DB`; its online backup API reads committed WAL contents and verifies integrity. Never copy only the live `.db` file while the API is running, because recent committed writes may still be in `<db>-wal`. Restore a backup into a fresh volume/path as described below; startup re-enables WAL on the restored database. Rolling back is restoring a verified backup with a compatible API image, not changing journal mode. This is a journal-mode setting, not a schema migration.
+
 ## Consistent backup, fresh restore and artifact rollback
 
 Before a change, record the application Git SHA, immutable API/web image IDs or digests, migration status (`prisma migrate status`), DB backup time and checksum. Keep image artifacts accessible; a tag alone is mutable. Establish schema compatibility before rollback. The snapshot migration copies the current tariff to legacy rows while preserving ledger values; it cannot reconstruct past tariff provenance.
 
-1. Create a consistent backup with `python3 scripts/sqlite-backup.py SOURCE_DB NEW_BACKUP_DB`. It uses SQLite's online backup API, includes committed WAL contents, verifies integrity, and refuses to overwrite an existing destination. The source must exist; failures exit nonzero. Restrict backup access and retain it off the database volume according to the approved retention policy. Never copy only a live `.db` while a WAL may contain committed writes.
+1. Create a consistent backup with `python3 scripts/sqlite-backup.py SOURCE_DB NEW_BACKUP_DB`. It uses SQLite's online backup API, includes committed WAL contents, verifies integrity, and refuses to overwrite an existing destination. The source must exist; failures exit nonzero. Restrict backup access and retain it off the database volume according to the approved retention policy. Never copy only a live `.db` while a WAL may contain committed writes; keep any `-wal`/`-shm` sidecars on the same volume and never copy them separately.
 2. Verify the backup: `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, migration history, table counts, household/type relations, exact amounts, paymentStat and paidAt. Compare a transactionally consistent manifest from the backup, not independent queries racing ongoing writes. For no-loss cutover, stop writes before the backup or use an approved replay procedure.
 3. Stop the affected API before changing its database. Restore into a **new** writable volume/path; preserve the original volume. Set ownership for container user `node` (UID 1000), and point DATABASE_URL at the restored file. Do not overwrite a live SQLite file, transplant a WAL from another database, or blindly run destructive migrations.
 4. Start the recorded immutable API image only if compatible with the restored schema/data. Startup `migrate deploy` applies pending migrations; an older image is safe only after reviewing its expected schema and writes. Restore the matching static web artifact built for the selected API origin. This is artifact rollback, not schema downgrade. Do not reverse the tariff migration by dropping snapshot columns.

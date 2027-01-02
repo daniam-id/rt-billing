@@ -2,12 +2,13 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { validate } from '../middleware/validate';
 import * as service from '../services/dashboard.service';
+import { periodSchema } from '../services/billing.service';
 import { ok } from '../types';
 
 const router = Router();
 
 const querySchema = z.object({
-  period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Periode harus berformat TTTT-BB, misalnya 2026-06'),
+  period: periodSchema,
 });
 
 router.get(
