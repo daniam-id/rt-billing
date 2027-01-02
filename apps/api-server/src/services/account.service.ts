@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { env } from '../config/env';
 import { emailSchema, findEmailIdentityMatches, normalizeEmail } from '../lib/identity';
 import { isMailDisabled, MAIL_DISABLED_MESSAGE, sendMail } from '../lib/mailer';
+import { tryConsumeMailQuota } from '../lib/mail-throttle';
 import { prisma } from '../lib/prisma';
 import { HttpError } from '../types';
 import { STARTER_BILL_TYPES } from './bill-type.service';
@@ -77,6 +78,10 @@ function accountTransaction<T>(operation: (tx: Prisma.TransactionClient) => Prom
 
 function isEmailAddress(value: string): boolean {
   return emailSchema.safeParse(value).success;
+}
+
+function logMailSuppressed(purpose: string): void {
+  console.warn('[mail] suppressed', { purpose, reason: 'recipient-limit' });
 }
 
 export async function issueLink(
@@ -235,6 +240,10 @@ export async function handleExistingRegistration(
 
 export async function register(input: RegisterInput): Promise<void> {
   const parsed = registerSchema.parse(input);
+  if (!tryConsumeMailQuota(parsed.email)) {
+    logMailSuppressed('register');
+    return;
+  }
   const matches = await findEmailIdentityMatches(prisma, parsed.email);
   if (matches.length > 1) return;
   if (matches.length === 1) {
@@ -259,6 +268,10 @@ export async function register(input: RegisterInput): Promise<void> {
 export async function requestPasswordLink(email: string): Promise<void> {
   if (isMailDisabled()) {
     throw new HttpError(503, MAIL_DISABLED_MESSAGE);
+  }
+  if (!tryConsumeMailQuota(email)) {
+    logMailSuppressed('password');
+    return;
   }
   const outcome = await accountTransaction(async (tx) => {
     const matches = await findEmailIdentityMatches(tx, email);
@@ -327,7 +340,19 @@ export async function requestEmailChange(
   if (parsedEmail === normalizeEmail(user.username)) {
     throw new HttpError(400, 'Email baru sama dengan email sekarang');
   }
+  if (!tryConsumeMailQuota(parsedEmail)) {
+    logMailSuppressed('email-change');
+    return;
+  }
   const oldEmail = isEmailAddress(user.username) ? user.username : null;
+  const notifyOldEmail = () => {
+    if (!oldEmail) return;
+    if (tryConsumeMailQuota(oldEmail)) {
+      sendEmailChangeRequestNotice(oldEmail, user.rt.name);
+    } else {
+      logMailSuppressed('email-notice');
+    }
+  };
   const outcome = await accountTransaction(async (tx) => {
     const taken = await findEmailIdentityMatches(tx, parsedEmail);
     if (taken.length > 0) return { taken: true as const };
@@ -336,17 +361,29 @@ export async function requestEmailChange(
   });
   if (outcome.taken) {
     sendEmailTakenNotice(parsedEmail, user.rt.name);
-    if (oldEmail) sendEmailChangeRequestNotice(oldEmail, user.rt.name);
+    notifyOldEmail();
     return;
   }
   sendEmailChangeLinkMail(parsedEmail, user.rt.name, outcome.url);
-  if (oldEmail) sendEmailChangeRequestNotice(oldEmail, user.rt.name);
+  notifyOldEmail();
 }
 
 export async function setPassword(token: string, password: string): Promise<void> {
   const parsed = passwordSchema.parse(password);
-  const passwordHash = await bcrypt.hash(parsed, 12);
   const tokenHash = hashToken(token);
+  const precheck = await prisma.passwordToken.findUnique({ where: { tokenHash } });
+  if (!precheck || precheck.expiresAt.getTime() <= Date.now() ||
+      (precheck.purpose !== 'password' && precheck.purpose !== 'email') ||
+      (precheck.purpose === 'email' && !precheck.newEmail)) {
+    throw new HttpError(400, 'Link tidak berlaku atau sudah dipakai');
+  }
+  if (precheck.purpose === 'email') {
+    const matches = await findEmailIdentityMatches(prisma, precheck.newEmail!);
+    if (matches.some((match) => match.id !== precheck.userId)) {
+      throw new HttpError(400, 'Link tidak berlaku atau sudah dipakai');
+    }
+  }
+  const passwordHash = await bcrypt.hash(parsed, 12);
   const completed = await accountTransaction(async (tx) => {
     const record = await tx.passwordToken.findUnique({
       where: { tokenHash },
@@ -391,6 +428,10 @@ export async function setPassword(token: string, password: string): Promise<void
       : null;
   });
   if (completed && isEmailAddress(completed.oldUsername)) {
-    sendEmailChangedNotice(completed.oldUsername, completed.rtName, completed.newEmail);
+    if (tryConsumeMailQuota(completed.oldUsername)) {
+      sendEmailChangedNotice(completed.oldUsername, completed.rtName, completed.newEmail);
+    } else {
+      logMailSuppressed('email-changed');
+    }
   }
 }

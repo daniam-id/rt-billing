@@ -40,6 +40,7 @@ export function createAuthRouter(limiters: RateLimiters): Router {
   router.post(
     '/login',
     limiters.login,
+    limiters.loginAccount,
     validate(loginSchema, 'body'),
     async (req: Request, res: Response, next: NextFunction) => {
       try {
