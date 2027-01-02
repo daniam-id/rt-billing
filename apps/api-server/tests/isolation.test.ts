@@ -321,3 +321,52 @@ test('overdue status and arrears stay isolated per RT', async () => {
   const rt2Stored = await prisma.billRecord.findUniqueOrThrow({ where: { id: rt2Flat.id } });
   assert.equal(rt2Stored.paymentStat, 'Pending');
 });
+
+test('cross-RT identifiers return the same 404 as nonexistent identifiers without mutating the owner RT', async () => {
+  const before = await snapshot('rt-2');
+  const cases: Array<{ method: string; route: string; missing: string; body?: unknown }> = [
+    { method: 'GET', route: `/households/${b.house}`, missing: '/households/nonexistent-id' },
+    { method: 'PUT', route: `/households/${b.house}`, missing: '/households/nonexistent-id', body: { headOfFamily: 'Diubah' } },
+    { method: 'DELETE', route: `/households/${b.emptyHouse}`, missing: '/households/nonexistent-id' },
+    { method: 'PUT', route: `/bill-types/${b.flat}`, missing: '/bill-types/nonexistent-id', body: { ratePerUnit: '1' } },
+    {
+      method: 'PUT',
+      route: `/billing/meter/${b.waterBill}`,
+      missing: '/billing/meter/nonexistent-id',
+      body: { initialMeter: 1, finalMeter: 2 },
+    },
+    { method: 'PUT', route: `/billing/pay/${b.flatBill}`, missing: '/billing/pay/nonexistent-id' },
+  ];
+  for (const probe of cases) {
+    const cross = await as1(probe.route, probe.method, probe.body);
+    assert.equal(cross.status, 404, `${probe.method} ${probe.route}`);
+    const crossBody = await cross.json();
+    assert.deepEqual(Object.keys(crossBody).sort(), ['error', 'ok']);
+    const missing = await as1(probe.missing, probe.method, probe.body);
+    assert.equal(missing.status, 404, `${probe.method} ${probe.missing}`);
+    assert.deepEqual(await missing.json(), crossBody, `${probe.method} ${probe.route} must not reveal existence`);
+  }
+  assert.equal(await snapshot('rt-2'), before);
+});
+
+test('period queries and reset stay within the caller RT', async () => {
+  const rt2Before = await snapshot('rt-2');
+  const rt1Feb = await json(await as1('/billing/records?period=2027-02'), rowsResponse);
+  assert.deepEqual(rt1Feb.data, []);
+  const rt1FebKpi = await json(await as1('/dashboard?period=2027-02'), z.object({
+    ok: z.literal(true),
+    data: z.object({ totalCount: z.number(), totalBilled: z.number() }).passthrough(),
+  }));
+  assert.equal(rt1FebKpi.data.totalCount, 0);
+  assert.equal(rt1FebKpi.data.totalBilled, 0);
+  const reset = await as1('/billing/reset/2027-02', 'DELETE');
+  assert.equal(reset.status, 200);
+  const resetBody = await json(reset, z.object({
+    ok: z.literal(true), data: z.object({ periodMonth: z.string(), deleted: z.number() }),
+  }));
+  assert.equal(resetBody.data.deleted, 0);
+  assert.equal(await snapshot('rt-2'), rt2Before);
+  const rt2Feb = await json(await as2('/billing/records?period=2027-02'), rowsResponse);
+  assert.ok(rt2Feb.data.length > 0);
+  assert.ok(rt2Feb.data.every((row) => row.rtId === 'rt-2'));
+});

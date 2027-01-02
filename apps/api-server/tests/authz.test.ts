@@ -421,3 +421,81 @@ test('every write route is admin-guarded or explicitly allowlisted', async () =>
     []
   );
 });
+
+const PUBLIC_POLICY = [
+  'GET /health',
+  'GET /api/v1/auth/registration',
+  'POST /api/v1/auth/login',
+  'POST /api/v1/auth/register',
+  'POST /api/v1/auth/forgot-password',
+  'POST /api/v1/auth/password-link',
+  'POST /api/v1/auth/set-password',
+];
+const AUTHENTICATED_POLICY = [
+  'GET /api/v1/households',
+  'GET /api/v1/households/:id',
+  'GET /api/v1/billing/records',
+  'GET /api/v1/dashboard',
+  'GET /api/v1/dashboard/periods',
+  'GET /api/v1/bill-types',
+  'GET /api/v1/rt',
+  'POST /api/v1/account/email',
+];
+const ADMIN_POLICY = [
+  'POST /api/v1/households',
+  'PUT /api/v1/households/:id',
+  'DELETE /api/v1/households/:id',
+  'POST /api/v1/billing/initialize',
+  'DELETE /api/v1/billing/reset/:period',
+  'PUT /api/v1/billing/meter/:id',
+  'PUT /api/v1/billing/pay/:id',
+  'POST /api/v1/bill-types',
+  'PUT /api/v1/bill-types/:id',
+  'PUT /api/v1/rt',
+];
+
+test('registered routes exactly match the documented authorization policy', () => {
+  const routes = listRoutes(createApp({ rateLimits: { login: 1000, mail: 1000, password: 1000 } }));
+  const registered = routes.map((route) => `${route.method} ${route.path}`).sort();
+  const documented = [...PUBLIC_POLICY, ...AUTHENTICATED_POLICY, ...ADMIN_POLICY].sort();
+  assert.deepEqual(registered, documented);
+
+  for (const route of routes) {
+    const key = `${route.method} ${route.path}`;
+    if (ADMIN_POLICY.includes(key)) {
+      assert.equal(route.handlers[0], requireAdmin, `${key} must run requireAdmin before validation and handler`);
+    } else {
+      assert.ok(!route.handlers.includes(requireAdmin), `${key} must not be admin-guarded`);
+    }
+  }
+});
+
+test('non-public policy routes reject requests without a token and unknown paths are denied by default', async () => {
+  const origin = base.replace(/\/api\/v1$/, '');
+  const raw = (pathName: string, method = 'GET', body?: unknown, bearer: string | null = null) =>
+    fetch(`${origin}${pathName}`, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  const concrete = (key: string) => {
+    const [method, routePath] = key.split(' ');
+    return { method, path: routePath.replace(':id', 'missing-id').replace(':period', '2026-01') };
+  };
+  for (const key of [...AUTHENTICATED_POLICY, ...ADMIN_POLICY]) {
+    const { method, path } = concrete(key);
+    const response = await raw(path, method, method === 'GET' || method === 'DELETE' ? undefined : {});
+    assert.equal(response.status, 401, `${key} without token`);
+    const body = await json(response, errorResponse);
+    assert.deepEqual(Object.keys(body).sort(), ['error', 'ok']);
+  }
+  for (const key of PUBLIC_POLICY) {
+    const { method, path } = concrete(key);
+    const response = await raw(path, method, method === 'GET' ? undefined : {});
+    assert.notEqual(response.status, 401, `${key} must stay public`);
+  }
+  assert.equal((await raw('/api/v1/unknown-path')).status, 401);
+  assert.equal((await raw('/api/v1/auth/unknown', 'POST', {})).status, 401);
+  assert.equal((await raw('/api/v1/unknown-path', 'GET', undefined, tokens.admin)).status, 404);
+  assert.equal((await raw('/api/v1/auth/unknown', 'POST', {}, tokens.admin)).status, 404);
+});
