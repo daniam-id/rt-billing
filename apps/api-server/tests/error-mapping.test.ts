@@ -232,3 +232,154 @@ test('error handler logs stay sanitized and include request id for every error c
   assert.ok(genericLog.includes('test-request-id'), genericLog);
   assert.ok(!JSON.stringify(genericResult.body).includes('unexpected internal failure'));
 });
+
+async function api(route: string, method = 'GET', body?: unknown) {
+  return fetch(`http://127.0.0.1:${port}/api/v1${route}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+function invokeErrorHandler(error: unknown, requestId = 'test-request-id') {
+  const response = {
+    statusCode: 0,
+    body: undefined as unknown,
+    locals: { requestId },
+    status(code: number) { this.statusCode = code; return this; },
+    json(body: unknown) { this.body = body; return this; },
+  };
+  const logs: string[] = [];
+  const originalError = console.error;
+  const originalWarn = console.warn;
+  const originalLog = console.log;
+  const capture = (...args: unknown[]) => {
+    logs.push(args.map((arg) => typeof arg === 'string' ? arg : JSON.stringify(arg)).join(' '));
+  };
+  console.error = capture;
+  console.warn = capture;
+  console.log = capture;
+  try {
+    errorHandler(
+      error,
+      { method: 'GET', path: '/x', headers: {} } as unknown as Request,
+      response as unknown as Response,
+      (() => undefined) as NextFunction
+    );
+  } finally {
+    console.error = originalError;
+    console.warn = originalWarn;
+    console.log = originalLog;
+  }
+  return { status: response.statusCode, body: response.body as Record<string, unknown>, logs };
+}
+
+test('conflict paths return 409 with the error envelope and a request id', async () => {
+  const household = await prisma.household.create({
+    data: { id: 'err-house', rtId: 'rt-err', houseNumber: 'ERR-01', headOfFamily: 'Warga Error' },
+  });
+  const flat = await api('/bill-types', 'POST', { name: 'Iuran Error', chargeType: 'Flat', ratePerUnit: '1000' });
+  assert.equal(flat.status, 201);
+  const duplicate = await api('/bill-types', 'POST', { name: 'Iuran Error', chargeType: 'Flat', ratePerUnit: '1000' });
+  assert.equal(duplicate.status, 409);
+  assert.deepEqual(await duplicate.json(), { ok: false, error: 'Nama iuran sudah dipakai' });
+  assert.ok(duplicate.headers.get('x-request-id'));
+
+  const water = await api('/bill-types', 'POST', { name: 'PDAM Error', chargeType: 'Variable', ratePerUnit: '1000' });
+  assert.equal(water.status, 201);
+  const waterBody = (await water.json()) as { data: { id: string } };
+
+  const first = await api('/billing/initialize', 'POST', { period: '2031-01' });
+  assert.equal(first.status, 201);
+  const second = await api('/billing/initialize', 'POST', { period: '2031-01' });
+  assert.equal(second.status, 409);
+  assert.deepEqual(await second.json(), { ok: false, error: 'Tagihan periode 2031-01 sudah dibuat' });
+  assert.ok(second.headers.get('x-request-id'));
+
+  const blockedDelete = await api(`/households/${household.id}`, 'DELETE');
+  assert.equal(blockedDelete.status, 409);
+  assert.deepEqual(await blockedDelete.json(), {
+    ok: false, error: 'Data tidak dapat dihapus karena sudah memiliki tagihan',
+  });
+  assert.ok(blockedDelete.headers.get('x-request-id'));
+
+  const records = (await (await api('/billing/records?period=2031-01')).json()) as {
+    data: Array<{ id: string; billTypeId: string }>;
+  };
+  const waterBill = records.data.find((row) => row.billTypeId === waterBody.data.id);
+  assert.ok(waterBill);
+  const meter = await api(`/billing/meter/${waterBill.id}`, 'PUT', { initialMeter: 1, finalMeter: 3 });
+  assert.equal(meter.status, 200);
+  const paid = await api(`/billing/pay/${waterBill.id}`, 'PUT');
+  assert.equal(paid.status, 200);
+  const paidMeter = await api(`/billing/meter/${waterBill.id}`, 'PUT', { initialMeter: 1, finalMeter: 4 });
+  assert.equal(paidMeter.status, 409);
+  assert.deepEqual(await paidMeter.json(), { ok: false, error: 'Tagihan yang sudah lunas tidak dapat diubah' });
+  assert.ok(paidMeter.headers.get('x-request-id'));
+});
+
+test('database contention and unavailable Prisma codes map to 503 without leaking details', () => {
+  for (const code of ['P1008', 'P2028', 'P2034'] as const) {
+    const error = new Prisma.PrismaClientKnownRequestError(`raw detail ${code}`, {
+      code, clientVersion: '5.22.0', meta: { query: 'SELECT secret' },
+    });
+    const result = invokeErrorHandler(error);
+    assert.equal(result.status, 503, code);
+    assert.deepEqual(result.body, { ok: false, error: 'Server sedang sibuk. Coba lagi sebentar lagi' });
+    const log = result.logs.join('\n');
+    assert.ok(log.includes('[database-contention]'), log);
+    assert.ok(log.includes(code), log);
+    assert.ok(log.includes('PrismaClientKnownRequestError'), log);
+    assert.ok(log.includes('test-request-id'), log);
+    assert.ok(!log.includes('raw detail'), log);
+    assert.ok(!log.includes('SELECT secret'), log);
+  }
+
+  const busyRaw = new Prisma.PrismaClientKnownRequestError('database is locked', {
+    code: 'P2010', clientVersion: '5.22.0', meta: { code: '5' },
+  });
+  const busyResult = invokeErrorHandler(busyRaw);
+  assert.equal(busyResult.status, 503);
+  assert.deepEqual(busyResult.body, { ok: false, error: 'Server sedang sibuk. Coba lagi sebentar lagi' });
+  const busyLog = busyResult.logs.join('\n');
+  assert.ok(busyLog.includes('[database-contention]'), busyLog);
+  assert.ok(busyLog.includes('P2010'), busyLog);
+  assert.ok(busyLog.includes('test-request-id'), busyLog);
+  assert.ok(!busyLog.includes('database is locked'), busyLog);
+
+  for (const code of ['P1000', 'P1001', 'P1002', 'P1003', 'P1011', 'P1017', 'P2021', 'P2022', 'P2024']) {
+    const error = new Prisma.PrismaClientKnownRequestError(`raw detail ${code}`, {
+      code, clientVersion: '5.22.0', meta: { password: 'hunter2' },
+    });
+    const result = invokeErrorHandler(error);
+    assert.equal(result.status, 503, code);
+    assert.deepEqual(result.body, { ok: false, error: 'Layanan database sedang tidak tersedia. Coba lagi sebentar lagi' });
+    const log = result.logs.join('\n');
+    assert.ok(log.includes('[database-unavailable]'), log);
+    assert.ok(log.includes(code), log);
+    assert.ok(log.includes('test-request-id'), log);
+    assert.ok(!log.includes('raw detail'), log);
+    assert.ok(!log.includes('hunter2'), log);
+  }
+});
+
+test('generic unexpected errors log a bounded single-line message with name, code and request id', () => {
+  const error = Object.assign(new Error(`boom\nforged line ${'x'.repeat(400)}`), { code: 'EBOOM' });
+  const result = invokeErrorHandler(error, 'req-generic');
+  assert.equal(result.status, 500);
+  assert.deepEqual(result.body, { ok: false, error: 'Terjadi kesalahan pada server. Coba lagi' });
+  const log = result.logs.join('\n');
+  assert.ok(log.includes('[unhandled]'), log);
+  assert.ok(log.includes('Error'), log);
+  assert.ok(log.includes('EBOOM'), log);
+  assert.ok(log.includes('req-generic'), log);
+  assert.ok(log.includes('boom'), log);
+  assert.ok(log.includes('u000a'), 'newline must be escaped in the logged message');
+  assert.ok(!log.includes('\u000a'), 'raw newline must not appear in the log');
+  assert.ok(log.includes('...'), 'long messages must be truncated');
+  assert.ok(!log.includes('x'.repeat(350)), 'log should be bounded');
+  assert.ok(log.length < 400, `log should be bounded: ${log.length}`);
+  assert.equal(result.logs.length, 1, 'unexpected error must produce one log line');
+  assert.equal(result.logs[0].split('\n').length, 1, 'log must stay on one line');
+  assert.ok(!JSON.stringify(result.body).includes('boom'));
+});
