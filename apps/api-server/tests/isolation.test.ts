@@ -340,7 +340,7 @@ test('cross-RT identifiers return the same 404 as nonexistent identifiers withou
   for (const probe of cases) {
     const cross = await as1(probe.route, probe.method, probe.body);
     assert.equal(cross.status, 404, `${probe.method} ${probe.route}`);
-    const crossBody = await cross.json();
+    const crossBody = (await cross.json()) as Record<string, unknown>;
     assert.deepEqual(Object.keys(crossBody).sort(), ['error', 'ok']);
     const missing = await as1(probe.missing, probe.method, probe.body);
     assert.equal(missing.status, 404, `${probe.method} ${probe.missing}`);
