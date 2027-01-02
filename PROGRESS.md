@@ -39,6 +39,7 @@
 | 2026-12-27 | Public readiness | Revised the A-07 ledger story and responsive GSAP, registration-aware actions, Indonesian admin labels, payment review, static export metadata and origin validation on feat/public-readiness-ui. See verification notes below. |
 | 2026-12-27 | Payment test flake | Waited for the failed status check (`Pemeriksaan gagal`) to settle before clearing `recordsError` in admin.spec.ts "response lost after save"; 20/20 repeats, full suite (web 87 + 2 e2e, API 85, backup 2), typecheck, lint and build (15 static pages) pass. |
 | 2026-12-27 | Landing finishing | Mobile preview shows one Lunas, one Belum dibayar and one Tunggakan bill first; story arrows clear the next step title; registration CTA falls back to Masuk while status is pending or failing, shows Daftar RT only when open, and uses honest retry copy. Public tests extended; full suite (web 96 + 2 e2e, API 85, backup 2, python 2), typecheck, lint and build (15 static pages) pass. |
+| 2027-01-02 | R0 Docs | Final decisions D-01..D-26 recorded (2 Jan 2027); 62-finding tracker added; PR #25 docs revised and PR #27 corrected; R1 pending |
 
 ---
 
@@ -430,3 +431,11 @@ After `npm install` and `docker compose up --build`, run:
 - Halaman 404 berbahasa Indonesia; nginx kini menyajikan `404.html`.
 - Tes `motion-lenis.spec.ts:218` dan `:468` stabil. Penyebabnya helper `openLanding`: `h1` adalah HTML statis, jadi tes menggulir sebelum hidrasi. Helper kini menunggu hidrasi; asersi dan kode produk tidak berubah.
 - `scripts/audit-rates.py` mendaftar tarif dan tagihan yang mungkin terdampak bug `55.000`, hanya-baca. Prosedur ada di `OPERATIONS.md`. Belum dijalankan pada data produksi.
+
+## 2027-01-02 — R0 dokumentasi keputusan final dan tracker remediasi
+
+- Register keputusan final `docs/decisions/backend-remediation-final.md` mencatat D-01..D-26 yang disetujui pemilik 2 Januari 2027 (WIB), termasuk sepuluh aturan bisnis PR #25, matriks akses tiga peran, aturan Tutup Buku dua akun, aturan keamanan multi-peran, daftar dokumen yang digantikan, roadmap R0–R5, serta batas otorisasi R0–R1. Status R2–R5 direncanakan dan belum diimplementasikan; R1 berjalan di branch remediasi dan belum di-merge.
+- Tracker `docs/decisions/backend-remediation-tracker.md` memetakan seluruh 62 temuan audit (F0, T1–T7, N1–N4, R1, R2, NEW-01..NEW-49 tanpa NEW-34) dengan keputusan terkait, fase, dependency, acceptance criteria, status, dan bukti verifikasi. Item R1A di branch lokal `remediasi/r1a` @ `910ac05` berstatus IN PROGRESS (belum di-merge/diverifikasi sesi ini); F0 OPEN (R2); R2–R5 DEFERRED; NEW-14/NEW-47 BLOCKED tanpa salinan data produksi berizin.
+- PR #25 direvisi 2 Januari 2027 (commit `6853b0f` di atas `a55038b`): `docs/hak-akses.md` memakai matriks D-03 dan menjawab delapan pertanyaan; `docs/rancangan-kuitansi.md` memakai persetujuan 2 Januari 2027 (D-01) dan menyelaraskan keputusan 1–10 dengan D-01/D-02/D-07/D-14/D-15; `docs/visi-saldo-kas.md` ditunda jangka panjang (D-01.10/D-16). PR #25 tetap draft.
+- PR #27 dikoreksi (commit `248c700` di atas `f7823f6`): freeze frontend `f791fb0`/`8206dcb`, status PR #25 dan keputusan 2 Januari 2027, path lokal dihapus, rujukan ke dokumen kanonik dan tracker. PR #27 tetap draft.
+- Tidak ada perubahan kode backend, skema, migrasi, atau frontend pada R0. R1 belum dimulai pada sesi ini; batas otorisasi R0–R1 tercatat di dokumen kanonik.
