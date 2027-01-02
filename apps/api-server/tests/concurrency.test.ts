@@ -8,6 +8,7 @@ import { testDatabase } from './database';
 const dispose = testDatabase();
 let prisma: typeof import('../src/lib/prisma').prisma;
 let sqliteUrlWithSingleConnection: typeof import('../src/lib/prisma').sqliteUrlWithSingleConnection;
+let ensureSqliteJournalMode: typeof import('../src/lib/prisma').ensureSqliteJournalMode;
 let server: Server;
 let origin: string;
 let token: string;
@@ -15,7 +16,8 @@ let token: string;
 const RATE = '50000';
 
 before(async () => {
-  ({ prisma, sqliteUrlWithSingleConnection } = await import('../src/lib/prisma'));
+  ({ prisma, sqliteUrlWithSingleConnection, ensureSqliteJournalMode } = await import('../src/lib/prisma'));
+  await ensureSqliteJournalMode();
   const { createApp } = await import('../src/app');
   server = createApp({ rateLimits: { login: 1000, mail: 1000, password: 1000 } }).listen(0, '127.0.0.1');
   await new Promise<void>((resolve) => server.once('listening', resolve));
@@ -78,6 +80,11 @@ test('sqlite URL helper appends connection_limit=1 and preserves existing query 
     'file:./dev.db?busy_timeout=5000&connection_limit=1'
   );
   assert.equal(sqliteUrlWithSingleConnection('postgresql://u:p@h/db?schema=public'), 'postgresql://u:p@h/db?schema=public');
+});
+
+test('concurrency tests run with WAL journal mode active', async () => {
+  const rows = await prisma.$queryRawUnsafe<Array<{ journal_mode: string }>>('PRAGMA journal_mode');
+  assert.equal(rows[0]?.journal_mode, 'wal');
 });
 
 async function payConcurrently(period: string, count: number, wallLimitMs: number) {
