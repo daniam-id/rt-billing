@@ -13,7 +13,7 @@ const periodSchema = z.object({
 
 const meterSchema = service.meterSchema;
 
-const idParam = z.object({ id: z.string().min(1) });
+const idParam = z.object({ id: z.string().min(1).max(100, 'ID tidak valid') });
 
 router.post(
   '/initialize',

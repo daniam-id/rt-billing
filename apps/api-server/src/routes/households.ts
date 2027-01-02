@@ -64,7 +64,7 @@ const createSchema = z.object({
 
 const updateSchema = createSchema.partial();
 
-const idParam = z.object({ id: z.string().min(1) });
+const idParam = z.object({ id: z.string().min(1).max(100, 'ID tidak valid') });
 
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {

@@ -24,7 +24,7 @@ router.post('/', requireAdmin, validate(service.billTypeCreateSchema),
     }
   });
 
-router.put('/:id', requireAdmin, validate(z.object({ id: z.string().min(1) }), 'params'),
+router.put('/:id', requireAdmin, validate(z.object({ id: z.string().min(1).max(100, 'ID tidak valid') }), 'params'),
   validate(service.billTypeUpdateSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {

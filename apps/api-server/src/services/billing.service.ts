@@ -5,7 +5,8 @@ import { ledgerTransaction } from '../lib/ledger-transaction';
 import { meterAmount, money } from '../lib/money';
 import { effectivePaymentStat } from '../lib/overdue';
 
-export const periodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Periode harus berformat TTTT-BB, misalnya 2026-06');
+const PERIOD_MESSAGE = 'Periode harus berformat TTTT-BB antara tahun 2000 dan 2100, misalnya 2026-06';
+export const periodSchema = z.string().regex(/^(20\d{2}|2100)-(0[1-9]|1[0-2])$/, PERIOD_MESSAGE);
 const meterValue = z.number().int().min(0).max(2147483647);
 function hasMeterNotesControlCharacter(value: string): boolean {
   for (let index = 0; index < value.length; index += 1) {
@@ -31,7 +32,7 @@ export const meterSchema = z.object({
 
 export function assertPeriod(period: unknown): asserts period is string {
   if (!periodSchema.safeParse(period).success) {
-    throw new HttpError(400, 'Periode harus berformat TTTT-BB, misalnya 2026-06');
+    throw new HttpError(400, PERIOD_MESSAGE);
   }
 }
 
