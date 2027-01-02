@@ -58,7 +58,8 @@ with sqlite3.connect('file:'+sys.argv[1]+'?mode=ro',uri=True) as db:
 }
 function startApi(name, volume, image) {
   podman('run', '-d', '--name', name, '-p', `127.0.0.1:${apiPort}:3001`, '-v', `${volume}:/data`,
-    '-e', 'DATABASE_URL=file:/data/rtbilling.db', '-e', `JWT_SECRET=${secret}`, '-e', `CORS_ORIGIN=${webOrigin}`, image);
+    '-e', 'DATABASE_URL=file:/data/rtbilling.db', '-e', `JWT_SECRET=${secret}`, '-e', `CORS_ORIGIN=${webOrigin}`,
+    '-e', `WEB_URL=https://127.0.0.1:${webPort}`, '-e', 'TRUST_PROXY=0', image);
   containers.add(name);
 }
 try {
