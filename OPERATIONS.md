@@ -19,7 +19,33 @@ DEMO_SEED=true DEMO_SEED_PASSWORD='synthetic-password-min-12-chars' npx prisma d
 
 Seed creates synthetic households (SYN-*), `demo-admin`, and default bill types only when explicitly opted in outside production. Choose a private demo password; no shared default password is installed. Replaying seed never overwrites edited users, households or tariffs. Startup only runs migrations, never seed. Production account provisioning is a separate authorized operation.
 
-For local self-registration, set `REGISTRATION_OPEN=true` and `WEB_URL=http://localhost:3000`, and leave `SMTP_URL` unset so the API prints the password link to its console. `REGISTRATION_OPEN` defaults to `false`.
+For local self-registration, set `REGISTRATION_OPEN=true` and `WEB_URL=http://localhost:3000`, and leave `SMTP_URL` unset so the API prints the password link to its console (development only). `REGISTRATION_OPEN` defaults to `false`.
+
+## Production configuration (D-26)
+
+The API validates its configuration at startup and refuses to start with invalid values. Production (`NODE_ENV=production`) requires all of the following explicitly:
+
+| Variable | Production requirement |
+|---|---|
+| `DATABASE_URL` | `file:` path on the persistent volume, for example `file:/data/rtbilling.db` |
+| `JWT_SECRET` | Private signing key of at least 32 characters; the `.env.example` placeholder is rejected |
+| `JWT_EXPIRES_IN` | Duration of at least 1 second (`24h`, `15m`, bare seconds, etc.) |
+| `WEB_URL` | Explicit public `https://` origin used in email links; `http://`, localhost, credentials, paths, query, and fragments are rejected |
+| `CORS_ORIGIN` | Explicit comma-separated origin list; each entry must be an origin without credentials/paths/query/fragments. Wildcards are always rejected. Non-loopback origins must use `https://`. Explicit loopback `http://localhost`, `http://127.0.0.1`, or `http://[::1]` is allowed only for local container/acceptance runs. |
+| `TRUST_PROXY` | Explicit integer from 0 to 10: `0` for a direct connection, `1` behind one host reverse proxy (more hops only when that many proxies are actually trusted) |
+| `REGISTRATION_OPEN` | Defaults to `false`. Setting `true` additionally requires `SMTP_URL`, `MAIL_FROM`, and an `https://` `WEB_URL`. |
+| `SMTP_URL` / `MAIL_FROM` | Optional. If `SMTP_URL` is set, `MAIL_FROM` is required and `SMTP_URL` must start with `smtp://` or `smtps://`. |
+
+`docker-compose.yml` requires `JWT_SECRET`, `WEB_URL`, and `CORS_ORIGIN` to be exported and passes `TRUST_PROXY` through (default `0`). Set `TRUST_PROXY=1` when the API sits behind one host reverse proxy. `NEXT_PUBLIC_API_URL` is a build-time web variable; changing runtime web environment variables does not rewrite the static export.
+
+**Explicit no-mail mode.** In production without `SMTP_URL`, startup logs one warning: `[mail] disabled: SMTP_URL not set; email-dependent features are disabled`. In this mode:
+
+- `POST /api/v1/auth/forgot-password` and `POST /api/v1/account/email` answer `503` with `Layanan email belum dikonfigurasi. Hubungi pengurus RT.` before creating or changing any token, password, or account state.
+- `POST /api/v1/auth/register` remains gated by `REGISTRATION_OPEN`, which cannot be enabled in production without SMTP.
+- `POST /api/v1/auth/password-link` and `POST /api/v1/auth/set-password` keep working for tokens that already exist.
+- The mail transport throws instead of silently succeeding, and the API never claims an email was sent when email is disabled. Non-production without SMTP prints the mail text to the console in `development` only; in `test` nothing is printed.
+
+**Account recovery procedure.** With SMTP configured, use **Lupa password** (a 1-hour link for an active account, 24 hours for a pending registration) or **Ganti email** in Pengaturan RT (current password required; the old address is notified). Without SMTP, email recovery is unavailable by design; use the manual operator procedure under "Multi-RT upgrade and account recovery" below and record the out-of-band identity check. In-app admin recovery (account management and role administration) requires schema and API changes and is deferred to R3; do not claim an email was sent when no-mail mode is active.
 
 ## Multi-RT upgrade and account recovery (2026-12-25)
 
@@ -30,12 +56,12 @@ New environment variables:
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `REGISTRATION_OPEN` | `false` | Allow public self-registration; only `true`/`false` |
-| `WEB_URL` | `http://localhost:3000` | Public web origin used in email links; trailing slashes stripped |
-| `SMTP_URL` | unset | SMTP connection URL; when unset, non-production prints mail text to the API console |
+| `WEB_URL` | `http://localhost:3000` (non-production) | Public web origin used in email links; production requires an explicit `https://` origin (see Production configuration) |
+| `SMTP_URL` | unset | SMTP connection URL; when unset, development prints mail text to the API console and production runs in explicit no-mail mode |
 | `MAIL_FROM` | unset | Sender address for SMTP mail |
-| `TRUST_PROXY` | `0` | Express `trust proxy` hop count for per-IP rate limits behind a reverse proxy |
+| `TRUST_PROXY` | `0` (non-production) | Express `trust proxy` hop count (0..10) for per-IP rate limits behind a reverse proxy; production requires it explicitly |
 
-In production, `REGISTRATION_OPEN=true` refuses to start unless `SMTP_URL`, `MAIL_FROM`, and an explicit `https://` `WEB_URL` are set. Keep `REGISTRATION_OPEN=false` until public launch is authorized. Login, registration, forgot-password, password-link/set-password, and email-change requests are rate-limited per IP. The limiter store is in memory: counters reset on restart and are per process, so run a single API instance or move to a shared store before scaling out.
+Production validation is described under "Production configuration (D-26)" above. Keep `REGISTRATION_OPEN=false` until public launch is authorized. Login is rate-limited per IP and per normalized account identifier; registration, forgot-password, and email-change requests are rate-limited per IP, and outbound mail is throttled per normalized recipient across all mail types. The limiter and mail-throttle stores are in memory: counters reset on restart and are per process, so run a single API instance or move to a shared store before scaling out.
 
 **One-time re-login.** JWTs now carry `sessionVersion`, and `requireAuth` loads the user and `rtId` from the database on every request. Tokens issued before this version have no matching `sessionVersion` and are rejected. Every user must log in once after the upgrade; no data is lost.
 
@@ -71,8 +97,10 @@ Never set `passwordHash` to `NULL`: a null hash marks the account as not yet act
 ## Container artifacts
 
 ```sh
-export JWT_SECRET='<private-signing-key-at-least-16-characters>'
-export CORS_ORIGIN='http://localhost:3000'
+export JWT_SECRET='<private-signing-key-at-least-32-characters>'
+export CORS_ORIGIN='http://localhost:3000'  # explicit loopback http for local Compose only
+export WEB_URL='https://localhost:3000'     # use the real https web origin in production; local containers use an explicit https URL
+export TRUST_PROXY=0                        # 1 behind one host reverse proxy
 export NEXT_PUBLIC_API_URL='http://localhost:3001'
 export ALLOW_LOCAL_API=true  # local Compose only
 docker compose build
@@ -80,6 +108,8 @@ docker compose up -d
 curl --fail http://localhost:3001/health
 curl --fail http://localhost:3000/login/
 ```
+
+The API container runs with `NODE_ENV=production`, so it enforces the production configuration rules above. For local Compose, `WEB_URL` must still be an explicit `https://` origin (it only appears in email links); `CORS_ORIGIN` may be an explicit loopback `http://` origin. Without `SMTP_URL` the container runs in explicit no-mail mode and prints the `[mail] disabled` startup warning; email endpoints answer 503.
 
 Use a task-specific `docker compose -p <name>` when sharing a host. Default ports bind loopback; change API_PORT/WEB_PORT to unused ports and update both origins accordingly. Never reuse an occupied port. The web target serves export through nginx on container port 80, mapped to WEB_PORT. NEXT_PUBLIC_API_URL must be the API origin reachable by the browser, not a Docker service hostname. It is embedded during build; changing runtime web environment variables does not rewrite static JS. The image forces NEXT_PUBLIC_DEMO_MODE=false. CORS_ORIGIN must match the web origin exactly. `/health` returns 503 when the database schema cannot be queried, and exposes no database details. `docker compose down` keeps data; `down -v` destroys it and is not routine shutdown.
 
