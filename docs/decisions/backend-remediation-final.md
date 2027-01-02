@@ -6,30 +6,30 @@
 - **Sifat dokumen:** dokumen kanonik keputusan bisnis dan teknis. Jika dokumentasi lama bertentangan, keputusan ini yang berlaku.
 - **Basis audit:** `origin/main` = `53a5528559581a106a021286959d3bcec46d6e6c`; laporan audit privat 1 Januari 2027; register 62 temuan (P0 1, P1 9, P2 22, P3 30); verifikasi 109 catatan (34 PASS, 73 FAIL, 1 BLOCKED, 1 NOT TESTED); status produksi NO-GO.
 - **Baseline historis:** frontend beku `f791fb0` (branch `feat/frontend-redesign` head `8206dcb`, PR #26 draft); PR #23 `997ca4c` (draft); PR #25 `a55038b` (direvisi 2 Januari 2027); PR #27 `f7823f6` (dikoreksi 2 Januari 2027).
-- **Status implementasi:** R0–R1 berjalan; R2–R5 direncanakan dan **belum diimplementasikan**. Tidak ada keputusan di dokumen ini yang boleh disebut fitur yang sudah tersedia sebelum diimplementasikan dan diverifikasi.
+- **Status implementasi:** R0 selesai (gate R0 PASS, RTBI-57/RTBI-58); R1 berjalan; R2–R5 direncanakan dan **belum diimplementasikan**. Tidak ada keputusan di dokumen ini yang boleh disebut fitur yang sudah tersedia sebelum diimplementasikan dan diverifikasi.
 - **Tracker 62 temuan:** [backend-remediation-tracker.md](backend-remediation-tracker.md).
 
 ## Arti status implementasi
 
 | Status | Arti |
 |---|---|
-| **Disetujui (keputusan)** | Keputusan sudah disetujui pemilik dan tercatat; implementasi belum dimulai dan belum masuk fase remediasi aktif. |
+| **Disetujui (keputusan)** | Keputusan sudah disetujui pemilik dan tercatat; implementasi belum selesai atau belum diverifikasi (dapat belum dimulai atau sedang berjalan di branch remediasi). |
 | **Direncanakan (belum diimplementasikan)** | Keputusan sudah disetujui dan ditempatkan pada fase roadmap; implementasi belum dimulai. |
-| **Selesai (implementasi, menunggu verifikasi)** | Implementasi ada di branch (remediasi/docs), belum di-merge, dan belum diverifikasi pada sesi R0–R1 ini. |
+| **Selesai (implementasi, menunggu verifikasi)** | Implementasi lengkap untuk cakupan yang disetujui ada di branch (remediasi/docs), belum di-merge, dan belum diverifikasi pada sesi R0–R1 ini. |
 | **Terverifikasi** | Implementasi sudah diverifikasi independen pada sesi R0–R1 ini. Belum ada item yang mencapai status ini pada R0. |
 
 ## Ringkasan status per keputusan
 
 | ID | Keputusan (ringkas) | Fase | Status | Catatan |
 |---|---|---|---|---|
-| D-01 | Sepuluh aturan bisnis PR #25 (kuitansi, alokasi, pembatalan, koreksi lintas periode, tanggal terima, cicilan, Tutup Buku manual, Rp0, saldo kas ditunda) | R2–R4 | Direncanakan (belum diimplementasikan) | Disetujui 2 Januari 2027; menggantikan klaim 30 Desember 2026. Aturan 9 (Rp0) R1.7 masih OPEN; aturan 10 ditunda jangka panjang (D-16). |
+| D-01 | Sepuluh aturan bisnis PR #25 (kuitansi, alokasi, pembatalan, koreksi lintas periode, tanggal terima, cicilan, Tutup Buku manual, Rp0, saldo kas ditunda) | R2–R4 | Direncanakan (belum diimplementasikan) | Disetujui 2 Januari 2027; menggantikan klaim 30 Desember 2026. Aturan 9 (Rp0) mengikuti D-07 (R2; status final R4); aturan 10 ditunda jangka panjang (D-16). |
 | D-02 | Koreksi lintas periode dicatat pada periode terbuka; laporan periode tertutup tidak berubah; koreksi dapat ditelusuri ke transaksi asal | R2/R4 | Direncanakan (belum diimplementasikan) | Belum ada implementasi. |
-| D-03 | Matriks akses tiga peran dan ketentuan tambahan (Tutup Buku dua akun, pemberi peran, larangan self-grant, pengaman Admin terakhir, void sendiri, data Ketua RT, Admin lama, riwayat tarif) | R3 (R1 penjaga sementara) | Direncanakan (belum diimplementasikan) | R1A @ 910ac05: penjaga admin sementara pada 10 route tulis (bukan matriks penuh); matriks penuh butuh migrasi R3. |
+| D-03 | Matriks akses tiga peran dan ketentuan tambahan (Tutup Buku dua akun, pemberi peran, larangan self-grant, pengaman Admin terakhir, void sendiri, data Ketua RT, Admin lama, riwayat tarif) | R3 (penjaga sementara R1.3) | Direncanakan (belum diimplementasikan) | R1A @ 910ac05: penjaga admin sementara pada 10 route tulis; R1.3 (otorisasi deny-by-default + isolasi tenant, inventaris endpoint) berjalan di remediasi/r1; matriks peran penuh butuh migrasi R3. |
 | D-04 | PR #23 direvisi dan dipisah menjadi backend/fondasi data, integrasi API nonvisual, dan fitur visual baru yang memerlukan persetujuan terpisah; jangan merge PR #23 dalam bentuk saat ini | R2 | Disetujui (keputusan) | PR #23 @ 997ca4c tetap draft; belum ada pemisahan. |
-| D-05 | Benchmark `connection_limit=1` dan alternatif SQLite yang relevan; konfigurasi final berdasarkan bukti; tanpa migrasi ke database lain | R1 | Selesai (implementasi, menunggu verifikasi) | `remediasi/r1a` @ 910ac05: `connection_limit=1` (T1); bukti benchmark final R1.2 menyusul; belum di-merge/diverifikasi sesi ini. |
-| D-06 | Perlindungan transaksi pembayaran: validasi nominal, validasi versi transaksi, idempotensi, perlindungan replay, pencegahan pembayaran ganda; implementasi finansial lengkap di R2 | R1 (R1.11) / R2 | Direncanakan (belum diimplementasikan) | F0, T3, T5, R1, R2, NEW-13, NEW-31 belum diimplementasikan; R1.11 bergantung pada port hook frontend beku. |
-| D-07 | Tagihan Rp0: data belum lengkap "Belum dihitung"; hasil final Rp0 "Tidak ada tagihan"; bukan Lunas; tanpa kuitansi atau penerimaan kas | R1 (R1.7) / R4 | Direncanakan (belum diimplementasikan) | T6/R1.7 OPEN; status final "Tidak ada tagihan" membutuhkan port frontend. |
-| D-08 | Keamanan API deny-by-default, validasi autentikasi dan otorisasi di backend, isolasi data antar-RT, tanpa mengandalkan pembatasan antarmuka | R1 / R3 | Selesai (implementasi, menunggu verifikasi) | R1A: `requireAdmin` 10 route tulis, pemetaan galat, batas input; matriks peran penuh R3 (D-03); belum di-merge/diverifikasi sesi ini. |
+| D-05 | Benchmark `connection_limit=1` dan alternatif SQLite yang relevan; konfigurasi final berdasarkan bukti; tanpa migrasi ke database lain | R1 (R1.2) | Disetujui (keputusan) | Benchmark R1.2 selesai (RTBI-56, bukti privat): baseline `53a5528` gagal (P1008/5xx/timeout); semua konfigurasi non-baseline lolos correctness; C4/C8 (`connection_limit=1` + WAL) memenuhi SLO 40/40 operasional + 5/5 stress dengan latensi median lebih rendah. Keputusan teknis D-05: `connection_limit=1` + `PRAGMA journal_mode=WAL` (sidecar `-wal`/`-shm`; backup wajib via `scripts/sqlite-backup.py`; restore ke volume baru; re-run benchmark di hardware target pada R5). Implementasi di `remediasi/r1` berjalan, belum diverifikasi. |
+| D-06 | Perlindungan transaksi pembayaran: validasi nominal, validasi versi transaksi, idempotensi, perlindungan replay, pencegahan pembayaran ganda; implementasi finansial lengkap di R2 | R2 | Direncanakan (belum diimplementasikan) | F0, T3, T5, R1, R2, NEW-13, NEW-31, NEW-45 dipindahkan ke R2 (kontrak pembayaran/PaymentEvent + port hook frontend beku b1); belum diimplementasikan. |
+| D-07 | Tagihan Rp0: data belum lengkap "Belum dihitung"; hasil final Rp0 "Tidak ada tagihan"; bukan Lunas; tanpa kuitansi atau penerimaan kas | R2 (status final R4) | Direncanakan (belum diimplementasikan) | T6 OPEN, fase R2 (status final R4); status "Tidak ada tagihan" membutuhkan port frontend. |
+| D-08 | Keamanan API deny-by-default, validasi autentikasi dan otorisasi di backend, isolasi data antar-RT, tanpa mengandalkan pembatasan antarmuka | R1 (R1.3/R1.4) / R3 | Disetujui (keputusan) | R1A: `requireAdmin` 10 route tulis, pemetaan galat, batas input; R1.3 (otorisasi deny-by-default + isolasi tenant) dan R1.4 (pemetaan galat standar) berjalan di remediasi/r1; matriks peran penuh R3 (D-03); belum di-merge/diverifikasi. |
 | D-09 | Normalisasi nomor rumah dan nama jenis tagihan (kapitalisasi/spasi); identifikasi duplikasi historis; tanpa penggabungan otomatis; rekonsiliasi eksplisit | R2 | Direncanakan (belum diimplementasikan) | N1, NEW-46; menunggu audit data (D-24). |
 | D-10 | Reset hanya jika belum ada pencatatan meter atau riwayat pembayaran (termasuk pembayaran batal); tagihan tetap rumah/jenis baru mulai periode berikutnya; penagihan periode berjalan eksplisit tanpa duplikasi | R2/R4 | Direncanakan (belum diimplementasikan) | N2, NEW-05, R1. |
 | D-11 | Tunggakan tetap tercatat pada periode asal; jangan dipindahkan menjadi tagihan baru yang menduplikasi kewajiban | R2/R4 | Direncanakan (belum diimplementasikan) | N3. |
@@ -38,18 +38,18 @@
 | D-14 | Tutup Buku: hanya periode berakhir; berurutan; Admin mengajukan dan Ketua RT menyetujui via akun berbeda; periode tertutup tidak dibuka; koreksi di periode terbuka | R4 (model data R2) | Direncanakan (belum diimplementasikan) | NEW-04; butuh D-03/D-21. |
 | D-15 | Pembatalan transaksi: alasan wajib; identitas petugas wajib; riwayat permanen; nomor kuitansi tidak digunakan kembali | R2 (fondasi) / R4 | Direncanakan (belum diimplementasikan) | NEW-02, T3. |
 | D-16 | Prioritaskan pembayaran, kuitansi, cicilan, tagihan, laporan; tunda saldo kas dan pengeluaran | Jangka panjang (ditunda) | Disetujui (keputusan) | Tidak ada implementasi saldo kas/pengeluaran di R0–R5; visi disimpan di PR #25. |
-| D-17 | Revisi PR #25 berdasarkan keputusan final; perbarui atau ganti PR #27; pertahankan riwayat dokumentasi dan perubahan | R0 | Selesai (implementasi, menunggu verifikasi) | R0: dokumen kanonik dan tracker di branch `docs/backend-remediation-r0`; PR #25 direvisi (`6853b0f`); PR #27 dikoreksi (`248c700`); semua draft, belum di-merge/diverifikasi. |
-| D-18 | Integrasi API nonvisual terbatas pada fase relevan; perubahan visual memerlukan persetujuan terpisah; pertahankan baseline frontend final | R1/R2 | Disetujui (keputusan) | R1A: diff frontend 0 byte, probe kontrak 28/28 identik; port hook b1 belum diimplementasikan (R1.11, butuh persetujuan pemilik). |
-| D-19 | Prioritaskan perbaikan kerentanan keamanan; pembaruan terisolasi; uji regresi; audit dependensi berkala | R1 / R5 | Selesai (implementasi, menunggu verifikasi) | R1A: body-parser 1.20.9, morgan 1.12.1, tes regresi, advisori 28→26; NEW-19 (nodemailer major) dan kadensi audit belum; belum di-merge/diverifikasi sesi ini. |
+| D-17 | Revisi PR #25 berdasarkan keputusan final; perbarui atau ganti PR #27; pertahankan riwayat dokumentasi dan perubahan | R0 | Selesai (implementasi, menunggu verifikasi) | R0: dokumen kanonik dan tracker di branch `docs/backend-remediation-r0`; PR #25 direvisi (`6853b0f`); PR #27 dikoreksi (`248c700`); gate R0 PASS (RTBI-57/RTBI-58); pembaruan penomoran R1 pada commit lanjutan; semua draft, belum di-merge/diverifikasi ulang. |
+| D-18 | Integrasi API nonvisual terbatas pada fase relevan; perubahan visual memerlukan persetujuan terpisah; pertahankan baseline frontend final | R1/R2 | Disetujui (keputusan) | R1A: diff frontend 0 byte, probe kontrak 28/28 identik; port hook b1 belum diimplementasikan (R2, butuh persetujuan pemilik). |
+| D-19 | Prioritaskan perbaikan kerentanan keamanan; pembaruan terisolasi; uji regresi; audit dependensi berkala | R1 (R1.9) / R5 | Disetujui (keputusan) | R1A: body-parser 1.20.9, morgan 1.12.1, tes regresi, advisori 28→26; R1.9 (pemeliharaan dependensi: NEW-19, NEW-25) berjalan di remediasi/r1; kadensi audit R5; belum di-merge/diverifikasi. |
 | D-20 | Seluruh quality gate yang relevan wajib lulus sebelum deployment produksi | R5 | Disetujui (keputusan) | Produksi tetap NO-GO; belum ada deployment. |
 | D-21 | Satu akun satu RT pada MVP; satu akun dapat memiliki beberapa peran dalam RT yang sama; pemisahan pengaju/penyetuju Tutup Buku berdasarkan identitas akun | R3 | Direncanakan (belum diimplementasikan) | Butuh skema/migrasi; skema saat ini `User.role` tunggal. |
 | D-22 | Frontend dan backend wajib kompatibel sebelum rilis; pengujian kontrak API sebagai release gate; jangan rilis perubahan kontrak yang merusak frontend aktif | R1/R5 | Direncanakan (belum diimplementasikan) | R1A: probe kontrak manual 28/28 identik; tes kontrak repo belum ada (NEW-24/NEW-38, R5). |
 | D-23 | Perubahan nama/konfigurasi jenis tagihan berlaku ke depan; arsipkan yang tidak digunakan; jangan hapus riwayat tagihan | R2 | Direncanakan (belum diimplementasikan) | NEW-22. |
 | D-24 | Audit data sebelum koreksi; koreksi eksplisit dan dapat diaudit; jangan membuat riwayat pembayaran fiktif; jangan ubah nominal historis diam-diam | R0/R2 | Direncanakan (belum diimplementasikan) | Audit data historis BLOCKED tanpa salinan produksi berizin; prosedur baca-saja di `OPERATIONS.md`. |
-| D-25 | Tahun periode 2000–2100; validasi di backend; simpan nominal tarif Flat saat tagihan diterbitkan; pembayaran memakai nominal tersimpan | R2 | Direncanakan (belum diimplementasikan) | NEW-32, NEW-33. |
-| D-26 | Validasi HTTPS, SMTP, CORS, reverse proxy, dan konfigurasi terkait; jika SMTP tidak tersedia, nonaktifkan fitur terkait secara eksplisit; prosedur pemulihan akun aman; jangan klaim email terkirim bila tidak | R1/R5 | Selesai (implementasi, menunggu verifikasi) | R1A: placeholder JWT ditolak, `JWT_EXPIRES_IN` tervalidasi, `.env` root diperbaiki; sisa (SMTP wajib/mode tanpa-email, `WEB_URL` https, CORS/TRUST_PROXY) OPEN menunggu keputusan; belum di-merge/diverifikasi sesi ini. |
+| D-25 | Tahun periode 2000–2100; validasi di backend; simpan nominal tarif Flat saat tagihan diterbitkan; pembayaran memakai nominal tersimpan | R1 (R1.8 batas tahun; snapshot Flat sudah ada) / R2 (NEW-32) | Disetujui (keputusan) | Batas tahun periode 2000–2100 diimplementasikan di R1.8 (`remediasi/r1`, berjalan, belum diverifikasi); snapshot tarif Flat sudah ada di skema; verifikasi `totalAmount` Flat terhadap snapshot saat `markPaid` (NEW-32) direncanakan R2. |
+| D-26 | Validasi HTTPS, SMTP, CORS, reverse proxy, dan konfigurasi terkait; jika SMTP tidak tersedia, nonaktifkan fitur terkait secara eksplisit; prosedur pemulihan akun aman; jangan klaim email terkirim bila tidak | R1 (R1.5) / R5 | Disetujui (keputusan) | Sebagian (placeholder JWT ditolak, `JWT_EXPIRES_IN` tervalidasi, `.env` root diperbaiki) di `remediasi/r1a`; sisa (`WEB_URL` https, `CORS_ORIGIN`, `TRUST_PROXY`, mode tanpa-email eksplisit) di R1.5 `remediasi/r1`; belum terverifikasi. |
 
-Catatan status: dari 26 keputusan, 4 berstatus **Disetujui (keputusan)** (D-04, D-16, D-18, D-20), 17 **Direncanakan (belum diimplementasikan)** (D-01, D-02, D-03, D-06, D-07, D-09, D-10, D-11, D-12, D-13, D-14, D-15, D-21, D-22, D-23, D-24, D-25), 5 **Selesai (implementasi, menunggu verifikasi)** (D-05, D-08, D-17, D-19, D-26), dan 0 **Terverifikasi**. Tidak ada keputusan yang boleh dipresentasikan sebagai fitur yang sudah tersedia.
+Catatan status: dari 26 keputusan, 9 berstatus **Disetujui (keputusan)** (D-04, D-05, D-08, D-16, D-18, D-19, D-20, D-25, D-26), 16 **Direncanakan (belum diimplementasikan)** (D-01, D-02, D-03, D-06, D-07, D-09, D-10, D-11, D-12, D-13, D-14, D-15, D-21, D-22, D-23, D-24), 1 **Selesai (implementasi, menunggu verifikasi)** (D-17), dan 0 **Terverifikasi**. Tidak ada keputusan yang boleh dipresentasikan sebagai fitur yang sudah tersedia; implementasi R1 di `remediasi/r1` belum di-merge/diverifikasi.
 
 ---
 
@@ -323,11 +323,27 @@ Laporan audit privat dan register 62 temuan tetap menjadi basis historis; status
 | Fase | Fokus |
 |---|---|
 | R0 | Pengaman sekarang tanpa kode: dokumentasi keputusan final, tracker 62 temuan, sinkronisasi PR #25/#27, integritas repositori, perlindungan data, baseline tes, dan input benchmark. |
-| R1 | Blocker rilis tanpa migrasi: R1.1 perbaikan crash API (NEW-01); R1.2 konkurensi SQLite (T1, D-05); R1.3 otorisasi tolak-standar (T2); R1.4 pemetaan galat dan log (T7, NEW-36); R1.5 validasi konfigurasi (NEW-16, NEW-49, NEW-20); R1.6a registrasi tertunda (N4); R1.7 aturan Rp0 (T6); R1.8 pengerasan log (NEW-17); R1.9 batas input (NEW-18); R1.10 dependensi (NEW-19, NEW-25); R1.11 kontrak bayar dan versi keadaan (F0, T5, R1, R2, NEW-13; bergantung port hook frontend beku). |
+| R1 | Blocker rilis tanpa migrasi (R1.1–R1.9): perbaikan crash API/body-parser; konkurensi SQLite + benchmark/SLO dan konfigurasi final; otorisasi deny-by-default + isolasi tenant + inventaris endpoint; pemetaan galat standar; validasi konfigurasi produksi; perlindungan penyalahgunaan registrasi/akun + email; audit & redaksi log; validasi input termasuk batas tahun periode 2000–2100; pemeliharaan dependensi. |
 | R2 | Financial & Data Foundation: F0, PaymentEvent, idempotensi, migrasi, rekonsiliasi, kontrak API. |
 | R3 | Identity & Access Management: multi-peran, lifecycle akun, pencabutan sesi, otorisasi penuh. |
 | R4 | Financial Workflows: kuitansi, cicilan, koreksi, penagihan, laporan, Tutup Buku. |
 | R5 | Production Readiness: acceptance test, backup/restore, load test, security re-audit, simulasi deployment. |
+
+### Rincian R1 (R1.1–R1.9) — sesuai brief pemilik 2 Januari 2027
+
+| Item | Fokus | Temuan audit terkait |
+|---|---|---|
+| R1.1 | Perbaikan crash API / body-parser | NEW-01 |
+| R1.2 | Konkurensi SQLite + benchmark/SLO, konfigurasi final (D-05: `connection_limit=1` + WAL; bukti RTBI-56) | T1 |
+| R1.3 | Otorisasi deny-by-default + isolasi tenant, inventaris endpoint/matriks (matriks peran penuh D-03 tetap R3) | T2 |
+| R1.4 | Pemetaan galat standar (termasuk konflik 409, DB lock/contention 503, DB unavailable 503) | T7, NEW-36 |
+| R1.5 | Validasi konfigurasi produksi (D-26) | NEW-16, NEW-49, NEW-20 |
+| R1.6 | Perlindungan penyalahgunaan registrasi/akun + email (N4 + throttle per penerima, validasi token sebelum hash di set-password, throttle login per akun; NEW-48 sebagian) | N4, NEW-48 (sebagian) |
+| R1.7 | Audit & redaksi log | NEW-17 |
+| R1.8 | Validasi input termasuk batas tahun periode 2000–2100 (D-25) | NEW-18, NEW-33 |
+| R1.9 | Pemeliharaan dependensi (D-19) | NEW-19, NEW-25 |
+
+Catatan: implementasi R1 berjalan di branch lokal `remediasi/r1` (turunan `remediasi/r1a` @ `910ac05`), belum di-push/di-merge/diverifikasi. Status per temuan ada di [backend-remediation-tracker.md](backend-remediation-tracker.md).
 
 ## Status otorisasi dan batas implementasi R0–R1
 

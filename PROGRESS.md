@@ -439,3 +439,9 @@ After `npm install` and `docker compose up --build`, run:
 - PR #25 direvisi 2 Januari 2027 (commit `6853b0f` di atas `a55038b`): `docs/hak-akses.md` memakai matriks D-03 dan menjawab delapan pertanyaan; `docs/rancangan-kuitansi.md` memakai persetujuan 2 Januari 2027 (D-01) dan menyelaraskan keputusan 1–10 dengan D-01/D-02/D-07/D-14/D-15; `docs/visi-saldo-kas.md` ditunda jangka panjang (D-01.10/D-16). PR #25 tetap draft.
 - PR #27 dikoreksi (commit `248c700` di atas `f7823f6`): freeze frontend `f791fb0`/`8206dcb`, status PR #25 dan keputusan 2 Januari 2027, path lokal dihapus, rujukan ke dokumen kanonik dan tracker. PR #27 tetap draft.
 - Tidak ada perubahan kode backend, skema, migrasi, atau frontend pada R0. R1 belum dimulai pada sesi ini; batas otorisasi R0–R1 tercatat di dokumen kanonik.
+
+### Tindak lanjut gate R0 (2 Januari 2027)
+
+- Penomoran R1 diselaraskan dengan brief pemilik 2 Januari 2027 (R1.1–R1.9) pada `docs/decisions/backend-remediation-final.md` dan tracker; penomoran R1A lama dihapus. Item kontrak pembayaran/versi keadaan (T5, R1, R2, NEW-13, NEW-45) dan Rp0 (T6) berada di R2; NEW-33, NEW-26, NEW-48 berstatus OPEN di R1.
+- Status D-05 (benchmark R1.2 selesai, bukti RTBI-56; keputusan teknis `connection_limit=1` + WAL; implementasi di `remediasi/r1` berjalan), D-25 (batas tahun R1.8 berjalan), D-26 (sebagian di `remediasi/r1a`, sisa di R1.5 `remediasi/r1`), D-08 dan D-19 diselaraskan menjadi "Disetujui (keputusan)" sampai implementasi R1 terverifikasi; ringkasan status 26 keputusan: 9 Disetujui / 16 Direncanakan / 1 Selesai menunggu verifikasi / 0 Terverifikasi.
+- Deskripsi PR #25 dan PR #27 diperbarui (metadata saja; tidak ada perubahan branch); semua PR tetap draft. Tidak ada perubahan kode, skema, migrasi, atau frontend.
