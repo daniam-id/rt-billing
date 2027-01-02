@@ -275,3 +275,102 @@ test('production server starts with valid no-mail configuration, warns once and 
     if (child.exitCode === null) child.kill('SIGKILL');
   }
 });
+
+test('acceptance production environment starts in no-mail mode and serves health', async () => {
+  const secret = '0123456789abcdef'.repeat(4);
+  const port = await freePort();
+  const child = spawn(process.execPath, ['--import', 'tsx', path.join(apiRoot, 'src/index.ts')], {
+    cwd: apiRoot,
+    env: {
+      ...process.env,
+      NODE_ENV: 'production',
+      PORT: String(port),
+      DATABASE_URL: process.env.DATABASE_URL!,
+      JWT_SECRET: secret,
+      CORS_ORIGIN: `http://127.0.0.1:${port}`,
+      WEB_URL: 'https://acceptance.invalid',
+      TRUST_PROXY: '0',
+      REGISTRATION_OPEN: 'false',
+      SMTP_URL: '',
+      MAIL_FROM: '',
+    },
+  });
+  children.add(child);
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', (chunk: Buffer) => { stdout += chunk.toString('utf8'); });
+  child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8'); });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`child did not start: ${stdout} ${stderr}`)), 20000);
+      const onData = () => {
+        if (stdout.includes('API server listening')) {
+          clearTimeout(timer);
+          child.stdout.off('data', onData);
+          resolve();
+        }
+      };
+      child.stdout.on('data', onData);
+      child.once('exit', (code, signal) => {
+        clearTimeout(timer);
+        reject(new Error(`child exited before ready code=${code} signal=${signal}: ${stderr}`));
+      });
+    });
+    const health = await fetch(`http://127.0.0.1:${port}/health`);
+    assert.equal(health.status, 200);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    child.kill('SIGKILL');
+    await new Promise<void>((resolve) => child.once('exit', () => resolve()));
+    const warning = '[mail] disabled: SMTP_URL not set; email-dependent features are disabled';
+    assert.equal(stderr.split(warning).length - 1, 1, stderr);
+    assert.ok(!stdout.includes(secret) && !stderr.includes(secret));
+  } finally {
+    if (child.exitCode === null) child.kill('SIGKILL');
+  }
+});
+
+test('operator-created password token recovers an account in production no-mail mode', async () => {
+  setProductionNoMail();
+  env.REGISTRATION_OPEN = false;
+  mails.length = 0;
+  const oldPassword = 'password-lama-123';
+  await prisma.user.create({
+    data: {
+      id: 'mail-recover', rtId: 'rt-mail', username: 'mail-recover-lama@contoh.id',
+      fullName: 'Admin Recover', passwordHash: await bcrypt.hash(oldPassword, 12), sessionVersion: 0,
+    },
+  });
+  const token = randomBytes(32).toString('base64url');
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: 'mail-recover' },
+      data: { username: 'mail-recover@contoh.id', passwordHash: '!', sessionVersion: { increment: 1 } },
+    }),
+    prisma.passwordToken.deleteMany({ where: { userId: 'mail-recover' } }),
+    prisma.passwordToken.create({
+      data: {
+        userId: 'mail-recover', purpose: 'password', tokenHash: sha256(token), newEmail: null,
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      },
+    }),
+  ]);
+  assert.equal((await request('/auth/login', 'POST', {
+    username: 'mail-recover@contoh.id', password: oldPassword,
+  })).status, 401);
+  assert.equal((await request('/auth/forgot-password', 'POST', { email: 'mail-recover@contoh.id' })).status, 503);
+  assert.equal(mails.length, 0);
+  assert.equal((await request('/auth/password-link', 'POST', { token })).status, 200);
+  assert.equal((await request('/auth/set-password', 'POST', { token, password: 'password-baru-456' })).status, 204);
+  assert.equal((await request('/auth/password-link', 'POST', { token })).status, 400);
+  const login = await request('/auth/login', 'POST', {
+    username: 'mail-recover@contoh.id', password: 'password-baru-456',
+  });
+  assert.equal(login.status, 200);
+  const jwt = ((await login.json()) as { data: { token: string } }).data.token;
+  assert.equal((await request('/account/email', 'POST', {
+    newEmail: 'mail-recover-baru@contoh.id', password: 'password-baru-456',
+  }, jwt)).status, 503);
+  const stored = await prisma.user.findUniqueOrThrow({ where: { id: 'mail-recover' } });
+  assert.equal(stored.sessionVersion, 2);
+  assert.equal(await prisma.passwordToken.count({ where: { userId: 'mail-recover' } }), 0);
+});
