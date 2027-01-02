@@ -11,14 +11,27 @@ export interface Mail {
 
 type MailTransport = (mail: Mail) => Promise<void>;
 
+export const MAIL_DISABLED_MESSAGE = 'Layanan email belum dikonfigurasi. Hubungi pengurus RT.';
+
 let transport: MailTransport | null = null;
 let smtp: Transporter | null = null;
 
-function defaultTransport(mail: Mail): Promise<void> {
+export function isMailDisabled(): boolean {
+  return env.NODE_ENV === 'production' && !env.SMTP_URL;
+}
+
+export function logMailConfigurationWarning(): void {
+  if (isMailDisabled()) {
+    console.warn('[mail] disabled: SMTP_URL not set; email-dependent features are disabled');
+  }
+}
+
+export function defaultTransport(mail: Mail): Promise<void> {
   if (!env.SMTP_URL) {
     if (env.NODE_ENV === 'production') {
-      console.error('[mail] not configured');
-    } else {
+      return Promise.reject(Object.assign(new Error('SMTP is not configured'), { code: 'MAIL_DISABLED' }));
+    }
+    if (env.NODE_ENV === 'development') {
       console.log(`[mail] to=${mail.to}\nSubject: ${mail.subject}\n\n${mail.text}`);
     }
     return Promise.resolve();

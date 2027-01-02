@@ -29,6 +29,7 @@ const JWT_UNIT_MS: Record<string, number> = {
   y: 31_557_600_000,
 };
 const MIN_JWT_EXPIRES_IN_MS = 1000;
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 
 function isValidJwtExpiresIn(value: string): boolean {
   if (/^\d+$/.test(value)) {
@@ -42,28 +43,89 @@ function isValidJwtExpiresIn(value: string): boolean {
   return Number.isFinite(milliseconds) && milliseconds >= MIN_JWT_EXPIRES_IN_MS;
 }
 
+interface ParsedOrigin {
+  protocol: 'http:' | 'https:';
+  hostname: string;
+  origin: string;
+}
+
+function parseOrigin(value: string): ParsedOrigin | null {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+  if (url.username || url.password) return null;
+  if (url.pathname !== '/' || url.search || url.hash) return null;
+  return { protocol: url.protocol, hostname: url.hostname.toLowerCase(), origin: url.origin };
+}
+
+function isLoopbackHost(hostname: string): boolean {
+  return LOOPBACK_HOSTS.has(hostname);
+}
+
+function normalizeCorsOrigins(raw: string | undefined, production: boolean): { value: string; error?: string } {
+  const source = raw?.trim();
+  if (!source) {
+    if (production) return { value: '', error: 'CORS_ORIGIN must be set explicitly in production' };
+    return { value: 'http://localhost:3000' };
+  }
+  const entries = source.split(',').map((entry) => entry.trim());
+  if (entries.some((entry) => entry.length === 0)) {
+    return { value: '', error: 'CORS_ORIGIN must contain a comma-separated list of origins' };
+  }
+  if (entries.some((entry) => entry.includes('*'))) {
+    return { value: '', error: 'CORS_ORIGIN must not contain a wildcard origin' };
+  }
+  const origins: string[] = [];
+  for (const entry of entries) {
+    const parsed = parseOrigin(entry);
+    if (!parsed) {
+      return {
+        value: '',
+        error: 'CORS_ORIGIN must contain valid origins without credentials, paths, query, or fragments',
+      };
+    }
+    if (production && parsed.protocol !== 'https:' && !isLoopbackHost(parsed.hostname)) {
+      return {
+        value: '',
+        error: 'CORS_ORIGIN must use https origins in production; only explicit loopback http origins are allowed locally',
+      };
+    }
+    if (!origins.includes(parsed.origin)) origins.push(parsed.origin);
+  }
+  return { value: origins.join(',') };
+}
+
+function normalizeProductionWebUrl(raw: string | undefined): { value: string; error?: string } {
+  const source = raw?.trim();
+  if (!source) return { value: '', error: 'WEB_URL is required in production as an explicit https URL' };
+  const parsed = parseOrigin(source);
+  if (!parsed || parsed.protocol !== 'https:' || isLoopbackHost(parsed.hostname)) {
+    return { value: '', error: 'WEB_URL must be an explicit https URL in production' };
+  }
+  return { value: parsed.origin };
+}
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
     PORT: z.coerce.number().int().positive().default(3001),
     DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
-    JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
+    JWT_SECRET: z.string().min(1, 'JWT_SECRET is required'),
     JWT_EXPIRES_IN: z
       .string()
       .default('24h')
       .refine(isValidJwtExpiresIn, { message: JWT_EXPIRES_IN_MESSAGE })
       .transform((value) => (/^\d+$/.test(value) ? Number(value) : value)),
-    CORS_ORIGIN: z.string().default('http://localhost:3000'),
+    CORS_ORIGIN: z.string().optional(),
     REGISTRATION_OPEN: z
       .enum(['true', 'false'])
       .default('false')
       .transform((value) => value === 'true'),
-    WEB_URL: z
-      .string()
-      .trim()
-      .min(1)
-      .default('http://localhost:3000')
-      .transform((value) => value.replace(/\/+$/, '')),
+    WEB_URL: z.string().trim().optional(),
     SMTP_URL: z
       .string()
       .optional()
@@ -75,16 +137,63 @@ const envSchema = z
       .string()
       .optional()
       .transform((value) => value?.trim() || undefined),
-    TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+    TRUST_PROXY: z.string().optional(),
   })
   .superRefine((data, ctx) => {
-    if (data.NODE_ENV === 'production' && data.JWT_SECRET === PLACEHOLDER_JWT_SECRET) {
+    const production = data.NODE_ENV === 'production';
+    if (production && data.JWT_SECRET === PLACEHOLDER_JWT_SECRET) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['JWT_SECRET'],
         message: 'JWT_SECRET must not use the .env.example placeholder value in production',
       });
+    } else if (production && data.JWT_SECRET.length < 32) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['JWT_SECRET'],
+        message: 'JWT_SECRET must be at least 32 characters in production',
+      });
+    } else if (!production && data.JWT_SECRET.length < 16) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['JWT_SECRET'],
+        message: 'JWT_SECRET must be at least 16 characters',
+      });
     }
+
+    if (production) {
+      const webUrl = normalizeProductionWebUrl(data.WEB_URL);
+      if (webUrl.error) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['WEB_URL'], message: webUrl.error });
+      }
+    } else if (data.WEB_URL !== undefined && data.WEB_URL.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['WEB_URL'],
+        message: 'WEB_URL must not be empty',
+      });
+    }
+
+    const cors = normalizeCorsOrigins(data.CORS_ORIGIN, production);
+    if (cors.error) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['CORS_ORIGIN'], message: cors.error });
+    }
+
+    const trustProxy = data.TRUST_PROXY?.trim();
+    if (production && !trustProxy) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['TRUST_PROXY'],
+        message: 'TRUST_PROXY must be set explicitly in production (0 for a direct connection, 1 behind one reverse proxy)',
+      });
+    } else if (trustProxy && (!/^\d+$/.test(trustProxy) || Number(trustProxy) > 10)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['TRUST_PROXY'],
+        message: 'TRUST_PROXY must be an integer between 0 and 10',
+      });
+    }
+
     if (data.SMTP_URL && !data.MAIL_FROM) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -92,7 +201,7 @@ const envSchema = z
         message: 'MAIL_FROM is required when SMTP_URL is set',
       });
     }
-    if (data.NODE_ENV !== 'production' || !data.REGISTRATION_OPEN) return;
+    if (!production || !data.REGISTRATION_OPEN) return;
     if (!data.SMTP_URL) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -107,13 +216,20 @@ const envSchema = z
         message: 'MAIL_FROM is required when registration is open in production',
       });
     }
-    if (!data.WEB_URL.startsWith('https://')) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['WEB_URL'],
-        message: 'WEB_URL must be an explicit https URL when registration is open in production',
-      });
-    }
+  })
+  .transform((data) => {
+    const production = data.NODE_ENV === 'production';
+    const cors = normalizeCorsOrigins(data.CORS_ORIGIN, production);
+    const trustProxy = data.TRUST_PROXY?.trim();
+    const webUrl = production
+      ? normalizeProductionWebUrl(data.WEB_URL).value
+      : (data.WEB_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
+    return {
+      ...data,
+      WEB_URL: webUrl,
+      CORS_ORIGIN: cors.value,
+      TRUST_PROXY: trustProxy ? Number(trustProxy) : 0,
+    };
   });
 
 const parsed = envSchema.safeParse(process.env);

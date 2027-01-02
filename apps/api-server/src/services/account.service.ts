@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { env } from '../config/env';
 import { emailSchema, findEmailIdentityMatches, normalizeEmail } from '../lib/identity';
-import { sendMail } from '../lib/mailer';
+import { isMailDisabled, MAIL_DISABLED_MESSAGE, sendMail } from '../lib/mailer';
 import { prisma } from '../lib/prisma';
 import { HttpError } from '../types';
 import { STARTER_BILL_TYPES } from './bill-type.service';
@@ -119,6 +119,7 @@ function sendPasswordMail(
   sendMail({
     to,
     subject,
+    purpose: kind === 'register' ? 'register' : 'password',
     text: [
       intro,
       '',
@@ -134,6 +135,7 @@ function sendEmailChangeLinkMail(to: string, rtName: string, url: string): void 
   sendMail({
     to,
     subject: `Verifikasi email baru RT-Billing untuk ${rtName}`,
+    purpose: 'email-change',
     text: [
       `Kami menerima permintaan untuk mengganti email akun RT-Billing untuk ${rtName} menjadi alamat ini.`,
       '',
@@ -149,6 +151,7 @@ function sendEmailChangeRequestNotice(to: string, rtName: string): void {
   sendMail({
     to,
     subject: `Permintaan ganti email RT-Billing untuk ${rtName}`,
+    purpose: 'email-notice',
     text: [
       `Kami menerima permintaan untuk mengganti email akun RT-Billing untuk ${rtName} ke alamat lain.`,
       '',
@@ -161,6 +164,7 @@ function sendEmailTakenNotice(to: string, rtName: string): void {
   sendMail({
     to,
     subject: 'Pemberitahuan ganti email RT-Billing',
+    purpose: 'email-taken',
     text: [
       `Seseorang mencoba mengganti email akun RT-Billing untuk ${rtName} ke alamat ini, tetapi alamat ini sudah terdaftar di RT-Billing.`,
       '',
@@ -173,6 +177,7 @@ function sendEmailChangedNotice(to: string, rtName: string, newEmail: string): v
   sendMail({
     to,
     subject: `Email RT-Billing untuk ${rtName} telah diganti`,
+    purpose: 'email-changed',
     text: [
       `Email akun RT-Billing untuk ${rtName} telah diganti menjadi ${newEmail}.`,
       '',
@@ -252,6 +257,9 @@ export async function register(input: RegisterInput): Promise<void> {
 }
 
 export async function requestPasswordLink(email: string): Promise<void> {
+  if (isMailDisabled()) {
+    throw new HttpError(503, MAIL_DISABLED_MESSAGE);
+  }
   const outcome = await accountTransaction(async (tx) => {
     const matches = await findEmailIdentityMatches(tx, email);
     if (matches.length !== 1) return null;
@@ -301,6 +309,9 @@ export async function requestEmailChange(
   newEmail: string,
   password: string
 ): Promise<void> {
+  if (isMailDisabled()) {
+    throw new HttpError(503, MAIL_DISABLED_MESSAGE);
+  }
   const parsedEmail = emailSchema.parse(newEmail);
   const user = await prisma.user.findUnique({
     where: { id: userId },
