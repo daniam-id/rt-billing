@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -16,11 +17,27 @@ import billTypeRoutes from './routes/bill-types';
 import rtRoutes from './routes/rt';
 import { prisma } from './lib/prisma';
 
+const PRODUCTION_ACCESS_LOG_FORMAT =
+  ':remote-addr - :remote-user [:date[clf]] ":method :url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent" requestId=:request-id';
+const DEVELOPMENT_ACCESS_LOG_FORMAT =
+  ':method :url :status :response-time ms - :res[content-length] requestId=:request-id';
+
+morgan.token('request-id', (_req, res) => {
+  const locals = (res as { locals?: { requestId?: unknown } }).locals;
+  return typeof locals?.requestId === 'string' ? locals.requestId : '-';
+});
+
 export function createApp(options: { rateLimits?: Partial<RateLimits> } = {}) {
   const app = express();
   app.set('trust proxy', env.TRUST_PROXY);
   const limiters = createRateLimiters(options.rateLimits);
 
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    const requestId = randomUUID();
+    res.locals.requestId = requestId;
+    res.setHeader('X-Request-Id', requestId);
+    next();
+  });
   app.use(helmet());
   app.use(
     cors({
@@ -29,14 +46,22 @@ export function createApp(options: { rateLimits?: Partial<RateLimits> } = {}) {
     })
   );
   app.use(express.json({ limit: '1mb' }));
-  if (env.NODE_ENV !== 'test') app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
+  if (env.NODE_ENV !== 'test') {
+    app.use(morgan(env.NODE_ENV === 'production' ? PRODUCTION_ACCESS_LOG_FORMAT : DEVELOPMENT_ACCESS_LOG_FORMAT));
+  }
 
   app.get('/health', async (_req: Request, res: Response) => {
     try {
       await prisma.user.count();
       res.json(ok({ status: 'ok', timestamp: new Date().toISOString() }));
     } catch (error) {
-      console.error('[readiness]', { name: error instanceof Error ? error.name : 'UnknownError' });
+      const code = typeof error === 'object' && error !== null && 'code' in error &&
+        typeof (error as { code?: unknown }).code === 'string' ? (error as { code: string }).code : undefined;
+      console.error('[readiness]', {
+        name: error instanceof Error ? error.name : 'UnknownError',
+        code,
+        requestId: res.locals.requestId,
+      });
       res.status(503).json({ ok: false, error: 'Database unavailable' });
     }
   });

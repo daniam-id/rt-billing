@@ -4,7 +4,8 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { env } from '../config/env';
 import { emailSchema, findEmailIdentityMatches, normalizeEmail } from '../lib/identity';
-import { sendMail } from '../lib/mailer';
+import { isMailDisabled, MAIL_DISABLED_MESSAGE, sendMail } from '../lib/mailer';
+import { tryConsumeMailQuota } from '../lib/mail-throttle';
 import { prisma } from '../lib/prisma';
 import { HttpError } from '../types';
 import { STARTER_BILL_TYPES } from './bill-type.service';
@@ -79,6 +80,10 @@ function isEmailAddress(value: string): boolean {
   return emailSchema.safeParse(value).success;
 }
 
+function logMailSuppressed(purpose: string): void {
+  console.warn('[mail] suppressed', { purpose, reason: 'recipient-limit' });
+}
+
 export async function issueLink(
   tx: Prisma.TransactionClient,
   userId: string,
@@ -119,6 +124,7 @@ function sendPasswordMail(
   sendMail({
     to,
     subject,
+    purpose: kind === 'register' ? 'register' : 'password',
     text: [
       intro,
       '',
@@ -134,6 +140,7 @@ function sendEmailChangeLinkMail(to: string, rtName: string, url: string): void 
   sendMail({
     to,
     subject: `Verifikasi email baru RT-Billing untuk ${rtName}`,
+    purpose: 'email-change',
     text: [
       `Kami menerima permintaan untuk mengganti email akun RT-Billing untuk ${rtName} menjadi alamat ini.`,
       '',
@@ -149,6 +156,7 @@ function sendEmailChangeRequestNotice(to: string, rtName: string): void {
   sendMail({
     to,
     subject: `Permintaan ganti email RT-Billing untuk ${rtName}`,
+    purpose: 'email-notice',
     text: [
       `Kami menerima permintaan untuk mengganti email akun RT-Billing untuk ${rtName} ke alamat lain.`,
       '',
@@ -161,6 +169,7 @@ function sendEmailTakenNotice(to: string, rtName: string): void {
   sendMail({
     to,
     subject: 'Pemberitahuan ganti email RT-Billing',
+    purpose: 'email-taken',
     text: [
       `Seseorang mencoba mengganti email akun RT-Billing untuk ${rtName} ke alamat ini, tetapi alamat ini sudah terdaftar di RT-Billing.`,
       '',
@@ -173,6 +182,7 @@ function sendEmailChangedNotice(to: string, rtName: string, newEmail: string): v
   sendMail({
     to,
     subject: `Email RT-Billing untuk ${rtName} telah diganti`,
+    purpose: 'email-changed',
     text: [
       `Email akun RT-Billing untuk ${rtName} telah diganti menjadi ${newEmail}.`,
       '',
@@ -218,13 +228,8 @@ export async function handleExistingRegistration(
     if (matches.length !== 1 || matches[0].id !== user.id) return null;
     const current = matches[0];
     if (current.passwordHash === null) {
-      await tx.user.update({ where: { id: current.id }, data: { fullName: input.name } });
-      await tx.rt.update({
-        where: { id: current.rtId },
-        data: { name: input.rtName, whatsapp: input.whatsapp ?? null },
-      });
       const url = await issueLink(tx, current.id, 'password', DAY_MS);
-      return { username: current.username, rtName: input.rtName, url, ttlMs: DAY_MS, kind: 'register' as const };
+      return { username: current.username, rtName: current.rt.name, url, ttlMs: DAY_MS, kind: 'register' as const };
     }
     const url = await issueLink(tx, current.id, 'password', HOUR_MS);
     return { username: current.username, rtName: current.rt.name, url, ttlMs: HOUR_MS, kind: 'reset' as const };
@@ -235,6 +240,10 @@ export async function handleExistingRegistration(
 
 export async function register(input: RegisterInput): Promise<void> {
   const parsed = registerSchema.parse(input);
+  if (!tryConsumeMailQuota(parsed.email)) {
+    logMailSuppressed('register');
+    return;
+  }
   const matches = await findEmailIdentityMatches(prisma, parsed.email);
   if (matches.length > 1) return;
   if (matches.length === 1) {
@@ -257,6 +266,13 @@ export async function register(input: RegisterInput): Promise<void> {
 }
 
 export async function requestPasswordLink(email: string): Promise<void> {
+  if (isMailDisabled()) {
+    throw new HttpError(503, MAIL_DISABLED_MESSAGE);
+  }
+  if (!tryConsumeMailQuota(email)) {
+    logMailSuppressed('password');
+    return;
+  }
   const outcome = await accountTransaction(async (tx) => {
     const matches = await findEmailIdentityMatches(tx, email);
     if (matches.length !== 1) return null;
@@ -306,6 +322,9 @@ export async function requestEmailChange(
   newEmail: string,
   password: string
 ): Promise<void> {
+  if (isMailDisabled()) {
+    throw new HttpError(503, MAIL_DISABLED_MESSAGE);
+  }
   const parsedEmail = emailSchema.parse(newEmail);
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -321,7 +340,19 @@ export async function requestEmailChange(
   if (parsedEmail === normalizeEmail(user.username)) {
     throw new HttpError(400, 'Email baru sama dengan email sekarang');
   }
+  if (!tryConsumeMailQuota(parsedEmail)) {
+    logMailSuppressed('email-change');
+    return;
+  }
   const oldEmail = isEmailAddress(user.username) ? user.username : null;
+  const notifyOldEmail = () => {
+    if (!oldEmail) return;
+    if (tryConsumeMailQuota(oldEmail)) {
+      sendEmailChangeRequestNotice(oldEmail, user.rt.name);
+    } else {
+      logMailSuppressed('email-notice');
+    }
+  };
   const outcome = await accountTransaction(async (tx) => {
     const taken = await findEmailIdentityMatches(tx, parsedEmail);
     if (taken.length > 0) return { taken: true as const };
@@ -330,17 +361,29 @@ export async function requestEmailChange(
   });
   if (outcome.taken) {
     sendEmailTakenNotice(parsedEmail, user.rt.name);
-    if (oldEmail) sendEmailChangeRequestNotice(oldEmail, user.rt.name);
+    notifyOldEmail();
     return;
   }
   sendEmailChangeLinkMail(parsedEmail, user.rt.name, outcome.url);
-  if (oldEmail) sendEmailChangeRequestNotice(oldEmail, user.rt.name);
+  notifyOldEmail();
 }
 
 export async function setPassword(token: string, password: string): Promise<void> {
   const parsed = passwordSchema.parse(password);
-  const passwordHash = await bcrypt.hash(parsed, 12);
   const tokenHash = hashToken(token);
+  const precheck = await prisma.passwordToken.findUnique({ where: { tokenHash } });
+  if (!precheck || precheck.expiresAt.getTime() <= Date.now() ||
+      (precheck.purpose !== 'password' && precheck.purpose !== 'email') ||
+      (precheck.purpose === 'email' && !precheck.newEmail)) {
+    throw new HttpError(400, 'Link tidak berlaku atau sudah dipakai');
+  }
+  if (precheck.purpose === 'email') {
+    const matches = await findEmailIdentityMatches(prisma, precheck.newEmail!);
+    if (matches.some((match) => match.id !== precheck.userId)) {
+      throw new HttpError(400, 'Link tidak berlaku atau sudah dipakai');
+    }
+  }
+  const passwordHash = await bcrypt.hash(parsed, 12);
   const completed = await accountTransaction(async (tx) => {
     const record = await tx.passwordToken.findUnique({
       where: { tokenHash },
@@ -385,6 +428,10 @@ export async function setPassword(token: string, password: string): Promise<void
       : null;
   });
   if (completed && isEmailAddress(completed.oldUsername)) {
-    sendEmailChangedNotice(completed.oldUsername, completed.rtName, completed.newEmail);
+    if (tryConsumeMailQuota(completed.oldUsername)) {
+      sendEmailChangedNotice(completed.oldUsername, completed.rtName, completed.newEmail);
+    } else {
+      logMailSuppressed('email-changed');
+    }
   }
 }

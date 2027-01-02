@@ -430,3 +430,35 @@ After `npm install` and `docker compose up --build`, run:
 - Halaman 404 berbahasa Indonesia; nginx kini menyajikan `404.html`.
 - Tes `motion-lenis.spec.ts:218` dan `:468` stabil. Penyebabnya helper `openLanding`: `h1` adalah HTML statis, jadi tes menggulir sebelum hidrasi. Helper kini menunggu hidrasi; asersi dan kode produk tidak berubah.
 - `scripts/audit-rates.py` mendaftar tarif dan tagihan yang mungkin terdampak bug `55.000`, hanya-baca. Prosedur ada di `OPERATIONS.md`. Belum dijalankan pada data produksi.
+
+## 2027-01-01 — Remediasi backend R1A
+
+- Pemetaan error: body permintaan tidak valid dan database tidak tersedia kini dijawab dengan amplop aman 400/413/415/503; setiap respons membawa `X-Request-Id`.
+- Serialisasi SQLite: Prisma memakai satu koneksi untuk URL `file:`; pembayaran bersamaan (16 dan 64 permintaan) selesai cepat dengan total sesuai.
+- Otorisasi tulis: seluruh route tulis mewajibkan peran admin; ubah email mandiri dan route auth tetap tersedia; tes struktur memastikan tidak ada route tulis tanpa penjaga.
+- Pendaftaran tertunda: mendaftar ulang akun yang belum aktif mempertahankan data pengurus dan RT tersimpan, hanya memutar tautan.
+- Batas input: field warga dan catatan meter dibatasi panjangnya; nama kosong-spasi dan karakter kontrol ditolak; baris lama tetap terbaca.
+- Validasi konfigurasi: pencarian `.env` root diperbaiki, `JWT_EXPIRES_IN` divalidasi saat mulai, dan produksi menolak placeholder `JWT_SECRET` dari `.env.example`.
+- Redaksi log: morgan 1.12.1 meng-escape header log akses; log kegagalan mail tidak memuat penerima, subjek, token, atau pesan error mentah.
+- Patch dependensi: body-parser 1.20.9 dan morgan 1.12.1, lockfile diperbarui.
+- Verifikasi: API 111/111 lulus; typecheck, lint, dan build API serta typecheck dan lint root lulus. Frontend tidak berubah.
+
+## 2027-01-02 — Remediasi backend R1
+
+- SQLite: mode jurnal WAL diaktifkan dan diverifikasi saat startup (gagal sebelum listen bila bukan `wal`) bersama `connection_limit=1`; prosedur backup/restore WAL dicatat di `OPERATIONS.md`.
+- Otorisasi dan isolasi: matriks otorisasi lengkap di `docs/remediation/authorization-matrix.md`; tes inventaris route mencocokkan kebijakan terdokumentasi dan seluruh route tulis berpenjaga admin; tes isolasi lintas-RT mencakup semua endpoint sumber daya dengan 404 yang sama untuk ID RT lain maupun ID tidak ada.
+- Error dan log: pemetaan 400/409/413/415/503/500 diuji untuk konflik dan kontensi database; log error tidak memuat pesan mentah, parameter, atau PII; log akses membawa `requestId`; inventaris di `docs/remediation/logging-audit.md`.
+- Konfigurasi produksi: `JWT_SECRET` minimal 32 karakter bukan placeholder, `WEB_URL` https eksplisit, `CORS_ORIGIN` eksplisit tanpa wildcard, `TRUST_PROXY` eksplisit 0–10; mode tanpa-email eksplisit dengan peringatan startup dan jawaban 503 pada lupa password/ganti email sebelum token dibuat; `docker-compose.yml`, `.env.example`, dan `scripts/acceptance.mjs` disesuaikan.
+- Penyalahgunaan akun dan email: throttle email per penerima 3/jam, pra-validasi token sebelum bcrypt di set-password, dan limiter login per akun 20/15 menit di samping limiter per IP; tradeoff dicatat di `docs/remediation/security-hardening-notes.md`.
+- Validasi input: periode dibatasi 2000–2100 di seluruh endpoint, batas panjang token/id/username/password, dan `overdueCutoff` aman untuk tahun di bawah 100.
+- Dependensi: `npm audit` 26 → 17 temuan (produksi 11 → 7); pembaruan terisolasi untuk tooling ESLint API, express/qs/proxy-addr, semver, dan nodemailer 11.4.1; rincian di `docs/remediation/dependency-audit.md`.
+- Verifikasi: API 142/142 lulus; typecheck, lint, dan build API serta typecheck dan lint root lulus; tes Python 4/4 lulus. Frontend dan skema Prisma tidak berubah.
+
+### Perbaikan temuan review gate R1
+
+- `scripts/acceptance.mjs` memakai `WEB_URL=https://acceptance.invalid` (hanya muncul di tautan email; acceptance tidak mengirim email) dan contoh Compose lokal di `OPERATIONS.md` memakai origin https non-loopback. Validasi produksi menormalkan titik di akhir hostname dan menolak loopback `127.0.0.0/8`, `localhost.`, serta alamat unspecified `0.0.0.0`/`[::]` untuk `WEB_URL`.
+- Prosedur pemulihan manual tanpa SMTP di `OPERATIONS.md`: operator membuat satu baris `PasswordToken` sekali pakai langsung (sha256 dari token acak 32 byte, berlaku 1 jam) dan memberikan tautan `<WEB_URL>/buat-password/#token=...`; `password-link`/`set-password` tetap bekerja tanpa SMTP, sedangkan `forgot-password`/`account/email` tetap 503. Instruksi Ganti email dikualifikasi hanya saat SMTP aktif.
+- Throttle email dibatasi 10.000 penerima (prune entri kedaluwarsa lalu eviksi penerima paling lama tidak dicoba); kunci limiter login per akun menjadi sha256 dari username ternormalisasi maksimal 254 karakter. Tradeoff pembakaran kuota penerima oleh penyerang distributed-IP dan batas memori single-process dicatat di `docs/remediation/security-hardening-notes.md`.
+- Pemetaan kontensi `P2010` SQLite mencakup kode hasil BUSY/LOCKED utama 5/6 beserta varian extended (261, 262, 517, 518, 773); tes child-process memastikan startup gagal (database rusak, tidak dapat dibuka, read-only) keluar dengan kode 1 tanpa membocorkan path database atau secret. Lampiran audit dependensi lengkap (99 advisory, 17 paket) ditambahkan di `docs/remediation/dependency-audit.md`.
+- Pratinjau email konsol non-produksi kembali dicetak pada `development` dan `test` (sebelumnya hanya `development`) agar fixture e2e onboarding lokal yang menjalankan API dengan `NODE_ENV=test` dapat membaca tautan; produksi tanpa SMTP tetap menolak dengan `MAIL_DISABLED` dan tidak mencetak isi email. Dokumentasi logging, operasi, dan hardening disesuaikan.
+- Verifikasi: API 154/154 lulus; typecheck, lint, dan build API serta typecheck dan lint root lulus; tes Python 4/4 lulus; e2e onboarding admin-web 2/2 lulus (Chromium terpasang via `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`); startup produksi `dist/index.js` dengan env acceptance (WEB_URL https non-loopback, CORS loopback http, TRUST_PROXY 0, tanpa SMTP) melayani `/health` 200 dengan satu peringatan no-mail. Frontend dan skema Prisma tidak berubah.

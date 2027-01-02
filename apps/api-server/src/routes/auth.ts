@@ -9,14 +9,14 @@ import { HttpError, ok } from '../types';
 import type { RateLimiters } from '../lib/rate-limits';
 
 const loginSchema = z.object({
-  username: z.string().min(1, 'Email atau nama pengguna wajib diisi'),
-  password: z.string().min(1, 'Password wajib diisi'),
+  username: z.string().min(1, 'Email atau nama pengguna wajib diisi').max(254, 'Email atau nama pengguna maksimal 254 karakter'),
+  password: z.string().min(1, 'Password wajib diisi').max(200, 'Password maksimal 200 karakter'),
 });
 
 const forgotPasswordSchema = z.object({ email: emailSchema });
-const tokenSchema = z.object({ token: z.string().min(1, 'Token wajib diisi') });
+const tokenSchema = z.object({ token: z.string().min(1, 'Token wajib diisi').max(256, 'Token tidak valid') });
 const setPasswordSchema = z.object({
-  token: z.string().min(1, 'Token wajib diisi'),
+  token: z.string().min(1, 'Token wajib diisi').max(256, 'Token tidak valid'),
   password: accountService.passwordSchema,
 });
 
@@ -40,6 +40,7 @@ export function createAuthRouter(limiters: RateLimiters): Router {
   router.post(
     '/login',
     limiters.login,
+    limiters.loginAccount,
     validate(loginSchema, 'body'),
     async (req: Request, res: Response, next: NextFunction) => {
       try {

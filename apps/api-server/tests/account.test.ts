@@ -12,6 +12,7 @@ let prisma: typeof import('../src/lib/prisma').prisma;
 let env: typeof import('../src/config/env').env;
 let createApp: typeof import('../src/app').createApp;
 let setMailTransport: typeof import('../src/lib/mailer').setMailTransport;
+let resetMailThrottle: typeof import('../src/lib/mail-throttle').resetMailThrottle;
 let accountService: typeof import('../src/services/account.service');
 let server: Server;
 let base: string;
@@ -100,6 +101,7 @@ before(async () => {
   ({ env } = await import('../src/config/env'));
   ({ createApp } = await import('../src/app'));
   ({ setMailTransport } = await import('../src/lib/mailer'));
+  ({ resetMailThrottle } = await import('../src/lib/mail-throttle'));
   accountService = await import('../src/services/account.service');
   env.REGISTRATION_OPEN = true;
   setMailTransport(captureMail);
@@ -110,6 +112,7 @@ before(async () => {
 
 beforeEach(() => {
   mails.length = 0;
+  resetMailThrottle();
 });
 
 after(async () => {
@@ -304,9 +307,9 @@ test('legacy mixed-case email is reused by registration and reset without duplic
   assert.equal(await prisma.rt.count(), rtCountBefore);
   assert.equal(await prisma.user.count({ where: { username: 'tertundadaftar@contoh.id' } }), 0);
   const afterPending = await prisma.user.findUniqueOrThrow({ where: { id: pending.id }, include: { rt: true } });
-  assert.equal(afterPending.fullName, 'Nama Diperbarui');
-  assert.equal(afterPending.rt.name, 'RT Diperbarui');
-  assert.equal(afterPending.rt.whatsapp, '0812345678');
+  assert.equal(afterPending.fullName, 'Tertunda Asli');
+  assert.equal(afterPending.rt.name, 'RT Lama Tertunda');
+  assert.equal(afterPending.rt.whatsapp, null);
   assert.equal(mails.length, 1);
   assert.equal(mails[0].to, 'TertundaDaftar@Contoh.id');
   const registerToken = linkFrom(mails[0]);
@@ -499,7 +502,7 @@ test('inspecting a link repeatedly does not consume it', async () => {
   assert.equal((await request('/auth/password-link', 'POST', { token })).status, 400);
 });
 
-test('registering again before activation replaces details and the old link', async () => {
+test('registering again before activation keeps stored details and replaces the old link', async () => {
   const first = await registerAndLink('ulang@contoh.id', {
     name: 'Nama Lama',
     rtName: 'RT Lama',
@@ -522,9 +525,9 @@ test('registering again before activation replaces details and the old link', as
   });
   assert.equal(updated.id, user.id);
   assert.equal(updated.rtId, user.rtId);
-  assert.equal(updated.fullName, 'Nama Baru');
-  assert.equal(updated.rt.name, 'RT Baru');
-  assert.equal(updated.rt.whatsapp, '0822222222');
+  assert.equal(updated.fullName, 'Nama Lama');
+  assert.equal(updated.rt.name, 'RT Lama');
+  assert.equal(updated.rt.whatsapp, '0811111111');
   assert.equal(await prisma.passwordToken.count({ where: { userId: user.id } }), 1);
 
   assert.equal((await request('/auth/set-password', 'POST', { token: first.token, password: 'password-baru-123' })).status, 400);

@@ -9,13 +9,14 @@ services:
       NODE_ENV: production
       PORT: 3001
       DATABASE_URL: file:/data/rtbilling.db
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET to a private signing key of at least 16 characters}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET to a private signing key of at least 32 characters}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-24h}
-      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN to the explicit public web origin (comma-separated origins)}
       REGISTRATION_OPEN: ${REGISTRATION_OPEN:-false}
-      WEB_URL: ${WEB_URL:-http://localhost:3000}
+      WEB_URL: ${WEB_URL:?Set WEB_URL to the explicit public https web URL}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      # Number of reverse-proxy hops: 0 = direct connection, 1 = behind one host reverse proxy.
       TRUST_PROXY: ${TRUST_PROXY:-0}
     volumes:
       - sqlite-data:/data
