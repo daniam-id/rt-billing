@@ -89,6 +89,7 @@ test('production morgan access logs escape Unicode line separators and quotes in
     env: {
       ...process.env,
       NODE_ENV: 'production',
+      JWT_SECRET: 'synthetic-production-signing-key-123456',
       REGISTRATION_OPEN: 'false',
       WEB_URL: 'https://app.example.test',
       CORS_ORIGIN: 'https://app.example.test',
