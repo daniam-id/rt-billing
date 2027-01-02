@@ -31,9 +31,7 @@ export function defaultTransport(mail: Mail): Promise<void> {
     if (env.NODE_ENV === 'production') {
       return Promise.reject(Object.assign(new Error('SMTP is not configured'), { code: 'MAIL_DISABLED' }));
     }
-    if (env.NODE_ENV === 'development') {
-      console.log(`[mail] to=${mail.to}\nSubject: ${mail.subject}\n\n${mail.text}`);
-    }
+    console.log(`[mail] to=${mail.to}\nSubject: ${mail.subject}\n\n${mail.text}`);
     return Promise.resolve();
   }
   smtp ??= nodemailer.createTransport(env.SMTP_URL);

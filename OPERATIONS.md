@@ -19,7 +19,7 @@ DEMO_SEED=true DEMO_SEED_PASSWORD='synthetic-password-min-12-chars' npx prisma d
 
 Seed creates synthetic households (SYN-*), `demo-admin`, and default bill types only when explicitly opted in outside production. Choose a private demo password; no shared default password is installed. Replaying seed never overwrites edited users, households or tariffs. Startup only runs migrations, never seed. Production account provisioning is a separate authorized operation.
 
-For local self-registration, set `REGISTRATION_OPEN=true` and `WEB_URL=http://localhost:3000`, and leave `SMTP_URL` unset so the API prints the password link to its console (development only). `REGISTRATION_OPEN` defaults to `false`.
+For local self-registration, set `REGISTRATION_OPEN=true` and `WEB_URL=http://localhost:3000`, and leave `SMTP_URL` unset so the API prints the password link to its console (non-production only: `development` and `test`). `REGISTRATION_OPEN` defaults to `false`.
 
 ## Production configuration (D-26)
 
@@ -43,7 +43,7 @@ The API validates its configuration at startup and refuses to start with invalid
 - `POST /api/v1/auth/forgot-password` and `POST /api/v1/account/email` answer `503` with `Layanan email belum dikonfigurasi. Hubungi pengurus RT.` before creating or changing any token, password, or account state.
 - `POST /api/v1/auth/register` remains gated by `REGISTRATION_OPEN`, which cannot be enabled in production without SMTP.
 - `POST /api/v1/auth/password-link` and `POST /api/v1/auth/set-password` keep working for tokens that already exist.
-- The mail transport throws instead of silently succeeding, and the API never claims an email was sent when email is disabled. Non-production without SMTP prints the mail text to the console in `development` only; in `test` nothing is printed.
+- The mail transport throws instead of silently succeeding, and the API never claims an email was sent when email is disabled. Non-production without SMTP prints the mail text to the console in `development` and `test` (the onboarding e2e fixture runs with `NODE_ENV=test` and reads the preview from the API log); `production` never prints mail text and rejects with `MAIL_DISABLED`.
 
 **Account recovery procedure.** With SMTP configured, use **Lupa password** (a 1-hour link for an active account, 24 hours for a pending registration) or **Ganti email** in Pengaturan RT (current password required; the old address is notified). Without SMTP, email recovery is unavailable by design (`forgot-password` and `account/email` answer 503); use the manual operator procedure under "Multi-RT upgrade and account recovery" below, including its no-SMTP token step, and record the out-of-band identity check. In-app admin recovery (account management and role administration) requires schema and API changes and is deferred to R3; do not claim an email was sent when no-mail mode is active.
 
@@ -57,7 +57,7 @@ New environment variables:
 |----------|---------|---------|
 | `REGISTRATION_OPEN` | `false` | Allow public self-registration; only `true`/`false` |
 | `WEB_URL` | `http://localhost:3000` (non-production) | Public web origin used in email links; production requires an explicit `https://` origin (see Production configuration) |
-| `SMTP_URL` | unset | SMTP connection URL; when unset, development prints mail text to the API console and production runs in explicit no-mail mode |
+| `SMTP_URL` | unset | SMTP connection URL; when unset, non-production (`development`/`test`) prints mail text to the API console and production runs in explicit no-mail mode |
 | `MAIL_FROM` | unset | Sender address for SMTP mail |
 | `TRUST_PROXY` | `0` (non-production) | Express `trust proxy` hop count (0..10) for per-IP rate limits behind a reverse proxy; production requires it explicitly |
 

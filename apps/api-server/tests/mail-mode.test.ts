@@ -187,21 +187,29 @@ test('production with SMTP keeps 202 responses and sends mail', async () => {
   assert.ok(mails.some((mail) => mail.to === 'mail-smtp@contoh.id'));
 });
 
-test('defaultTransport fails closed in production, stays silent in test and previews only in development', async () => {
+test('defaultTransport fails closed in production and previews mail in test and development', async () => {
   const mail = { to: 'rahasia@contoh.id', subject: 'Subjek Rahasia', text: 'token RAHASIA-123', purpose: 'password' };
   setProductionNoMail();
-  await assert.rejects(mailer.defaultTransport(mail), { code: 'MAIL_DISABLED' });
+  const prodRun = await captureLogs(async () => {
+    try {
+      await mailer.defaultTransport(mail);
+      return undefined;
+    } catch (error) {
+      return error as { code?: string };
+    }
+  });
+  assert.equal(prodRun.result?.code, 'MAIL_DISABLED');
+  assert.deepEqual(prodRun.logs, [], 'production must never print the preview');
 
-  env.NODE_ENV = 'test';
-  env.SMTP_URL = undefined;
-  const testRun = await captureLogs(() => mailer.defaultTransport(mail));
-  assert.deepEqual(testRun.logs, []);
-
-  env.NODE_ENV = 'development';
-  const devRun = await captureLogs(() => mailer.defaultTransport(mail));
-  const devLog = devRun.logs.join('\n');
-  assert.ok(devLog.includes('[mail] to=rahasia@contoh.id'), devLog);
-  assert.ok(devLog.includes('RAHASIA-123'), devLog);
+  for (const mode of ['test', 'development'] as const) {
+    env.NODE_ENV = mode;
+    env.SMTP_URL = undefined;
+    const run = await captureLogs(() => mailer.defaultTransport(mail));
+    const log = run.logs.join('\n');
+    assert.ok(log.includes('[mail] to=rahasia@contoh.id'), `${mode}: ${log}`);
+    assert.ok(log.includes('Subject: Subjek Rahasia'), `${mode}: ${log}`);
+    assert.ok(log.includes('RAHASIA-123'), `${mode}: ${log}`);
+  }
 });
 
 test('startup warning appears once only in production without SMTP', async () => {
@@ -373,4 +381,66 @@ test('operator-created password token recovers an account in production no-mail 
   const stored = await prisma.user.findUniqueOrThrow({ where: { id: 'mail-recover' } });
   assert.equal(stored.sessionVersion, 2);
   assert.equal(await prisma.passwordToken.count({ where: { userId: 'mail-recover' } }), 0);
+});
+
+test('test-mode API prints the onboarding mail preview for registration', async () => {
+  const port = await freePort();
+  const secret = 'synthetic-test-signing-key-only';
+  const child = spawn(process.execPath, ['--import', 'tsx', path.join(apiRoot, 'src/index.ts')], {
+    cwd: apiRoot,
+    env: {
+      PATH: process.env.PATH,
+      HOME: process.env.HOME,
+      NODE_ENV: 'test',
+      PORT: String(port),
+      DATABASE_URL: process.env.DATABASE_URL!,
+      JWT_SECRET: secret,
+      JWT_EXPIRES_IN: '1h',
+      CORS_ORIGIN: `http://127.0.0.1:${port}`,
+      WEB_URL: `http://127.0.0.1:${port}`,
+      REGISTRATION_OPEN: 'true',
+      SMTP_URL: '',
+      MAIL_FROM: '',
+      TRUST_PROXY: '0',
+    },
+  });
+  children.add(child);
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', (chunk: Buffer) => { stdout += chunk.toString('utf8'); });
+  child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8'); });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`child did not start: ${stdout} ${stderr}`)), 20000);
+      const onData = () => {
+        if (stdout.includes('API server listening')) {
+          clearTimeout(timer);
+          child.stdout.off('data', onData);
+          resolve();
+        }
+      };
+      child.stdout.on('data', onData);
+      child.once('exit', (code, signal) => {
+        clearTimeout(timer);
+        reject(new Error(`child exited before ready code=${code} signal=${signal}: ${stderr}`));
+      });
+    });
+    const email = 'onboarding-e2e@contoh.id';
+    const response = await fetch(`http://127.0.0.1:${port}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Pemilik Baru', rtName: 'RT Onboarding', email }),
+    });
+    assert.equal(response.status, 202);
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline && !stdout.includes(`[mail] to=${email}`)) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    assert.ok(stdout.includes(`[mail] to=${email}`), stdout);
+    assert.ok(stdout.includes('Subject: Buat password RT-Billing untuk RT Onboarding'), stdout);
+    assert.ok(stdout.includes('/buat-password/#token='), stdout);
+    assert.ok(!stdout.includes(secret) && !stderr.includes(secret));
+  } finally {
+    if (child.exitCode === null) child.kill('SIGKILL');
+  }
 });
