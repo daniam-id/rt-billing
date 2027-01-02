@@ -17,6 +17,7 @@ const DATABASE_UNAVAILABLE_CODES = new Set([
   'P1000', 'P1001', 'P1002', 'P1003', 'P1011', 'P1017', 'P2021', 'P2022', 'P2024',
 ]);
 const DATABASE_CONTENTION_CODES = new Set(['P1008', 'P2028', 'P2034']);
+const SQLITE_CONTENTION_PRIMARY_CODES = new Set([5, 6]);
 const DATABASE_UNAVAILABLE_MESSAGE = 'Layanan database sedang tidak tersedia. Coba lagi sebentar lagi';
 const DATABASE_CONTENTION_MESSAGE = 'Server sedang sibuk. Coba lagi sebentar lagi';
 
@@ -55,6 +56,14 @@ function prismaErrorCode(err: unknown): string | undefined {
   if (err instanceof Prisma.PrismaClientKnownRequestError) return err.code;
   if (err instanceof Prisma.PrismaClientInitializationError) return err.errorCode ?? 'INITIALIZATION';
   return undefined;
+}
+
+function isSqliteContention(err: Prisma.PrismaClientKnownRequestError): boolean {
+  const resultCode = err.meta?.code;
+  if (typeof resultCode !== 'string' && typeof resultCode !== 'number') return false;
+  const parsed = Number(resultCode);
+  if (!Number.isInteger(parsed) || parsed < 0) return false;
+  return SQLITE_CONTENTION_PRIMARY_CODES.has(parsed & 0xff);
 }
 
 function errorCodeOf(err: unknown): string | undefined {
@@ -110,7 +119,7 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
       res.status(409).json({ ok: false, error: 'Data tidak dapat dihapus karena sudah memiliki tagihan' });
       return;
     }
-    if (DATABASE_CONTENTION_CODES.has(err.code) || (err.code === 'P2010' && err.meta?.code === '5')) {
+    if (DATABASE_CONTENTION_CODES.has(err.code) || (err.code === 'P2010' && isSqliteContention(err))) {
       console.warn('[database-contention]', { name: err.name, code: err.code, requestId });
       res.status(503).json({ ok: false, error: DATABASE_CONTENTION_MESSAGE });
       return;

@@ -379,3 +379,36 @@ test('generic unexpected errors log name, code and request id without the raw me
   assert.equal(result.logs[0].split('\n').length, 1, 'log must stay on one line');
   assert.ok(!JSON.stringify(result.body).includes('unexpected internal failure'));
 });
+
+test('SQLite busy and locked P2010 result codes map to 503 contention while other P2010 codes stay 500', () => {
+  for (const resultCode of ['5', '6', '261', '517', 5, 6, 261, 517, '262', '518', '773']) {
+    const error = new Prisma.PrismaClientKnownRequestError('raw sqlite detail', {
+      code: 'P2010', clientVersion: '5.22.0', meta: { code: resultCode, message: 'database is locked' },
+    });
+    const result = invokeErrorHandler(error, 'req-busy');
+    assert.equal(result.status, 503, String(resultCode));
+    assert.deepEqual(result.body, { ok: false, error: 'Server sedang sibuk. Coba lagi sebentar lagi' });
+    const log = result.logs.join('\n');
+    assert.ok(log.includes('[database-contention]'), log);
+    assert.ok(log.includes('P2010'), log);
+    assert.ok(log.includes('req-busy'), log);
+    assert.ok(!log.includes('raw sqlite detail'), log);
+    assert.ok(!log.includes('database is locked'), log);
+  }
+  const nonBusyMeta: Array<Record<string, unknown> | undefined> = [
+    { code: '1' }, { code: '19' }, { code: 8 }, { code: 'SQLITE_BUSY' }, { code: '5x' }, {}, undefined,
+  ];
+  for (const meta of nonBusyMeta) {
+    const error = new Prisma.PrismaClientKnownRequestError('raw sqlite detail', {
+      code: 'P2010', clientVersion: '5.22.0', ...(meta === undefined ? {} : { meta }),
+    });
+    const result = invokeErrorHandler(error, 'req-other');
+    assert.equal(result.status, 500, JSON.stringify(meta));
+    assert.deepEqual(result.body, { ok: false, error: 'Terjadi kesalahan pada server. Coba lagi' });
+    const log = result.logs.join('\n');
+    assert.ok(log.includes('[unhandled]'), log);
+    assert.ok(log.includes('P2010'), log);
+    assert.ok(log.includes('req-other'), log);
+    assert.ok(!log.includes('raw sqlite detail'), log);
+  }
+});
