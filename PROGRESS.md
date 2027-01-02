@@ -46,6 +46,8 @@
 | 2027-01-01 | Optimasi performa frontend | RTBI-41 pada `feat/frontend-redesign` (PR #26): chunk pratinjau dipisah dari produksi, CSS/font per rute, gambar hero responsif, `PreviewRuntime` bermigrasi ke TSX tanpa `htm`, aset tak terpakai dihapus. Transfer produksi turun 11–34% (landing) dan 25–29% (login/dashboard), demo 15%; Lighthouse median naik/turun sesuai rute; 31 pratinjau + 109 produksi + 2 e2e + 86 API + 3 unit + 4 Python lulus; Firefox 64 tes lulus. |
 | 2027-01-01 | Pembekuan frontend | RTBI-43: baseline resmi `f791fb0` (PR #26 draft) disetujui pemilik dan dibekukan; dokumen serah terima `docs/serah-terima-frontend.md` ditambahkan; `AGENTS.md`, `technical_overview.md`, dan `PROGRESS.md` diperbarui (docs-only). |
 | 2027-01-02 | Docs (R0) | PR #25 docs revised per final owner decisions D-01..D-26 (2 Jan 2027): access matrix D-03 and resolved questions in docs/hak-akses.md, payment/receipt rules D-01/D-02/D-07/D-14/D-15 in docs/rancangan-kuitansi.md, cash balance deferred in docs/visi-saldo-kas.md; canonical doc docs/decisions/backend-remediation-final.md; planned, not implemented |
+| 2027-01-02 | R0 Docs | Final decisions D-01..D-26 recorded (2 Jan 2027); 62-finding tracker added; PR #25 docs revised and PR #27 corrected; R1 pending |
+| 2027-01-02 | R1 Backend | R1.1–R1.9 selesai dan terverifikasi pada `remediasi/r1` @ `1468caed` (draft PR #29); R0/R1 gate PASS; produksi tetap NO-GO; R2 berikutnya |
 
 ---
 
@@ -752,3 +754,25 @@ Laporan audit dan bukti verifikasi disimpan privat di luar repository dan tidak 
 - "PR #25 masih berisi rancangan dan dua pertanyaan masih terbuka" → PR #25 direvisi 2 Januari 2027 (`6853b0f`); semua pertanyaan telah diputuskan (D-01, D-03, D-07, D-14, D-21).
 - "Jangan menetapkan aturan baru sebelum pemilik produk memutuskan" → keputusan final sudah ditetapkan 2 Januari 2027 (D-01..D-26).
 - Path lokal laporan audit di mesin pengembang dihapus dari dokumen repo; diganti rujukan ke dokumen kanonik dan tracker di repo.
+
+## 2027-01-02 — R0 dokumentasi keputusan final dan tracker remediasi
+
+- Register keputusan final `docs/decisions/backend-remediation-final.md` mencatat D-01..D-26 yang disetujui pemilik 2 Januari 2027 (WIB), termasuk sepuluh aturan bisnis PR #25, matriks akses tiga peran, aturan Tutup Buku dua akun, aturan keamanan multi-peran, daftar dokumen yang digantikan, roadmap R0–R5, serta batas otorisasi R0–R1. Status R2–R5 direncanakan dan belum diimplementasikan; R1 berjalan di branch remediasi dan belum di-merge.
+- Tracker `docs/decisions/backend-remediation-tracker.md` memetakan seluruh 62 temuan audit (F0, T1–T7, N1–N4, R1, R2, NEW-01..NEW-49 tanpa NEW-34) dengan keputusan terkait, fase, dependency, acceptance criteria, status, dan bukti verifikasi. Item R1A di branch lokal `remediasi/r1a` @ `910ac05` berstatus IN PROGRESS (belum di-merge/diverifikasi sesi ini); F0 OPEN (R2); R2–R5 DEFERRED; NEW-14/NEW-47 BLOCKED tanpa salinan data produksi berizin.
+- PR #25 direvisi 2 Januari 2027 (commit `6853b0f` di atas `a55038b`): `docs/hak-akses.md` memakai matriks D-03 dan menjawab delapan pertanyaan; `docs/rancangan-kuitansi.md` memakai persetujuan 2 Januari 2027 (D-01) dan menyelaraskan keputusan 1–10 dengan D-01/D-02/D-07/D-14/D-15; `docs/visi-saldo-kas.md` ditunda jangka panjang (D-01.10/D-16). PR #25 tetap draft.
+- PR #27 dikoreksi (commit `248c700` di atas `f7823f6`): freeze frontend `f791fb0`/`8206dcb`, status PR #25 dan keputusan 2 Januari 2027, path lokal dihapus, rujukan ke dokumen kanonik dan tracker. PR #27 tetap draft.
+- Tidak ada perubahan kode backend, skema, migrasi, atau frontend pada R0. R1 belum dimulai pada sesi ini; batas otorisasi R0–R1 tercatat di dokumen kanonik.
+
+### Tindak lanjut gate R0 (2 Januari 2027)
+
+- Penomoran R1 diselaraskan dengan brief pemilik 2 Januari 2027 (R1.1–R1.9) pada `docs/decisions/backend-remediation-final.md` dan tracker; penomoran R1A lama dihapus. Item kontrak pembayaran/versi keadaan (T5, R1, R2, NEW-13, NEW-45) dan Rp0 (T6) berada di R2; NEW-33, NEW-26, NEW-48 berstatus OPEN di R1.
+- Status D-05 (benchmark R1.2 selesai, bukti RTBI-56; keputusan teknis `connection_limit=1` + WAL; implementasi di `remediasi/r1` berjalan), D-25 (batas tahun R1.8 berjalan), D-26 (sebagian di `remediasi/r1a`, sisa di R1.5 `remediasi/r1`), D-08 dan D-19 diselaraskan menjadi "Disetujui (keputusan)" sampai implementasi R1 terverifikasi; ringkasan status 26 keputusan: 9 Disetujui / 16 Direncanakan / 1 Selesai menunggu verifikasi / 0 Terverifikasi.
+- Deskripsi PR #25 dan PR #27 diperbarui (metadata saja; tidak ada perubahan branch); semua PR tetap draft. Tidak ada perubahan kode, skema, migrasi, atau frontend.
+
+## 2027-01-02 — R1 selesai dan terverifikasi
+
+- Branch `remediasi/r1` @ `1468caed3a389e89ac4ea274a38c9e30c4957308` (47 commit di atas `origin/main` `53a5528`: 14 R1A + 26 R1 + 6 gate fix + 1 e2e mail-preview fix; linear, 0 merge; draft PR #29). `apps/admin-web/**` dan `apps/api-server/prisma/**` byte-identical dengan `53a5528` (tanpa perubahan skema, migrasi, atau frontend).
+- R1.1–R1.9 selesai: body-parser 1.20.9 (NEW-01); SQLite `connection_limit=1` + `PRAGMA journal_mode=WAL` (T1/D-05; benchmark RTBI-56; backup via `scripts/sqlite-backup.py`, restore volume baru); otorisasi deny-by-default + isolasi tenant + inventaris endpoint (T2); pemetaan galat standar 400/409/413/415/503/500 (T7, NEW-36); validasi konfigurasi produksi + mode tanpa-email eksplisit (NEW-16, NEW-49, NEW-20); perlindungan penyalahgunaan registrasi/akun + email (N4, NEW-48, NEW-26); audit & redaksi log (NEW-17); batas tahun periode 2000–2100 dan batas input (NEW-18, NEW-33); pemeliharaan dependensi (NEW-19, NEW-25: audit 26→17 total / 11→7 prod).
+- Verifikasi: API 154/154 lulus, e2e onboarding 2/2, API typecheck/lint/build dan root typecheck/lint lulus, Python 4/4; Reviewer independen RTBI-60 dan Verifier independen RTBI-61 PASS (laporan privat). CI PR #29: `verify` lulus; `Vercel` gagal karena konfigurasi proyek lingkungan yang sudah diketahui (origin HTTPS belum diisi), bukan cacat kode.
+- Tracker `docs/decisions/backend-remediation-tracker.md` diperbarui: 18 temuan FIXED (terverifikasi) (16 temuan R1 + NEW-43/NEW-44 dokumen R0), NEW-24 IN PROGRESS, F0 OPEN (R2), 40 DEFERRED, 2 BLOCKED. Register `docs/decisions/backend-remediation-final.md`: D-05, D-08, D-17, D-19, D-25, D-26 berstatus Terverifikasi; D-04, D-16, D-18, D-20 Disetujui (keputusan); 16 Direncanakan; 0 Selesai menunggu verifikasi.
+- `npm run test:acceptance` tetap BLOCKED (Podman tidak ada); SMTP nyata, WebKit, dan data produksi NOT TESTED. Produksi tetap NO-GO; F0 (P0) terbuka untuk R2; R2–R5 belum diimplementasikan. Berikutnya: R2 (Financial & Data Foundation).

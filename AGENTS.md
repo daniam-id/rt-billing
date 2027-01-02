@@ -9,7 +9,7 @@ Monorepo neighborhood billing admin dashboard (npm workspaces). Express REST API
 ## Architecture
 
 - **Monorepo:** `apps/api-server` (Express + Prisma) and `apps/admin-web` (Next.js + Tailwind) — npm workspaces
-- **Docs:** [PRD](prd.md) | [Architecture](ARCHITECTURE.md) | [Technical Overview](technical_overview.md) | [Plan](rt-billing-mvp.md)
+- **Docs:** [PRD](prd.md) | [Architecture](ARCHITECTURE.md) | [Technical Overview](technical_overview.md) | [Plan](rt-billing-mvp.md) | [Final Decisions](docs/decisions/backend-remediation-final.md) | [Remediation Tracker](docs/decisions/backend-remediation-tracker.md)
 
 ## Frontend baseline & freeze (f791fb0)
 

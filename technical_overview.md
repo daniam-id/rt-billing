@@ -1,5 +1,7 @@
 # Technical Overview — RT-Billing Admin Dashboard
 
+> Keputusan final dan batas remediasi: [docs/decisions/backend-remediation-final.md](docs/decisions/backend-remediation-final.md); status 62 temuan audit: [docs/decisions/backend-remediation-tracker.md](docs/decisions/backend-remediation-tracker.md). Keputusan R2–R5 belum diimplementasikan.
+
 ## 1. Core Components
 
 ### 1.1 Frontend SPA (`apps/admin-web`)
