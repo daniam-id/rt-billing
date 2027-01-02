@@ -442,3 +442,14 @@ After `npm install` and `docker compose up --build`, run:
 - Redaksi log: morgan 1.12.1 meng-escape header log akses; log kegagalan mail tidak memuat penerima, subjek, token, atau pesan error mentah.
 - Patch dependensi: body-parser 1.20.9 dan morgan 1.12.1, lockfile diperbarui.
 - Verifikasi: API 111/111 lulus; typecheck, lint, dan build API serta typecheck dan lint root lulus. Frontend tidak berubah.
+
+## 2027-01-02 — Remediasi backend R1
+
+- SQLite: mode jurnal WAL diaktifkan dan diverifikasi saat startup (gagal sebelum listen bila bukan `wal`) bersama `connection_limit=1`; prosedur backup/restore WAL dicatat di `OPERATIONS.md`.
+- Otorisasi dan isolasi: matriks otorisasi lengkap di `docs/remediation/authorization-matrix.md`; tes inventaris route mencocokkan kebijakan terdokumentasi dan seluruh route tulis berpenjaga admin; tes isolasi lintas-RT mencakup semua endpoint sumber daya dengan 404 yang sama untuk ID RT lain maupun ID tidak ada.
+- Error dan log: pemetaan 400/409/413/415/503/500 diuji untuk konflik dan kontensi database; log error tidak memuat pesan mentah, parameter, atau PII; log akses membawa `requestId`; inventaris di `docs/remediation/logging-audit.md`.
+- Konfigurasi produksi: `JWT_SECRET` minimal 32 karakter bukan placeholder, `WEB_URL` https eksplisit, `CORS_ORIGIN` eksplisit tanpa wildcard, `TRUST_PROXY` eksplisit 0–10; mode tanpa-email eksplisit dengan peringatan startup dan jawaban 503 pada lupa password/ganti email sebelum token dibuat; `docker-compose.yml`, `.env.example`, dan `scripts/acceptance.mjs` disesuaikan.
+- Penyalahgunaan akun dan email: throttle email per penerima 3/jam, pra-validasi token sebelum bcrypt di set-password, dan limiter login per akun 20/15 menit di samping limiter per IP; tradeoff dicatat di `docs/remediation/security-hardening-notes.md`.
+- Validasi input: periode dibatasi 2000–2100 di seluruh endpoint, batas panjang token/id/username/password, dan `overdueCutoff` aman untuk tahun di bawah 100.
+- Dependensi: `npm audit` 26 → 17 temuan (produksi 11 → 7); pembaruan terisolasi untuk tooling ESLint API, express/qs/proxy-addr, semver, dan nodemailer 11.4.1; rincian di `docs/remediation/dependency-audit.md`.
+- Verifikasi: API 142/142 lulus; typecheck, lint, dan build API serta typecheck dan lint root lulus; tes Python 4/4 lulus. Frontend dan skema Prisma tidak berubah.
